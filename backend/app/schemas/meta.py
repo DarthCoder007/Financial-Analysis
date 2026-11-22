@@ -14,6 +14,18 @@ class ProviderStatus(StrictModel):
     status: Literal["configured", "not_configured", "degraded"]
 
 
+class NewsSourceStatus(StrictModel):
+    source: str = Field(examples=["bloomberght", "kap", "kap:BIST:THYAO"])
+    last_attempt_at: datetime | None
+    last_success_at: datetime | None
+    last_error: str | None
+    last_error_at: datetime | None
+    items_seen: int = Field(description="Items returned by the last successful fetch.")
+    items_new: int = Field(
+        description="Items stored (not duplicates) by the last successful fetch."
+    )
+
+
 class HealthResponse(StrictModel):
     status: Literal["ok", "degraded"]
     app: str
@@ -21,6 +33,8 @@ class HealthResponse(StrictModel):
     env: str
     time: datetime
     providers: list[ProviderStatus]
+    scheduler_running: bool
+    news_sources: list[NewsSourceStatus]
 
 
 class Disclaimer(StrictModel):

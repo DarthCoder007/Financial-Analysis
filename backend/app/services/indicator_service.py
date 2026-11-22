@@ -31,7 +31,7 @@ from app.schemas.indicators import (
     MacdSeries,
     ValuePoint,
 )
-from app.services.price_service import PRICE_DECIMALS, PriceService, provenance, trim_to_range
+from app.services.price_service import PriceService, price_decimals, provenance, trim_to_range
 
 INDICATOR_DECIMALS = 6
 
@@ -111,7 +111,7 @@ class IndicatorService:
             for k, v in snapshot(full).items()
         }
         if snap["close"] is not None:  # same precision as PriceBar.c
-            snap["close"] = round(snap["close"], PRICE_DECIMALS)
+            snap["close"] = round(snap["close"], price_decimals(frame))
         last_t = full.index[-1].to_pydatetime() if not full.empty else None
 
         return IndicatorBundle(

@@ -3,7 +3,7 @@
   "info": {
     "title": "Finance Analysis API",
     "description": "Market data, technical indicators, news and AI-assisted analysis. Analytical outputs are algorithmic scenarios, not investment advice.",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/api/v1/health": {
@@ -11,7 +11,7 @@
         "tags": [
           "meta"
         ],
-        "summary": "Service and provider status",
+        "summary": "Service, provider and news status",
         "operationId": "health_api_v1_health_get",
         "responses": {
           "200": {
@@ -273,6 +273,275 @@
           }
         }
       }
+    },
+    "/api/v1/assets/{symbol}/news": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "News and KAP disclosures for one symbol (newest first)",
+        "operationId": "asset_news_api_v1_assets__symbol__news_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)",
+              "examples": [
+                "BIST:THYAO"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor of the previous page",
+              "title": "Cursor"
+            },
+            "description": "next_cursor of the previous page"
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only items published at/after (ISO-8601)",
+              "title": "Since"
+            },
+            "description": "Only items published at/after (ISO-8601)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/news/feed": {
+      "get": {
+        "tags": [
+          "news"
+        ],
+        "summary": "Market news feed (newest first)",
+        "operationId": "news_feed_api_v1_news_feed_get",
+        "parameters": [
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/NewsMarket",
+              "default": "ALL"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NewsKindFilter"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor of the previous page",
+              "title": "Cursor"
+            },
+            "description": "next_cursor of the previous page"
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only items published at/after (ISO-8601)",
+              "title": "Since"
+            },
+            "description": "Only items published at/after (ISO-8601)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -434,6 +703,15 @@
             "title": "Adjusted",
             "description": "True when prices are split/dividend adjusted."
           },
+          "price_kind": {
+            "type": "string",
+            "enum": [
+              "ohlcv",
+              "nav"
+            ],
+            "title": "Price Kind",
+            "description": "'ohlcv': exchange bars. 'nav': one fund unit price per day — daily bars have open=high=low=close and no volume, so range-based indicators (ATR) measure close-to-close moves."
+          },
           "data_as_of": {
             "anyOf": [
               {
@@ -460,6 +738,7 @@
           "source",
           "delayed_minutes",
           "adjusted",
+          "price_kind",
           "data_as_of",
           "fetched_at"
         ],
@@ -593,6 +872,17 @@
             },
             "type": "array",
             "title": "Providers"
+          },
+          "scheduler_running": {
+            "type": "boolean",
+            "title": "Scheduler Running"
+          },
+          "news_sources": {
+            "items": {
+              "$ref": "#/components/schemas/NewsSourceStatus"
+            },
+            "type": "array",
+            "title": "News Sources"
           }
         },
         "additionalProperties": false,
@@ -603,7 +893,9 @@
           "version",
           "env",
           "time",
-          "providers"
+          "providers",
+          "scheduler_running",
+          "news_sources"
         ],
         "title": "HealthResponse"
       },
@@ -1116,6 +1408,308 @@
         ],
         "title": "Market"
       },
+      "NewsItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "examples": [
+              "kap-1695191",
+              "news-3f2a9c0d1e2b4a5c6d7e8f90"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "news",
+              "kap_disclosure",
+              "press_release",
+              "macro"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Stable source key, e.g. 'kap', 'bloomberght', 'yahoo_finance'."
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name",
+            "examples": [
+              "KAP",
+              "Bloomberg HT"
+            ]
+          },
+          "region": {
+            "type": "string",
+            "enum": [
+              "TR",
+              "US",
+              "GLOBAL"
+            ],
+            "title": "Region"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "examples": [
+              "tr",
+              "en"
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "KAP subject or the feed's category, when present."
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Symbols",
+            "description": "Canonical symbols, strongest evidence first (source > ticker > name > alias)."
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Importance"
+          },
+          "sentiment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewsSentiment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Filled by the sentiment stage (Faz 1 / adım 5); null until then."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "summary",
+          "url",
+          "source",
+          "source_name",
+          "region",
+          "language",
+          "category",
+          "published_at",
+          "symbols",
+          "importance",
+          "sentiment"
+        ],
+        "title": "NewsItem"
+      },
+      "NewsKindFilter": {
+        "type": "string",
+        "enum": [
+          "news",
+          "kap_disclosure"
+        ],
+        "title": "NewsKindFilter"
+      },
+      "NewsMarket": {
+        "type": "string",
+        "enum": [
+          "BIST",
+          "US",
+          "ALL"
+        ],
+        "title": "NewsMarket"
+      },
+      "NewsPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Opaque keyset cursor for the next page."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "NewsPage"
+      },
+      "NewsSentiment": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "neutral",
+              "negative"
+            ],
+            "title": "Label"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Score"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "score",
+          "confidence",
+          "model"
+        ],
+        "title": "NewsSentiment"
+      },
+      "NewsSourceStatus": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "examples": [
+              "bloomberght",
+              "kap",
+              "kap:BIST:THYAO"
+            ]
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_error_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error At"
+          },
+          "items_seen": {
+            "type": "integer",
+            "title": "Items Seen",
+            "description": "Items returned by the last successful fetch."
+          },
+          "items_new": {
+            "type": "integer",
+            "title": "Items New",
+            "description": "Items stored (not duplicates) by the last successful fetch."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "last_attempt_at",
+          "last_success_at",
+          "last_error",
+          "last_error_at",
+          "items_seen",
+          "items_new"
+        ],
+        "title": "NewsSourceStatus"
+      },
       "PriceBar": {
         "properties": {
           "t": {
@@ -1182,6 +1776,20 @@
             "title": "Provider Symbol",
             "examples": [
               "THYAO.IS"
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "examples": [
+              "Turk Hava Yollari Anonim Ortakligi"
             ]
           },
           "currency": {

@@ -6,6 +6,8 @@ from fastapi import Depends, Path, Request
 
 from app.core.config import Settings
 from app.domain.symbols import Symbol, parse_symbol
+from app.news.repository import NewsRepository
+from app.news.service import NewsService
 from app.providers.registry import ProviderRegistry
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import PriceService
@@ -31,6 +33,16 @@ def get_indicator_service(request: Request) -> IndicatorService:
     return service
 
 
+def get_news_service(request: Request) -> NewsService:
+    service: NewsService = request.app.state.news_service
+    return service
+
+
+def get_news_repository(request: Request) -> NewsRepository:
+    repo: NewsRepository = request.app.state.news_repository
+    return repo
+
+
 def symbol_path(
     symbol: Annotated[
         str,
@@ -49,3 +61,5 @@ SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 RegistryDep = Annotated[ProviderRegistry, Depends(get_registry)]
 PriceServiceDep = Annotated[PriceService, Depends(get_price_service)]
 IndicatorServiceDep = Annotated[IndicatorService, Depends(get_indicator_service)]
+NewsServiceDep = Annotated[NewsService, Depends(get_news_service)]
+NewsRepositoryDep = Annotated[NewsRepository, Depends(get_news_repository)]

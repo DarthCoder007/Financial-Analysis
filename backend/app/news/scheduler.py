@@ -1,0 +1,64 @@
+"""Background jobs (APScheduler, in-process). Disabled in tests via SCHEDULER_ENABLED=false.
+
+Note: with several API worker processes each would run its own scheduler; in production run the
+scheduler in exactly one process (or a dedicated worker).
+"""
+
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import structlog
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
+from app.core.config import Settings
+from app.news.service import NewsService
+
+log = structlog.get_logger(__name__)
+
+
+def _safe(name: str, fn: Callable[[], Awaitable[Any]]) -> Callable[[], Awaitable[None]]:
+    async def run() -> None:
+        try:
+            await fn()
+        except Exception:
+            log.exception("job_failed", job=name)
+
+    return run
+
+
+def build_scheduler(service: NewsService, settings: Settings) -> AsyncIOScheduler:
+    scheduler = AsyncIOScheduler(
+        timezone=UTC,
+        job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 120},
+    )
+    now = datetime.now(UTC)
+    scheduler.add_job(
+        _safe("kap_directory", service.refresh_directory),
+        "interval",
+        hours=24,
+        next_run_time=now,
+        id="kap_directory",
+    )
+    scheduler.add_job(
+        _safe("news_general", service.collect_general),
+        "interval",
+        minutes=settings.news_poll_minutes,
+        next_run_time=now + timedelta(seconds=5),
+        id="news_general",
+    )
+    scheduler.add_job(
+        _safe("news_symbols", service.refresh_tracked),
+        "interval",
+        minutes=settings.news_symbol_refresh_minutes,
+        next_run_time=now + timedelta(seconds=30),
+        id="news_symbols",
+    )
+    scheduler.add_job(
+        _safe("news_prune", service.prune),
+        "interval",
+        hours=24,
+        next_run_time=now + timedelta(minutes=2),
+        id="news_prune",
+    )
+    return scheduler

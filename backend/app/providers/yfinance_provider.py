@@ -108,6 +108,8 @@ class YFinancePriceProvider:
             source=self.name,
             delayed_minutes=_DELAY_MINUTES.get(symbol.market),
             adjusted=True,
+            name=meta.get("longName") or meta.get("shortName"),
+            price_kind="ohlcv",
         )
 
     async def _download_with_retry(

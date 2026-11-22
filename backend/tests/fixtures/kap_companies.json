@@ -1,0 +1,162 @@
+[
+ {
+  "stockCode": "ACSEL",
+  "mkkMemberOid": "4028e4a2420327a4014209c55161144d",
+  "kapMemberTitle": "ACISELSAN ACIPAYAM SELÜLOZ SANAYİ VE TİCARET A.Ş."
+ },
+ {
+  "stockCode": "AKM, AKMEN",
+  "mkkMemberOid": "4028e4a240e8d16e0140e8f3d0fe0047",
+  "kapMemberTitle": "AK YATIRIM MENKUL DEĞERLER A.Ş."
+ },
+ {
+  "stockCode": "AKBNK",
+  "mkkMemberOid": "4028e4a240e8d1830140e905edcd0006",
+  "kapMemberTitle": "AKBANK T.A.Ş."
+ },
+ {
+  "stockCode": "ALBRK, ALK",
+  "mkkMemberOid": "4028e4a240f2ef4c014106a1c5ef016d",
+  "kapMemberTitle": "ALBARAKA TÜRK KATILIM BANKASI A.Ş."
+ },
+ {
+  "stockCode": "ASELS",
+  "mkkMemberOid": "4028e4a1413b7ef401413bc2251e0047",
+  "kapMemberTitle": "ASELSAN ELEKTRONİK SANAYİ VE TİCARET A.Ş."
+ },
+ {
+  "stockCode": "BIMAS",
+  "mkkMemberOid": "4028e4a140e95be70140ee1b7b030119",
+  "kapMemberTitle": "BİM BİRLEŞİK MAĞAZALAR A.Ş."
+ },
+ {
+  "stockCode": "DOHOL",
+  "mkkMemberOid": "4028e4a141462df201414ff732983087",
+  "kapMemberTitle": "DOĞAN ŞİRKETLER GRUBU HOLDİNG A.Ş."
+ },
+ {
+  "stockCode": "EGEEN",
+  "mkkMemberOid": "1DE05DAA8254073AE0530A4A622A2EBD",
+  "kapMemberTitle": "EGE ENDÜSTRİ VE TİCARET A.Ş."
+ },
+ {
+  "stockCode": "EREGL",
+  "mkkMemberOid": "4028e4a240e95dc90140ede4c12a0133",
+  "kapMemberTitle": "EREĞLİ DEMİR VE ÇELİK FABRİKALARI T.A.Ş."
+ },
+ {
+  "stockCode": "FROTO",
+  "mkkMemberOid": "4028e4a140f2ed71014106890fae0138",
+  "kapMemberTitle": "FORD OTOMOTİV SANAYİ A.Ş."
+ },
+ {
+  "stockCode": "SAHOL",
+  "mkkMemberOid": "4028e4a240ee37a90140ee50087e000b",
+  "kapMemberTitle": "HACI ÖMER SABANCI HOLDİNG A.Ş."
+ },
+ {
+  "stockCode": "KCHOL",
+  "mkkMemberOid": "4028e4a140f2ed710140f2f4d6c70039",
+  "kapMemberTitle": "KOÇ HOLDİNG A.Ş."
+ },
+ {
+  "stockCode": "MGROS",
+  "mkkMemberOid": "4028e4a141462df2014150162e1c3424",
+  "kapMemberTitle": "MİGROS TİCARET A.Ş."
+ },
+ {
+  "stockCode": "EGEPO",
+  "mkkMemberOid": "8acae2c4794d3648017a9fceecca0bad",
+  "kapMemberTitle": "NASMED ÖZEL SAĞLIK HİZMETLERİ TİCARET A.Ş."
+ },
+ {
+  "stockCode": "PGSUS",
+  "mkkMemberOid": "4028e4a2422d9a78014232e751bc22a4",
+  "kapMemberTitle": "PEGASUS HAVA TAŞIMACILIĞI A.Ş."
+ },
+ {
+  "stockCode": "TCELL",
+  "mkkMemberOid": "4028e4a1486ec80a0148c55510d71d31",
+  "kapMemberTitle": "TURKCELL İLETİŞİM HİZMETLERİ A.Ş."
+ },
+ {
+  "stockCode": "TUPRS",
+  "mkkMemberOid": "4028e4a140f2ed720140f37f139c01bc",
+  "kapMemberTitle": "TÜPRAŞ-TÜRKİYE PETROL RAFİNERİLERİ A.Ş."
+ },
+ {
+  "stockCode": "THYAO",
+  "mkkMemberOid": "4028e4a140f2ed720140f376bebb01a7",
+  "kapMemberTitle": "TÜRK HAVA YOLLARI A.O."
+ },
+ {
+  "stockCode": "TTKOM",
+  "mkkMemberOid": "4028e4a241e538ab0141ea9c96912c8b",
+  "kapMemberTitle": "TÜRK TELEKOMÜNİKASYON A.Ş."
+ },
+ {
+  "stockCode": "GARAN, TGB",
+  "mkkMemberOid": "4028e4a140f2ed720140f37cb2a601b7",
+  "kapMemberTitle": "TÜRKİYE GARANTİ BANKASI A.Ş."
+ },
+ {
+  "stockCode": "SISE",
+  "mkkMemberOid": "4028e4a140f2ed710140f385d5690102",
+  "kapMemberTitle": "TÜRKİYE ŞİŞE VE CAM FABRİKALARI A.Ş."
+ },
+ {
+  "stockCode": "AVHOL",
+  "mkkMemberOid": "1DE05DAA81E9073AE0530A4A622A2EBD",
+  "kapMemberTitle": "AVRUPA YATIRIM HOLDİNG A.Ş."
+ },
+ {
+  "stockCode": "BJKAS",
+  "mkkMemberOid": "4028e4a241a25fcb0141a276cda10189",
+  "kapMemberTitle": "BEŞİKTAŞ FUTBOL YATIRIMLARI SANAYİ VE TİCARET A.Ş."
+ },
+ {
+  "stockCode": "BIGCH",
+  "mkkMemberOid": "8acae2c486d22a3a0187c6822e7324e6",
+  "kapMemberTitle": "BÜYÜK ŞEFLER GIDA TURİZM TEKSTİL DANIŞMANLIK ORGANİZASYON EĞİTİM SANAYİ VE TİCARET A.Ş."
+ },
+ {
+  "stockCode": "DGRVK",
+  "mkkMemberOid": "8acae2c575a1b5b60176707955d239ff",
+  "kapMemberTitle": "DEĞER VARLIK KİRALAMA A.Ş."
+ },
+ {
+  "stockCode": "DSTKF",
+  "mkkMemberOid": "4028e4a1415f4d9b01415fe0caa830df",
+  "kapMemberTitle": "DESTEK FİNANS FAKTORİNG A.Ş."
+ },
+ {
+  "stockCode": "DOGVY",
+  "mkkMemberOid": "8acae2c469cee2a4016a2aff6ed42fb3",
+  "kapMemberTitle": "DOĞRU VARLIK YÖNETİM A.Ş."
+ },
+ {
+  "stockCode": "FMIZP",
+  "mkkMemberOid": "4028e4a240f2ef4701410bb5cdab01cf",
+  "kapMemberTitle": "FEDERAL MOGUL İZMİT PİSTON VE PİM ÜRETİM TESİSLERİ A.Ş."
+ },
+ {
+  "stockCode": "GLCVY",
+  "mkkMemberOid": "8acae2c465a51c3801683c2840c516cb",
+  "kapMemberTitle": "GELECEK VARLIK YÖNETİMİ A.Ş."
+ },
+ {
+  "stockCode": "LIDFA",
+  "mkkMemberOid": "4028e4a141da49ea0141dfe0d2732d48",
+  "kapMemberTitle": "LİDER FAKTORİNG A.Ş."
+ },
+ {
+  "stockCode": "RODRG",
+  "mkkMemberOid": "4028e4a241e538ab0141ef77414543c5",
+  "kapMemberTitle": "RODRİGO TEKSTİL SANAYİ VE TİCARET A.Ş."
+ },
+ {
+  "stockCode": "VAKKO",
+  "mkkMemberOid": "4028e4a2422d9a6e014251b075f0227f",
+  "kapMemberTitle": "VAKKO TEKSTİL VE HAZIR GİYİM SANAYİ İŞLETMELERİ A.Ş."
+ }
+]

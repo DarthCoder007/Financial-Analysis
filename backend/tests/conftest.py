@@ -76,9 +76,30 @@ def fake_provider(ohlcv: pd.DataFrame) -> FakePriceProvider:
     return FakePriceProvider(ohlcv)
 
 
+def test_settings(**overrides: object) -> Settings:
+    """Isolated settings: in-memory DB, no scheduler, no retry backoff, no KAP pacing."""
+    base: dict[str, object] = {
+        "app_env": AppEnv.TEST,
+        "log_level": "WARNING",
+        "price_cache_ttl_seconds": 60,
+        "database_url": "sqlite+aiosqlite://",
+        "db_init": "create_all",
+        "scheduler_enabled": False,
+        "http_backoff_seconds": 0.0,
+        "kap_min_interval_seconds": 0.0,
+        "news_tracked_symbols": "",
+    }
+    base.update(overrides)
+    return Settings(**base)  # type: ignore[arg-type]
+
+
+test_settings.__test__ = False  # type: ignore[attr-defined]  # not a pytest test
+
+
 @pytest.fixture
 def client(fake_provider: FakePriceProvider) -> Iterator[TestClient]:
-    settings = Settings(app_env=AppEnv.TEST, log_level="WARNING", price_cache_ttl_seconds=60)
-    app = create_app(settings, registry=ProviderRegistry([fake_provider]), clock=lambda: FIXED_NOW)
+    app = create_app(
+        test_settings(), registry=ProviderRegistry([fake_provider]), clock=lambda: FIXED_NOW
+    )
     with TestClient(app) as c:
         yield c

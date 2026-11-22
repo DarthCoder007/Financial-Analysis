@@ -1,0 +1,244 @@
+"""Persistence for news: dedup on save, keyset-paginated reads, collector bookkeeping.
+
+Dedup rules:
+1. Same canonical URL (sha256) -> same item.
+2. Same folded title (sha256) published within TITLE_DEDUP_WINDOW -> same item (syndicated copy
+   on another outlet). The first stored copy wins; symbol tags are merged into it and the
+   higher importance is kept. Applies to `kind="news"` only: KAP disclosures carry a unique
+   disclosureIndex, and recurring notices legitimately share a title (e.g. daily
+   "SPK İşlem Yasağı Nedeniyle Pay Duyurusu").
+"""
+
+import asyncio
+import base64
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy import and_, delete, exists, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.errors import ValidationAppError
+from app.db.models import FetchStateRow, NewsItemRow, NewsItemSymbolRow
+from app.news.normalize import canonical_url, sha256, title_hash
+from app.news.types import IMPORTANCE_RANK, Importance, RawNewsItem
+
+TITLE_DEDUP_WINDOW = timedelta(hours=36)
+TITLE_DEDUP_KINDS = ("news",)
+_CHUNK = 400
+
+
+@dataclass(frozen=True, slots=True)
+class SaveStats:
+    seen: int
+    new: int
+    duplicates: int
+
+
+@dataclass(frozen=True, slots=True)
+class NewsQuery:
+    symbol: str | None = None
+    region: str | None = None
+    kinds: tuple[str, ...] = ()
+    since: datetime | None = None
+    cursor: str | None = None
+    limit: int = 20
+
+
+def encode_cursor(row: NewsItemRow) -> str:
+    raw = f"{row.published_at.isoformat()}|{row.id}"
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def decode_cursor(cursor: str) -> tuple[datetime, str]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        published, _, item_id = base64.urlsafe_b64decode(padded).decode().partition("|")
+        ts = datetime.fromisoformat(published)
+        if not item_id or ts.tzinfo is None:
+            raise ValueError
+        return ts, item_id
+    except (ValueError, UnicodeDecodeError):
+        raise ValidationAppError("Invalid cursor") from None
+
+
+def item_id(item: RawNewsItem, url_hash: str) -> str:
+    if item.kind == "kap_disclosure" and item.external_id:
+        return f"kap-{item.external_id}"
+    return f"news-{url_hash[:24]}"
+
+
+class NewsRepository:
+    def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+        self._sessionmaker = sessionmaker
+        # SQLite has a single writer; serializing writes also makes dedup race-free in-process.
+        self._write_lock = asyncio.Lock()
+
+    async def save(self, items: list[RawNewsItem]) -> SaveStats:
+        if not items:
+            return SaveStats(0, 0, 0)
+        prepared: dict[str, tuple[RawNewsItem, str]] = {}  # url_hash -> (item, title_hash)
+        for item in items:
+            uh = sha256(canonical_url(item.url))
+            if uh in prepared:
+                _merge_raw(prepared[uh][0], item)
+            else:
+                prepared[uh] = (item, title_hash(item.title))
+
+        async with self._write_lock, self._sessionmaker() as session, session.begin():
+            by_url = await self._load_by_url(session, list(prepared))
+            by_title = await self._load_by_title(session, prepared)
+            new = 0
+            for uh, (item, th) in prepared.items():
+                row = by_url.get(uh)
+                if row is None and item.kind in TITLE_DEDUP_KINDS:
+                    row = _title_match(by_title.get(th, []), item.published_at)
+                if row is not None:
+                    _merge_into_row(row, item)
+                    continue
+                row = _to_row(item, uh, th)
+                session.add(row)
+                by_url[uh] = row
+                if item.kind in TITLE_DEDUP_KINDS:
+                    by_title.setdefault(th, []).append(row)
+                new += 1
+        return SaveStats(seen=len(items), new=new, duplicates=len(items) - new)
+
+    async def _load_by_url(
+        self, session: AsyncSession, hashes: list[str]
+    ) -> dict[str, NewsItemRow]:
+        found: dict[str, NewsItemRow] = {}
+        for i in range(0, len(hashes), _CHUNK):
+            stmt = select(NewsItemRow).where(NewsItemRow.url_hash.in_(hashes[i : i + _CHUNK]))
+            for row in (await session.scalars(stmt)).all():
+                found[row.url_hash] = row
+        return found
+
+    async def _load_by_title(
+        self, session: AsyncSession, prepared: dict[str, tuple[RawNewsItem, str]]
+    ) -> dict[str, list[NewsItemRow]]:
+        hashes = list({th for _, th in prepared.values()})
+        times = [item.published_at for item, _ in prepared.values()]
+        lo, hi = min(times) - TITLE_DEDUP_WINDOW, max(times) + TITLE_DEDUP_WINDOW
+        found: dict[str, list[NewsItemRow]] = {}
+        for i in range(0, len(hashes), _CHUNK):
+            stmt = select(NewsItemRow).where(
+                NewsItemRow.title_hash.in_(hashes[i : i + _CHUNK]),
+                NewsItemRow.published_at.between(lo, hi),
+                NewsItemRow.kind.in_(TITLE_DEDUP_KINDS),
+            )
+            for row in (await session.scalars(stmt)).all():
+                found.setdefault(row.title_hash, []).append(row)
+        return found
+
+    async def query(self, q: NewsQuery) -> tuple[list[NewsItemRow], str | None]:
+        stmt = select(NewsItemRow)
+        if q.symbol:
+            stmt = stmt.where(
+                exists().where(
+                    NewsItemSymbolRow.news_id == NewsItemRow.id,
+                    NewsItemSymbolRow.symbol == q.symbol,
+                )
+            )
+        if q.region:
+            stmt = stmt.where(NewsItemRow.region == q.region)
+        if q.kinds:
+            stmt = stmt.where(NewsItemRow.kind.in_(q.kinds))
+        if q.since:
+            stmt = stmt.where(NewsItemRow.published_at >= q.since)
+        if q.cursor:
+            ts, cid = decode_cursor(q.cursor)
+            stmt = stmt.where(
+                or_(
+                    NewsItemRow.published_at < ts,
+                    and_(NewsItemRow.published_at == ts, NewsItemRow.id < cid),
+                )
+            )
+        stmt = stmt.order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc()).limit(
+            q.limit + 1
+        )
+        async with self._sessionmaker() as session:
+            rows = list((await session.scalars(stmt)).all())
+        next_cursor = encode_cursor(rows[q.limit - 1]) if len(rows) > q.limit else None
+        return rows[: q.limit], next_cursor
+
+    async def record_fetch(
+        self, source: str, *, at: datetime, stats: SaveStats | None, error: str | None
+    ) -> None:
+        async with self._write_lock, self._sessionmaker() as session, session.begin():
+            row = await session.get(FetchStateRow, source)
+            if row is None:
+                row = FetchStateRow(source=source, items_seen=0, items_new=0)
+                session.add(row)
+            row.last_attempt_at = at
+            if error:
+                row.last_error, row.last_error_at = error[:500], at
+            else:
+                row.last_success_at = at
+                row.items_seen = stats.seen if stats else 0
+                row.items_new = stats.new if stats else 0
+
+    async def fetch_states(self) -> list[FetchStateRow]:
+        async with self._sessionmaker() as session:
+            return list(
+                (await session.scalars(select(FetchStateRow).order_by(FetchStateRow.source))).all()
+            )
+
+    async def prune(self, older_than: datetime) -> int:
+        async with self._write_lock, self._sessionmaker() as session, session.begin():
+            result = await session.execute(
+                delete(NewsItemRow).where(NewsItemRow.published_at < older_than)
+            )
+            return int(getattr(result, "rowcount", 0) or 0)
+
+
+def _title_match(candidates: list[NewsItemRow], published_at: datetime) -> NewsItemRow | None:
+    for row in candidates:
+        if abs(row.published_at - published_at) <= TITLE_DEDUP_WINDOW:
+            return row
+    return None
+
+
+def _max_importance(a: str, b: str) -> Importance:
+    ra, rb = IMPORTANCE_RANK.get(a, 0), IMPORTANCE_RANK.get(b, 0)  # type: ignore[call-overload]
+    return a if ra >= rb else b  # type: ignore[return-value]
+
+
+def _merge_raw(target: RawNewsItem, other: RawNewsItem) -> None:
+    for symbol, match in other.symbols.items():
+        target.add_symbol(symbol, match)
+    target.importance = _max_importance(target.importance, other.importance)
+
+
+def _merge_into_row(row: NewsItemRow, item: RawNewsItem) -> None:
+    existing = {s.symbol: s for s in row.symbols}
+    for symbol, match in item.symbols.items():
+        current = existing.get(symbol)
+        if current is None:
+            row.symbols.append(NewsItemSymbolRow(symbol=symbol, match=match))
+        elif match == "source" and current.match != "source":
+            current.match = "source"
+    row.importance = _max_importance(row.importance, item.importance)
+    if row.summary is None and item.summary:
+        row.summary = item.summary
+
+
+def _to_row(item: RawNewsItem, url_hash: str, t_hash: str) -> NewsItemRow:
+    return NewsItemRow(
+        id=item_id(item, url_hash),
+        kind=item.kind,
+        source=item.source,
+        source_name=item.source_name,
+        region=item.region,
+        language=item.language,
+        title=item.title,
+        summary=item.summary,
+        url=item.url,
+        url_hash=url_hash,
+        title_hash=t_hash,
+        category=item.category,
+        importance=item.importance,
+        external_id=item.external_id,
+        published_at=item.published_at,
+        fetched_at=item.fetched_at,
+        symbols=[NewsItemSymbolRow(symbol=s, match=m) for s, m in item.symbols.items()],
+    )

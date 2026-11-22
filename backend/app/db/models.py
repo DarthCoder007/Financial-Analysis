@@ -1,0 +1,67 @@
+"""ORM models. Schema changes require an Alembic migration (backend/alembic/versions)."""
+
+from datetime import datetime
+
+from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, UTCDateTime
+
+
+class NewsItemRow(Base):
+    __tablename__ = "news_items"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    source: Mapped[str] = mapped_column(String(64), index=True)
+    source_name: Mapped[str] = mapped_column(String(128))
+    region: Mapped[str] = mapped_column(String(8), index=True)
+    language: Mapped[str] = mapped_column(String(8))
+    title: Mapped[str] = mapped_column(String(500))
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    url: Mapped[str] = mapped_column(String(2048))
+    url_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    title_hash: Mapped[str] = mapped_column(String(64), index=True)
+    category: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    importance: Mapped[str] = mapped_column(String(8))
+    external_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    published_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    fetched_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+    # Filled by the sentiment stage (Faz 1 / adım 5).
+    sentiment_label: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    sentiment_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sentiment_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sentiment_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    symbols: Mapped[list["NewsItemSymbolRow"]] = relationship(
+        back_populates="item", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+    __table_args__ = (Index("ix_news_items_published_id", "published_at", "id"),)
+
+
+class NewsItemSymbolRow(Base):
+    __tablename__ = "news_item_symbols"
+
+    news_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("news_items.id", ondelete="CASCADE"), primary_key=True
+    )
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
+    match: Mapped[str] = mapped_column(String(16))  # source | ticker | name | alias
+
+    item: Mapped[NewsItemRow] = relationship(back_populates="symbols")
+
+
+class FetchStateRow(Base):
+    """Health/bookkeeping per collector source (shown in /health)."""
+
+    __tablename__ = "fetch_state"
+
+    source: Mapped[str] = mapped_column(String(64), primary_key=True)
+    last_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    items_seen: Mapped[int] = mapped_column(Integer, default=0)
+    items_new: Mapped[int] = mapped_column(Integer, default=0)

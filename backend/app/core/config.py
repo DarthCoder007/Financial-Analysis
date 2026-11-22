@@ -2,6 +2,7 @@
 
 from enum import StrEnum
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,7 +22,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "finance-backend"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     app_env: AppEnv = AppEnv.DEVELOPMENT
     log_level: str = "INFO"
     cors_origins: str = Field(
@@ -29,20 +30,57 @@ class Settings(BaseSettings):
         description="Comma-separated list of allowed CORS origins.",
     )
 
+    # ── Market data ──────────────────────────────────────
     price_provider: str = "yfinance"
+    fund_provider: str = "tefas"
     price_cache_ttl_seconds: int = Field(default=900, ge=0)
     provider_timeout_seconds: float = Field(default=20.0, gt=0)
 
+    # ── Outbound HTTP (TEFAS, KAP, RSS) ─────────────────
+    http_user_agent: str = "Mozilla/5.0 (compatible; finance-app/0.2; +research)"
+    http_timeout_seconds: float = Field(default=15.0, gt=0)
+    http_retry_attempts: int = Field(default=3, ge=1, le=6)
+    http_backoff_seconds: float = Field(default=0.5, ge=0)
+    kap_min_interval_seconds: float = Field(default=1.0, ge=0)
+
+    # ── Database ─────────────────────────────────────────
+    database_url: str = "sqlite+aiosqlite:///./dev.db"
+    db_init: Literal["alembic", "create_all", "off"] = Field(
+        default="alembic",
+        description="Schema setup at startup: migrations, create_all (tests) or nothing.",
+    )
+
+    # ── News pipeline ────────────────────────────────────
+    scheduler_enabled: bool = True
+    news_poll_minutes: int = Field(default=10, ge=1)
+    news_symbol_refresh_minutes: int = Field(default=15, ge=1)
+    news_tracked_symbols: str = Field(
+        default="BIST:THYAO,NASDAQ:AAPL",
+        description="Symbols refreshed by the scheduler (plus symbols requested via the API).",
+    )
+    news_symbol_lookback_days: int = Field(default=30, ge=1, le=90)
+    news_retention_days: int = Field(default=90, ge=7)
+    news_on_demand_timeout_seconds: float = Field(default=10.0, gt=0)
+
+    # ── Secrets ──────────────────────────────────────────
     anthropic_api_key: SecretStr | None = None
     eodhd_api_key: SecretStr | None = None
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        return _split_csv(self.cors_origins)
+
+    @property
+    def tracked_symbol_list(self) -> list[str]:
+        return _split_csv(self.news_tracked_symbols)
 
     @property
     def is_production(self) -> bool:
         return self.app_env is AppEnv.PRODUCTION
+
+
+def _split_csv(value: str) -> list[str]:
+    return [v.strip() for v in value.split(",") if v.strip()]
 
 
 @lru_cache

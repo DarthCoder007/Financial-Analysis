@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Sample Markets</title>
+    <link>https://example-us.test/</link>
+    <item>
+      <title>Apple's CEO calls memory pricing unprecedented</title>
+      <link>https://example-us.test/a/apple-memory</link>
+      <description>Shares of Apple (NASDAQ: AAPL) slipped while $NVDA rallied.</description>
+      <pubDate>Fri, 20 Nov 2026 21:05:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Stocks meltdown as AI trade unravels</title>
+      <link>https://example-us.test/a/meltdown</link>
+      <description>The S&amp;P 500 Index ($SPX) (SPY) closed down 3.7%.</description>
+      <pubDate>Fri, 20 Nov 2026 22:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

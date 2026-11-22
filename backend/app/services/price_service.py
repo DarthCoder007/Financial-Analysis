@@ -17,14 +17,15 @@ from app.schemas.prices import PriceBar, PriceSeries
 
 Clock = Callable[[], datetime]
 PRICE_DECIMALS = 4
+NAV_DECIMALS = 6  # TEFAS publishes unit prices with 6 decimals (e.g. 0.859138)
 
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def _round(x: float) -> float:
-    return round(x, PRICE_DECIMALS)
+def price_decimals(frame: PriceFrame) -> int:
+    return NAV_DECIMALS if frame.price_kind == "nav" else PRICE_DECIMALS
 
 
 class PriceService:
@@ -64,12 +65,13 @@ class PriceService:
             symbol=symbol.canonical,
             market=symbol.market,
             provider_symbol=frame.provider_symbol,
+            name=frame.name,
             currency=frame.currency,
             exchange_timezone=frame.exchange_timezone,
             interval=interval,
             range=range_,
             provenance=provenance(frame, bars, fetched_at),
-            bars=[_to_bar(row) for row in bars.itertuples()],
+            bars=[_to_bar(row, price_decimals(frame)) for row in bars.itertuples()],
         )
 
 
@@ -84,18 +86,19 @@ def provenance(frame: PriceFrame, bars: pd.DataFrame, fetched_at: datetime) -> D
         source=frame.source,
         delayed_minutes=frame.delayed_minutes,
         adjusted=frame.adjusted,
+        price_kind=frame.price_kind,
         data_as_of=last,
         fetched_at=fetched_at,
     )
 
 
-def _to_bar(row: Any) -> PriceBar:
+def _to_bar(row: Any, decimals: int) -> PriceBar:
     volume = float(row.volume)
     return PriceBar(
         t=row.Index.to_pydatetime(),
-        o=_round(row.open),
-        h=_round(row.high),
-        l=_round(row.low),
-        c=_round(row.close),
+        o=round(row.open, decimals),
+        h=round(row.high, decimals),
+        l=round(row.low, decimals),
+        c=round(row.close, decimals),
         v=None if math.isnan(volume) else int(volume),
     )

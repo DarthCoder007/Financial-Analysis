@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 import pandas as pd
 
@@ -11,6 +11,8 @@ from app.schemas.common import Interval, Market
 
 OHLCV_COLUMNS = ("open", "high", "low", "close", "volume")
 
+PriceKind = Literal["ohlcv", "nav"]
+
 
 @dataclass(frozen=True, slots=True)
 class PriceFrame:
@@ -18,6 +20,9 @@ class PriceFrame:
 
     `bars`: DatetimeIndex in UTC, ascending, unique; float columns OHLCV_COLUMNS (volume may be
     NaN). Daily/weekly bars are stamped at 00:00 UTC of the exchange-local session date.
+
+    `price_kind="nav"`: the source publishes one price per day (fund unit price). Daily bars then
+    have open = high = low = close and volume = NaN; weekly bars aggregate those daily prices.
     """
 
     symbol: Symbol
@@ -28,6 +33,8 @@ class PriceFrame:
     source: str
     delayed_minutes: int | None
     adjusted: bool
+    name: str | None = None
+    price_kind: PriceKind = "ohlcv"
 
 
 @runtime_checkable
@@ -46,6 +53,7 @@ class PriceProvider(Protocol):
     ) -> PriceFrame:
         """Bars with session dates in [start, end] (inclusive).
 
-        Raises SymbolNotFoundError, ProviderUnavailableError or RateLimitedError.
+        Raises SymbolNotFoundError, ProviderUnavailableError, RateLimitedError or
+        ValidationAppError (interval not meaningful for this asset).
         """
         ...

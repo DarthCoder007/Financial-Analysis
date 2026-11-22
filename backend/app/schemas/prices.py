@@ -20,6 +20,7 @@ class PriceSeries(StrictModel):
     symbol: str = Field(examples=["BIST:THYAO"])
     market: Market
     provider_symbol: str = Field(examples=["THYAO.IS"])
+    name: str | None = Field(default=None, examples=["Turk Hava Yollari Anonim Ortakligi"])
     currency: str | None = Field(examples=["TRY"])
     exchange_timezone: str | None = Field(examples=["Europe/Istanbul"])
     interval: Interval

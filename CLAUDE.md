@@ -53,17 +53,26 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   ├── indicators/   # rsi.py, macd.py, bollinger.py, moving_averages.py, atr.py
 │   │   │   ├── scoring/      # technical_score.py, sentiment_aggregate.py, composite.py
 │   │   │   └── symbols.py    # Sembol normalizasyonu (bkz. §3)
-│   │   ├── providers/        # Dış veri kaynakları — her biri bir Protocol uygular
-│   │   │   ├── base.py       # PriceProvider, NewsProvider, FundProvider Protocol'leri
-│   │   │   ├── yfinance_provider.py
-│   │   │   ├── tefas_provider.py
-│   │   │   ├── kap_provider.py
-│   │   │   ├── rss_provider.py
-│   │   │   └── eodhd_provider.py     # Opsiyonel / üretim için
-│   │   ├── services/         # Orkestrasyon: price_service, news_service, analysis_service
-│   │   ├── llm/              # client.py, prompts/ (versiyonlu .md şablonlar), guards.py
-│   │   ├── db/               # SQLAlchemy modelleri, session, alembic migrations
-│   │   └── jobs/             # APScheduler görevleri: haber toplama, fiyat önbelleği ısıtma
+│   │   ├── providers/        # Fiyat kaynakları — her biri PriceProvider Protocol'ünü uygular
+│   │   │   ├── base.py       # PriceProvider Protocol, PriceFrame (price_kind: ohlcv | nav)
+│   │   │   ├── registry.py   # piyasa+interval → sağlayıcı seçimi (config ile)
+│   │   │   ├── http.py       # paylaşılan httpx istemcisi, request_with_retry, Pacer (oran sınırı)
+│   │   │   ├── yfinance_provider.py  # BIST (.IS), NASDAQ, NYSE
+│   │   │   ├── tefas_provider.py     # TEFAS fon birim fiyatı (NAV)
+│   │   │   └── eodhd_provider.py     # (ileride) opsiyonel / üretim için
+│   │   ├── news/             # Haber pipeline'ı (bkz. §5.1)
+│   │   │   ├── sources.py    # RSS kaynak listesi (GENERAL_FEEDS, SYMBOL_FEEDS) — Python modülü
+│   │   │   ├── collectors/   # rss.py (koşullu GET), kap.py (KAP bildirimleri + şirket listesi)
+│   │   │   ├── normalize.py  # URL kanonikleştirme, Türkçe fold, başlık hash, HTML temizleme
+│   │   │   ├── directory.py  # BIST şirket dizini (ticker ↔ KAP OID, isim/marka alias'ları)
+│   │   │   ├── tagger.py     # Haber → sembol etiketleme
+│   │   │   ├── repository.py # Kaydet (dedup), keyset sayfalama, kaynak durumu
+│   │   │   ├── service.py    # NewsService: toplama, okuma sırasında yenileme, takip listesi
+│   │   │   └── scheduler.py  # APScheduler görevleri
+│   │   ├── services/         # Orkestrasyon: price_service, indicator_service, (analysis_service)
+│   │   ├── llm/              # (Faz 1/5) client.py, prompts/ (versiyonlu .md şablonlar), guards.py
+│   │   └── db/               # SQLAlchemy 2 async modelleri (base.py: UTCDateTime), session.py
+│   ├── alembic/              # Migration'lar (async env, render_as_batch); alembic.ini backend/ içinde
 │   └── tests/
 │       ├── unit/             # domain/ testleri (indikatörler referans değerlerle)
 │       ├── integration/      # API testleri (httpx + respx ile dış servisler mock'lanır)
@@ -109,15 +118,15 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Veri | `pandas`, `numpy` | |
 | İndikatör | kendi `domain/indicators` (numpy/pandas) | `ta` yalnızca dev bağımlılığı: referans testleri için |
 | Fiyat (MVP) | `yfinance` | BIST için `.IS` son eki |
-| Fon | `tefas-crawler` veya TEFAS uç noktalarına `httpx` | Günlük fiyat, getiri, portföy dağılımı |
-| KAP | `httpx` + `selectolax` | Bildirim listesi; nazik oran sınırlama, önbellek |
-| Haber | `feedparser`, `httpx` | RSS kaynak listesi `config/news_sources.yaml` |
+| Fon | TEFAS uç noktasına `httpx` | Günlük birim fiyat (bkz. §3 TEFAS) |
+| KAP | `httpx` (JSON API) | Bildirim listesi + şirket dizini; `Pacer` ile ≥1 sn aralık |
+| Haber | `feedparser`, `httpx` | RSS kaynak listesi `app/news/sources.py` |
 | Üretim veri (ops.) | EODHD API | Fiyat, haber + sentiment, BIST desteği |
 | LLM | `anthropic` SDK | Bkz. §6 |
 | HTTP istemci | `httpx` (async) + `tenacity` (retry) | |
-| DB | `SQLAlchemy` 2.x + `alembic`; dev: SQLite, prod: PostgreSQL | |
+| DB | `SQLAlchemy` 2.x async + `aiosqlite` + `alembic`; dev: SQLite (WAL), prod: PostgreSQL | |
 | Önbellek | `cachetools` (dev) → Redis (prod) | |
-| Zamanlayıcı | `APScheduler` | |
+| Zamanlayıcı | `APScheduler` 3.x (`AsyncIOScheduler`) | 4.x API'si farklı; `<4` sabit |
 | Log | `structlog` (JSON) | |
 | Test | `pytest`, `pytest-asyncio`, `respx`, `hypothesis`(ops.) | |
 | Kalite | `ruff` (lint+format), `mypy --strict` | |
@@ -149,22 +158,28 @@ Yeni bir bağımlılık eklemeden önce: (1) bu tabloda karşılığı var mı b
 - **Kanonik sembol formatı:** `{PİYASA}:{KOD}` — örn. `BIST:THYAO`, `NASDAQ:AAPL`, `NYSE:KO`, `TEFAS:AFT`, `FX:USDTRY`.
   Sağlayıcıya özgü format (`THYAO.IS`) yalnızca `providers/` içinde görülür; `domain/symbols.py` dönüşümü yapar.
 - `asset_type`: `stock` | `fund` | `index` | `fx`.
-- **Desteklenen piyasalar:** `BIST`, `NASDAQ`, `NYSE` (yfinance), `TEFAS` (TEFAS sağlayıcısı eklenene kadar
-  `MARKET_NOT_SUPPORTED`). Sembol büyük/küçük harf duyarsızdır; `BIST:THYAO.IS` → `BIST:THYAO` olarak normalize edilir.
+- **Desteklenen piyasalar:** `BIST`, `NASDAQ`, `NYSE` (yfinance), `TEFAS` (TEFAS sağlayıcısı). Sembol büyük/küçük harf duyarsızdır; `BIST:THYAO.IS` → `BIST:THYAO` olarak normalize edilir.
   yfinance eşlemesi: `BIST:THYAO`→`THYAO.IS`, `NASDAQ:AAPL`→`AAPL`, `NYSE:BRK.B`→`BRK-B`. Yolda `:` düz veya `%3A` olabilir.
 - **Zaman:** Tüm zaman damgaları API'de **ISO-8601 UTC** (`2026-11-22T14:30:00Z`). Gösterimde `Europe/Istanbul`.
   **Günlük/haftalık barlar** borsanın yerel seans tarihinin `00:00Z` değeriyle damgalanır (gün kaymasını önler);
   saatlik barlar gerçek UTC anıdır.
-- **Fiyatlar** split/temettü düzeltmelidir (`provenance.adjusted = true`), 4 ondalık; indikatörler 6 ondalık.
+- **Fiyatlar** split/temettü düzeltmelidir (`provenance.adjusted = true`), 4 ondalık; fon NAV'ları 6 ondalık;
+  indikatörler 6 ondalık. `latest.close` her zaman son barın `c` değeriyle aynı hassasiyettedir.
 - **Para/sayılar:** API'de `float` (fiyat) ve para birimi alanı (`currency: "TRY"`). Yüzdeler oran olarak (`0.0523` = %5,23).
-- **Fon verisi** günlük kapanıştır; fonlar için intraday interval istenirse `422` döner.
+- **Fon verisi (TEFAS)** günde tek birim fiyattır (NAV): `o = h = l = c`, `v = null`, `provenance.price_kind = "nav"`,
+  `adjusted = false`, `currency = "TRY"`, `name` = fon unvanı. `interval=1h` → `422`; `1wk` günlüklerden yeniden
+  örneklenir (W-FRI, haftanın ilk işlem günüyle damgalanır). Kaynak en fazla 5 yıl geçmiş verir. NAV serisinde gün içi
+  aralık olmadığından ATR yalnızca kapanıştan kapanışa farktır (≥ 0, sıfıra bölme yok).
+  Uç nokta (resmi olmayan, 2026-11 doğrulandı): `POST https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir`,
+  gövde `{"fonKodu":"AFT","dil":"TR","periyod":N}`, `N ∈ {1,3,6,12,36,60}` ay (başka değer → "Sistem Hatası");
+  bilinmeyen fon → boş `resultList` → `SYMBOL_NOT_FOUND`.
 - **Eksik veri:** `null` döner, `0` ile doldurulmaz.
 - **Isınma (warm-up):** İndikatör servisi istenen aralıktan önce ek geçmiş çeker (`warmup_bars`), hesaplar ve sonra
   aralığa kırpar; böylece görünen aralıkta EMA200 dahil `null` olmaz. Kurallar `domain/indicators/spec.py::warmup_bars`.
 - **İndikatör konvansiyonları** (TA-Lib/TradingView ile aynı): EMA α=2/(n+1), RSI ve ATR Wilder α=1/n; özyinelemeli
   ortalamalar ilk `n` değerin SMA'sı ile tohumlanır. Bollinger popülasyon std (ddof=0). Değişiklik = `scoring_version` artışı.
-- Her veri yanıtında `provenance` bloğu bulunur: `source`, `delayed_minutes`, `adjusted`, `data_as_of` (son bar),
-  `fetched_at` (backend'in veriyi çektiği an).
+- Her veri yanıtında `provenance` bloğu bulunur: `source`, `delayed_minutes`, `adjusted`, `price_kind` (`ohlcv` | `nav`),
+  `data_as_of` (son bar), `fetched_at` (backend'in veriyi çektiği an).
 - `interval=1h` yalnızca `range ≤ 1y` ile kullanılabilir (kaynakta ~730 gün saatlik geçmiş var).
 
 ---
@@ -183,9 +198,9 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | GET | `/assets/{symbol}` | Varlık profili + son fiyat | `AssetDetail` |
 | GET | `/assets/{symbol}/prices?interval=1d&range=6mo` | OHLCV serisi | `PriceSeries` |
 | GET | `/assets/{symbol}/indicators?set=rsi14,macd,bbands,sma20,sma50,ema200,atr14&interval=1d&range=6mo` | İndikatör serileri + son değer özeti | `IndicatorBundle` |
-| GET | `/assets/{symbol}/news?limit=20&since=` | Varlığa ait haber + KAP | `NewsPage` |
+| GET | `/assets/{symbol}/news?limit=20&cursor=&since=` | Varlığa ait haber + KAP | `NewsPage` |
 | GET | `/assets/{symbol}/analysis?horizon=short` | Birleşik AI analizi | `AnalysisReport` |
-| GET | `/news/feed?market=BIST&limit=30&cursor=` | Genel piyasa haber akışı | `NewsPage` |
+| GET | `/news/feed?market=BIST&kind=news&limit=30&cursor=&since=` | Genel piyasa haber akışı | `NewsPage` |
 | GET | `/watchlist` | Takip listesi (+özet fiyat/sinyal) | `Watchlist` |
 | POST | `/watchlist` | `{ "symbol": "BIST:THYAO" }` ekle | `Watchlist` |
 | DELETE | `/watchlist/{symbol}` | Çıkar | `Watchlist` |
@@ -195,7 +210,12 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 - `set` (varsayılan `rsi14,macd,bbands,sma20,sma50,ema200,atr14`): `rsiN`, `smaN`, `emaN`, `atrN` (N ∈ 2..400; N
   verilmezse rsi/atr=14, sma/ema=20), `macd` (12/26/9), `bbands`|`bb` (20, 2σ). En fazla 12 öğe; tekrarlar elenir.
 - `horizon`: `short` (≈1–4 hafta) | `medium` (≈1–6 ay).
-- ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`.
+- `/news/feed`: `market` = `BIST` (TR kaynaklar + KAP) | `US` | `ALL` (varsayılan); `kind` tekrarlanabilir
+  (`news`, `kap_disclosure`); `limit` 1..100 (varsayılan 30). `/assets/{symbol}/news`: `limit` 1..100 (varsayılan 20).
+  `cursor` opak keyset imlecidir (`published_at|id`); geçersizse `422 "Invalid cursor"`. `since` ISO-8601 UTC.
+- ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`,
+  `/assets/{symbol}/news`, `/news/feed`. `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son
+  deneme/başarı/hata, `items_seen`/`items_new`) döner.
 - Kimlik doğrulama MVP'de yok (cihaz kimliği header'ı `X-Device-Id` ile watchlist); Faz 3'te JWT/Supabase Auth.
 
 ### 4.2 Çekirdek Şemalar (özet JSON örnekleri)
@@ -204,14 +224,14 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
 
 **DataProvenance** (tüm veri yanıtlarında `provenance` alanı)
 ```json
-{ "source": "yfinance", "delayed_minutes": 15, "adjusted": true,
+{ "source": "yfinance", "delayed_minutes": 15, "adjusted": true, "price_kind": "ohlcv",
   "data_as_of": "2026-11-20T00:00:00Z", "fetched_at": "2026-11-22T18:47:41Z" }
 ```
 
 **PriceSeries**
 ```json
 {
-  "symbol": "BIST:THYAO", "market": "BIST", "provider_symbol": "THYAO.IS",
+  "symbol": "BIST:THYAO", "market": "BIST", "provider_symbol": "THYAO.IS", "name": "Turk Hava Yollari A.O.",
   "currency": "TRY", "exchange_timezone": "Europe/Istanbul", "interval": "1d", "range": "6mo",
   "provenance": { "...": "DataProvenance" },
   "bars": [ { "t": "2026-11-20T00:00:00Z", "o": 325.75, "h": 329.25, "l": 322.75, "c": 329.0, "v": 29227323 } ]
@@ -246,17 +266,20 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
 **NewsItem** (`NewsPage` = `{ "items": NewsItem[], "next_cursor": string|null }`)
 ```json
 {
-  "id": "kap-1234567", "kind": "kap_disclosure", "title": "Özel Durum Açıklaması (Genel)",
-  "summary": "Şirket, ... sipariş anlaşması imzaladığını açıkladı.",
-  "url": "https://www.kap.org.tr/...", "source": "KAP", "language": "tr",
-  "published_at": "2026-11-22T09:05:00Z", "symbols": ["BIST:THYAO"],
-  "sentiment": { "label": "positive", "score": 0.62, "confidence": 0.81, "model": "claude-haiku-5-5" },
-  "importance": "high"
+  "id": "kap-1695191", "kind": "kap_disclosure",
+  "title": "TÜRK HAVA YOLLARI A.O. — Özel Durum Açıklaması (Genel)",
+  "summary": "Ekim ayı trafik sonuçları", "url": "https://www.kap.org.tr/tr/Bildirim/1695191",
+  "source": "kap", "source_name": "KAP", "region": "TR", "language": "tr",
+  "category": "Özel Durum Açıklaması (Genel)", "published_at": "2026-11-09T14:43:00Z",
+  "symbols": ["BIST:THYAO"], "importance": "high", "sentiment": null
 }
 ```
 - `kind`: `news` | `kap_disclosure` | `press_release` | `macro`.
 - `sentiment.label`: `positive` | `neutral` | `negative`; `score` ∈ [-1, 1]; `confidence` ∈ [0, 1].
-- `importance`: `low` | `medium` | `high`.
+- `importance`: `low` | `medium` | `high`. `sentiment` Faz 1/5'e kadar `null`; sonra
+  `{ "label": "positive", "score": 0.62, "confidence": 0.81, "model": "claude-haiku-5-5" }`.
+- `id`: KAP için `kap-{disclosureIndex}`, diğerleri `news-{url_hash[:24]}` (kalıcı; sentiment önbelleği anahtarı).
+- `region`: `TR` | `US` | `GLOBAL`; `source`: makine anahtarı (`kap`, `bloomberght`, `yahoo_finance`), `source_name`: görünen ad.
 
 **AnalysisReport** (en kritik sözleşme)
 ```json
@@ -322,7 +345,34 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Sentiment agregasyonu:** son N gün, zaman azalımlı (yarı ömür 3 gün), `importance` ve `confidence` ağırlıklı.
 - **Composite → olasılık:** softmax benzeri kalibre edilmiş dönüşüm; Faz 3'te geçmiş veride backtest ile kalibrasyon.
 - **Önbellek:** fiyat 15 dk, indikatör fiyatla birlikte, sentiment haber başına kalıcı (DB), analiz 30 dk / sembol+horizon.
-- Haberler URL + başlık benzerliği ile tekilleştirilir; aynı haberin sentiment'i tekrar hesaplanmaz.
+- Haberler URL + başlık hash'i ile tekilleştirilir; aynı haberin sentiment'i tekrar hesaplanmaz.
+
+### 5.1 Haber pipeline'ı (uygulandı)
+
+- **Kaynaklar** (`news/sources.py`): TR — Bloomberg HT, Dünya, Investing TR, AA Ekonomi, Ekonomim, Habertürk Ekonomi;
+  US — CNBC Markets, MarketWatch; sembol bazlı — Yahoo Finance ve Nasdaq RSS (`{ticker}`); KAP JSON API.
+  KAP (resmi olmayan, 2026-11 doğrulandı): `POST /tr/api/disclosure/members/byCriteria`
+  (`fromDate`, `toDate`, `mkkMemberOidList`), şirket dizini `GET /tr/api/company/items/IGS/A`. KAP saati
+  `Europe/Istanbul` → UTC'ye çevrilir. Tüm dış isteklerde genel User-Agent; kişisel veri gönderilmez.
+- **Zamanlama** (`news/scheduler.py`): KAP dizini 24 saatte bir; genel akış (8 RSS + dün/bugünün tüm KAP bildirimleri)
+  `NEWS_POLL_MINUTES`'te bir; takip edilen semboller `NEWS_SYMBOL_REFRESH_MINUTES`'te bir; `NEWS_RETENTION_DAYS`
+  sonrası silinir. `/assets/{symbol}/news` ilk sayfada, TTL dolduysa sembolü okuma sırasında yeniler
+  (`NEWS_ON_DEMAND_TIMEOUT_SECONDS`; aşılırsa eldeki veri döner) ve sembolü takibe alır (en fazla 200).
+  BIST → KAP (OID ile, son `NEWS_SYMBOL_LOOKBACK_DAYS` gün); US → sembol RSS'leri; TEFAS → şimdilik boş liste.
+- **Dedup** (`news/repository.py`): (1) aynı kanonik URL (izleme parametreleri atılmış) → aynı kayıt; (2) aynı katlanmış
+  başlık 36 saat içinde → aynı kayıt, **yalnızca `kind = "news"`** (KAP'ta tekrarlayan duyurular aynı başlığı taşır).
+  Birleşmede sembol etiketleri birleşir, yüksek `importance` korunur. Bir kaynağın hatası diğerlerini durdurmaz;
+  hata `fetch_state` tablosuna (ve `/health`'e) yazılır.
+- **KAP importance**: FR (finansal rapor) → high; ODA (özel durum) → anahtar kelimeli konu ise high, değilse medium;
+  DKB ≤3 şirket → medium; diğerleri → low. RSS haberleri `medium`.
+- **Etiketleme** (`news/tagger.py`, kesinlik > kapsam): BIST için tam şirket adı (hukuki ekler atılmış; 2+ kelime veya
+  tek ayırt edici kelime) ve `directory.BIST_ALIASES` marka listesi; büyük harf BIST ticker'ı (metnin %60'tan fazlası
+  büyük harfse atlanır); US için `$AAPL`, `(NASDAQ: AAPL)` ve `tagger.US_ALIASES`. Şirket unvanının **ilk kelimesi tek
+  başına alias yapılmaz** (canlıda "destek", "lider", "gelecek", "Federal" yanlış eşleşme üretti). Yeni marka eklerken
+  `BIST_ALIASES` güncellenir ve `test_news_parsing.py::test_tagger`'a örnek eklenir.
+- **Tablolar**: `news_items`, `news_item_symbols` (news_id, symbol, match), `fetch_state`. Şema değişikliği = yeni
+  Alembic migration (`uv run alembic revision --autogenerate -m "..."`); bir test migration'ların modellerle eşleştiğini
+  doğrular.
 
 ---
 
@@ -395,7 +445,8 @@ uv sync                                   # bağımlılıklar
 uv run uvicorn app.main:app --reload      # http://localhost:8000/docs
 uv run pytest                             # çevrimdışı testler (sahte sağlayıcı)
 uv run pytest -m live                     # gerçek sağlayıcılara karşı duman testleri (ağ gerekir)
-uv run ruff check . && uv run ruff format --check . && uv run mypy app tests
+uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app tests
+uv run alembic upgrade head               # DB_INIT=alembic iken başlangıçta otomatik yapılır
 
 # Mobile
 cd mobile
@@ -415,14 +466,22 @@ Mobil uygulama fiziksel cihazdan backend'e erişirken `EXPO_PUBLIC_API_URL=http:
 ```
 # backend
 APP_ENV=development
+CORS_ORIGINS=http://localhost:8081
+PRICE_PROVIDER=yfinance          # yfinance | eodhd
+FUND_PROVIDER=tefas
 DATABASE_URL=sqlite+aiosqlite:///./dev.db
+DB_INIT=alembic                  # alembic | create_all | off
+SCHEDULER_ENABLED=true
+NEWS_POLL_MINUTES=10
+NEWS_SYMBOL_REFRESH_MINUTES=15
+NEWS_TRACKED_SYMBOLS=BIST:THYAO,NASDAQ:AAPL
+NEWS_RETENTION_DAYS=90
+KAP_MIN_INTERVAL_SECONDS=1.0
 ANTHROPIC_API_KEY=
 LLM_MODEL_SENTIMENT=claude-haiku-5-5
 LLM_MODEL_ANALYSIS=claude-sonnet-5-5
-PRICE_PROVIDER=yfinance          # yfinance | eodhd
-NEWS_PROVIDERS=rss,kap           # rss,kap,eodhd
 EODHD_API_KEY=
-CORS_ORIGINS=http://localhost:8081
+# tam liste ve açıklamalar: .env.example
 # mobile
 EXPO_PUBLIC_API_URL=http://localhost:8000
 ```

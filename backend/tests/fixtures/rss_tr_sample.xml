@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Örnek Ekonomi</title>
+    <link>https://example-tr.test/</link>
+    <item>
+      <title>Türk Hava Yolları'nın yolcu sayısı ekimde arttı</title>
+      <link>https://example-tr.test/haber/thy-yolcu?utm_source=rss&amp;utm_medium=feed</link>
+      <description><![CDATA[<img src="x.jpg"/> <p>THYAO hisseleri &amp; BIST 100 endeksi güne yükselişle başladı.</p>]]></description>
+      <pubDate>Fri, 20 Nov 2026 10:15:00 +0300</pubDate>
+      <category>Şirketler</category>
+    </item>
+    <item>
+      <title>BORSA İSTANBUL'DA SERT DÜŞÜŞ: SASA VE EGE ÖNE ÇIKTI</title>
+      <link>https://example-tr.test/haber/sert-dusus</link>
+      <description>Endeks günü ekside kapattı.</description>
+      <pubDate>Fri, 20 Nov 2026 17:30:00 +0300</pubDate>
+    </item>
+    <item>
+      <title>Aselsan'dan 120 milyon dolarlık yeni sözleşme</title>
+      <link>https://example-tr.test/haber/aselsan-sozlesme</link>
+      <description>Aselsan'dan 120 milyon dolarlık yeni sözleşme</description>
+      <pubDate>Thu, 19 Nov 2026 08:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Tarihsiz haber</title>
+      <link>https://example-tr.test/haber/tarihsiz</link>
+    </item>
+    <item>
+      <title>Gelecekten gelen haber</title>
+      <link>https://example-tr.test/haber/gelecek</link>
+      <pubDate>Sat, 20 Nov 2027 08:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Linksiz haber</title>
+      <pubDate>Fri, 20 Nov 2026 08:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

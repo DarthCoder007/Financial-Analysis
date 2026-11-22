@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -60,5 +60,12 @@ class DataProvenance(StrictModel):
         description="Known delay of the data feed in minutes; null when unknown."
     )
     adjusted: bool = Field(description="True when prices are split/dividend adjusted.")
+    price_kind: Literal["ohlcv", "nav"] = Field(
+        description=(
+            "'ohlcv': exchange bars. 'nav': one fund unit price per day — daily bars have "
+            "open=high=low=close and no volume, so range-based indicators (ATR) measure "
+            "close-to-close moves."
+        )
+    )
     data_as_of: datetime | None = Field(description="Timestamp of the latest bar (UTC).")
     fetched_at: datetime = Field(description="When the backend retrieved the data (UTC).")
