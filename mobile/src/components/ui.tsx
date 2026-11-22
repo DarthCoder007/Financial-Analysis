@@ -1,0 +1,254 @@
+import type { ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  type TextProps,
+  type TextStyle,
+  View,
+  type ViewStyle,
+} from 'react-native';
+
+import { useTheme } from '@/theme/settings';
+import { radius, space, type } from '@/theme/tokens';
+
+import { Icon, type IconName } from './Icon';
+
+type Variant = keyof typeof type;
+type Tone = 'primary' | 'secondary' | 'muted';
+
+export function AppText({
+  variant = 'body',
+  tone = 'primary',
+  color,
+  numeric,
+  style,
+  ...rest
+}: TextProps & { variant?: Variant; tone?: Tone; color?: string; numeric?: boolean }) {
+  const t = useTheme();
+  const toneColor = tone === 'primary' ? t.text : tone === 'secondary' ? t.textSecondary : t.textMuted;
+  const numericStyle: TextStyle | undefined = numeric ? { fontVariant: ['tabular-nums'] } : undefined;
+  return <Text {...rest} style={[type[variant], { color: color ?? toneColor }, numericStyle, style]} />;
+}
+
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  color,
+  size = 22,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  color?: string;
+  size?: number;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: t.surfaceAlt }]}>
+      <Icon name={icon} size={size} color={color ?? t.textSecondary} />
+    </Pressable>
+  );
+}
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+  count,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  count?: number;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={[
+        styles.chip,
+        { backgroundColor: selected ? t.text : 'transparent', borderColor: selected ? t.text : t.border },
+      ]}>
+      <AppText variant="callout" color={selected ? t.inverse : t.textSecondary} style={{ fontWeight: '600' }}>
+        {label}
+        {count !== undefined ? <AppText variant="caption" color={selected ? t.inverse : t.textMuted}>{`  ${count}`}</AppText> : null}
+      </AppText>
+    </Pressable>
+  );
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: T; label: string; disabled?: boolean }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  const t = useTheme();
+  return (
+    <View accessibilityLabel={label} style={[styles.segmented, { backgroundColor: t.surfaceAlt }]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            disabled={o.disabled}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on, disabled: o.disabled }}
+            style={[styles.segment, on && { backgroundColor: t.surface }]}>
+            <AppText
+              variant="caption"
+              color={o.disabled ? t.textMuted : on ? t.text : t.textSecondary}
+              style={{ fontWeight: '600', fontSize: 13 }}>
+              {o.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, style]}>{children}</View>
+  );
+}
+
+export function Pill({ label, color, background }: { label: string; color: string; background: string }) {
+  return (
+    <View style={[styles.pill, { backgroundColor: background }]}>
+      <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+export function Dot({ color, size = 8 }: { color: string; size?: number }) {
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
+}
+
+export function Collapsible({
+  title,
+  hint,
+  children,
+  open,
+  onToggle,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={[styles.collapsible, { borderTopColor: t.border }]}>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={styles.collapsibleHeader}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="headline">{title}</AppText>
+          {hint ? <AppText variant="footnote" tone="muted">{hint}</AppText> : null}
+        </View>
+        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+          <Icon name="chevronDown" size={20} color={t.textMuted} />
+        </View>
+      </Pressable>
+      {open ? <View style={{ paddingBottom: space.lg, gap: space.md }}>{children}</View> : null}
+    </View>
+  );
+}
+
+export function PrimaryButton({ label, onPress, busy }: { label: string; onPress: () => void; busy?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.primary, { backgroundColor: t.text, opacity: pressed || busy ? 0.8 : 1 }]}>
+      {busy ? <ActivityIndicator color={t.inverse} /> : null}
+      <AppText variant="headline" color={t.inverse}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+export function CenterState({
+  title,
+  message,
+  loading,
+  action,
+}: {
+  title?: string;
+  message?: string;
+  loading?: boolean;
+  action?: { label: string; onPress: () => void };
+}) {
+  const t = useTheme();
+  return (
+    <View style={styles.center}>
+      {loading ? <ActivityIndicator color={t.textSecondary} /> : null}
+      {title ? <AppText variant="headline" style={{ textAlign: 'center' }}>{title}</AppText> : null}
+      {message ? (
+        <AppText variant="footnote" tone="secondary" style={{ textAlign: 'center' }}>
+          {message}
+        </AppText>
+      ) : null}
+      {action ? (
+        <Pressable onPress={action.onPress} accessibilityRole="button" style={[styles.ghost, { borderColor: t.border }]}>
+          <AppText variant="callout" style={{ fontWeight: '600' }}>{action.label}</AppText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  iconButton: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  chip: {
+    height: 36,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmented: { flexDirection: 'row', padding: 3, borderRadius: radius.md, gap: 2 },
+  segment: { minWidth: 44, height: 34, paddingHorizontal: space.md, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.xl },
+  pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  collapsible: { borderTopWidth: StyleSheet.hairlineWidth },
+  collapsibleHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  primary: {
+    height: 50,
+    borderRadius: radius.lg,
+    flexDirection: 'row',
+    gap: space.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  center: { padding: space.xxxl, alignItems: 'center', justifyContent: 'center', gap: space.md },
+  ghost: { marginTop: space.sm, height: 44, paddingHorizontal: space.xl, borderRadius: radius.md, borderWidth: 1, justifyContent: 'center' },
+});

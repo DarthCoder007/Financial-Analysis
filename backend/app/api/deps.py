@@ -10,6 +10,7 @@ from app.domain.symbols import Symbol, parse_symbol
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
 from app.providers.registry import ProviderRegistry
+from app.search import AssetSearchService
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import PriceService
 from app.watchlist import WatchlistService
@@ -55,6 +56,11 @@ def get_watchlist_service(request: Request) -> WatchlistService:
     return service
 
 
+def get_search_service(request: Request) -> AssetSearchService:
+    service: AssetSearchService = request.app.state.search_service
+    return service
+
+
 def symbol_path(
     symbol: Annotated[
         str,
@@ -77,3 +83,4 @@ NewsServiceDep = Annotated[NewsService, Depends(get_news_service)]
 NewsRepositoryDep = Annotated[NewsRepository, Depends(get_news_repository)]
 AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)]
+SearchServiceDep = Annotated[AssetSearchService, Depends(get_search_service)]

@@ -69,6 +69,112 @@
         }
       }
     },
+    "/api/v1/assets/search": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Search BIST stocks, TEFAS funds and US stocks by code or name",
+        "description": "Turkish/diacritic-insensitive. Ranking: exact code, code prefix, brand alias, name prefix, word prefix, substring. An exact 3-character TEFAS code outside the built-in fund list is verified live against TEFAS.",
+        "operationId": "search_assets_api_v1_assets_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "examples": [
+                "türk hava"
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ALL",
+                "BIST",
+                "TEFAS",
+                "GLOBAL"
+              ],
+              "type": "string",
+              "default": "ALL",
+              "title": "Market"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetSearchResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/{symbol}/prices": {
       "get": {
         "tags": [
@@ -1072,6 +1178,99 @@
           "disclaimer_version"
         ],
         "title": "AnalysisReport"
+      },
+      "AssetSearchItem": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "BIST:THYAO"
+            ]
+          },
+          "market": {
+            "$ref": "#/components/schemas/Market"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "examples": [
+              "THYAO"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "TÜRK HAVA YOLLARI A.O."
+            ]
+          },
+          "asset_type": {
+            "$ref": "#/components/schemas/AssetType"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "code",
+              "name",
+              "alias"
+            ],
+            "title": "Match",
+            "description": "What matched the query: the code, the name or an alias."
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "market",
+          "code",
+          "name",
+          "asset_type",
+          "match"
+        ],
+        "title": "AssetSearchItem"
+      },
+      "AssetSearchResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "market": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "BIST",
+              "TEFAS",
+              "GLOBAL"
+            ],
+            "title": "Market"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetSearchItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "market",
+          "items"
+        ],
+        "title": "AssetSearchResponse"
+      },
+      "AssetType": {
+        "type": "string",
+        "enum": [
+          "stock",
+          "fund",
+          "index",
+          "fx"
+        ],
+        "title": "AssetType"
       },
       "BandsPoint": {
         "properties": {

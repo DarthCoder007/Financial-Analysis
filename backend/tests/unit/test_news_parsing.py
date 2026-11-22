@@ -223,6 +223,23 @@ def test_tagger(directory: BistDirectory, title: str, expected: dict[str, str]) 
     assert _tag(directory, title) == expected
 
 
+def test_tagger_ignores_sponsor_names_in_sports_news(directory: BistDirectory) -> None:
+    # Live regression (2026-11-22, Dünya): tagged BJKAS, FENER, TCELL and TURSG.
+    title = "Basketbol derbisinde kazanan Beşiktaş oldu"
+    summary = (
+        "Türkiye Sigorta Basketbol Süper Ligi'nin 9. haftasında Beşiktaş Fuzul ile Fenerbahçe "
+        "Tarfin takımları Turkcell Basketbol Gelişim Merkezi'nde karşılaştı. "
+        "Dev derbiyi Beşiktaş 92-88 kazandı."
+    )
+    assert _tag(directory, title, summary) == {"BIST:BJKAS": "name", "BIST:FENER": "name"}
+    # The same brands outside a sponsorship phrase are still tagged.
+    assert _tag(directory, "Turkcell ve Türkiye Sigorta bilançolarını açıkladı") == {
+        "BIST:TCELL": "name",
+        "BIST:TURSG": "name",
+    }
+    assert _tag(directory, "Fenerbahçe Basketbol kazandı") == {"BIST:FENER": "name"}
+
+
 def test_tagger_never_downgrades_source_match(directory: BistDirectory) -> None:
     item = RawNewsItem(
         kind="news",

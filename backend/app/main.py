@@ -24,6 +24,7 @@ from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
 from app.providers.http import build_http_client
 from app.providers.registry import ProviderRegistry, build_registry
+from app.search import AssetSearchService
 from app.sentiment.service import SentimentService
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import Clock, PriceService, utc_now
@@ -144,6 +145,7 @@ def create_app(
     app.state.sentiment_service = sentiment_service
     app.state.analysis_service = analysis_service
     app.state.watchlist_service = watchlist_service
+    app.state.search_service = AssetSearchService(news_service, price_service)
     app.state.scheduler = None
 
     app.add_middleware(

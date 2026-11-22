@@ -158,5 +158,15 @@
   "stockCode": "VAKKO",
   "mkkMemberOid": "4028e4a2422d9a6e014251b075f0227f",
   "kapMemberTitle": "VAKKO TEKSTİL VE HAZIR GİYİM SANAYİ İŞLETMELERİ A.Ş."
+ },
+ {
+  "stockCode": "TURSG",
+  "mkkMemberOid": "8acae2c56f5a5cc9016f8f2a3b1d0101",
+  "kapMemberTitle": "TÜRKİYE SİGORTA A.Ş."
+ },
+ {
+  "stockCode": "FENER",
+  "mkkMemberOid": "4028e4a140f2ed720140f3a1cf2a0101",
+  "kapMemberTitle": "FENERBAHÇE FUTBOL A.Ş."
  }
 ]

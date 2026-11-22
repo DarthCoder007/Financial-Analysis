@@ -83,25 +83,22 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │       ├── unit/             # domain/ testleri (indikatörler referans değerlerle, skorlama, guard'lar)
 │       ├── integration/      # API testleri (respx ile dış servisler mock'lanır; conftest.py `mocked`)
 │       └── fixtures/         # Sabit OHLCV CSV'leri, örnek haber JSON'ları
-└── mobile/
-    ├── package.json
-    ├── app.json / app.config.ts
-    ├── tsconfig.json         # strict: true
-    ├── app/                  # expo-router dosya tabanlı rotalar
-    │   ├── _layout.tsx
-    │   ├── (tabs)/
-    │   │   ├── index.tsx         # Piyasa özeti / Takip listesi
-    │   │   ├── news.tsx          # Haber akışı
-    │   │   ├── search.tsx        # Varlık arama
-    │   │   └── settings.tsx      # Tema, dil, disclaimer, hakkında
-    │   └── asset/[symbol].tsx    # Varlık detay: grafik + indikatör + haber + analiz
+└── mobile/                    # Expo SDK 58 + expo-router (src/app), TypeScript strict
+    ├── package.json          # scripts: gen:api, typecheck, web, android, ios
+    ├── app.json              # koyu splash/arka plan #0F1115, scheme financeapp
+    ├── tsconfig.json         # strict + noUncheckedIndexedAccess, alias @/* → src/*
     └── src/
-        ├── api/              # schema.d.ts (OpenAPI'den ÜRETİLİR, elle düzenlenmez), client.ts, hooks/
-        ├── components/       # ui/ (Button, Card, Badge...), charts/, news/, analysis/
-        ├── theme/            # tokens.ts (renkler, spacing, tipografi), ThemeProvider
-        ├── store/            # Zustand: watchlist, ayarlar
-        ├── i18n/             # tr.json (varsayılan), en.json
-        └── utils/            # format (para, yüzde, tarih — tr-TR locale)
+        ├── app/                  # expo-router dosya tabanlı rotalar
+        │   ├── _layout.tsx           # QueryClient + Settings provider, Stack, StatusBar
+        │   ├── (tabs)/_layout.tsx    # Takip / Haberler sekmeleri (koyu, çizgisiz)
+        │   ├── (tabs)/index.tsx      # Takip listesi + arama (ekle/çıkar)
+        │   ├── (tabs)/news.tsx       # Haber & KAP akışı (sonsuz kaydırma)
+        │   ├── asset/[symbol].tsx    # Detay: fiyat, grafik, "Analizi oluştur", katlanır bölümler
+        │   └── settings.tsx          # Modal: tema + yükseliş/düşüş paleti
+        ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts, config.ts, device.ts
+        ├── components/       # ui.tsx, charts.tsx (Sparkline, PriceChart, RSI/MACD, ScenarioBar), Icon.tsx, Screen.tsx
+        ├── theme/            # tokens.ts (yüzeyler, paletler, spacing, tipografi), settings.tsx (AsyncStorage)
+        └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik Türkçe etiketler)
 ```
 
 **Katman kuralları (backend):**
@@ -140,13 +137,12 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 ### Mobile
 | Amaç | Kütüphane | Not |
 |---|---|---|
-| Çatı | Expo (güncel SDK) + TypeScript `strict` | |
+| Çatı | Expo SDK 58 + TypeScript `strict` | RN 0.88, React 19 |
 | Navigasyon | `expo-router` | |
 | Sunucu durumu | `@tanstack/react-query` | Önbellek, yeniden deneme, pull-to-refresh |
-| İstemci durumu | `zustand` + `react-native-mmkv` (kalıcılık) | |
-| Tip üretimi | `openapi-typescript` + `openapi-fetch` | Backend sözleşmesinden otomatik |
-| Fiyat grafiği | `react-native-wagmi-charts` | Mum + çizgi, crosshair, kaydırma |
-| İndikatör panelleri | `victory-native` (XL) + `@shopify/react-native-skia` | RSI, MACD, hacim alt panelleri |
+| İstemci durumu | React context + `@react-native-async-storage/async-storage` | Ayarlar, cihaz kimliği |
+| Tip üretimi | `openapi-typescript` (npx ile sabit 7.13.0) + `openapi-fetch` + `openapi-react-query` | TS 6 peer çakışması nedeniyle devDep değil |
+| Grafikler | `react-native-svg` (kendi bileşenleri) | Çizgi + dokunarak kaydırma (scrub); mum grafik henüz yok |
 | Animasyon/jest | `react-native-reanimated`, `react-native-gesture-handler` | |
 | Tema | `useColorScheme` + kendi token sistemi | Light/Dark/Sistem |
 | i18n | `i18next` + `react-i18next`, `expo-localization` | Varsayılan `tr-TR` |
@@ -200,7 +196,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | Metot | Yol | Açıklama | Yanıt modeli |
 |---|---|---|---|
 | GET | `/health` | Sağlık + sağlayıcı durumları | `HealthResponse` |
-| GET | `/assets/search?q=&type=` | Sembol/isim arama | `list[AssetSummary]` |
+| GET | `/assets/search?q=&market=ALL&limit=20` | Sembol/isim arama (BIST + TEFAS + Global) | `AssetSearchResponse` |
 | GET | `/assets/{symbol}` | Varlık profili + son fiyat | `AssetDetail` |
 | GET | `/assets/{symbol}/prices?interval=1d&range=6mo` | OHLCV serisi | `PriceSeries` |
 | GET | `/assets/{symbol}/indicators?set=rsi14,macd,bbands,sma20,sma50,ema200,atr14&interval=1d&range=6mo` | İndikatör serileri + son değer özeti | `IndicatorBundle` |
@@ -220,9 +216,15 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   (`news`, `kap_disclosure`); `limit` 1..100 (varsayılan 30). `/assets/{symbol}/news`: `limit` 1..100 (varsayılan 20).
   `cursor` opak keyset imlecidir (`published_at|id`); geçersizse `422 "Invalid cursor"`. `since` ISO-8601 UTC.
 - ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`,
-  `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE).
+  `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE),
+  `/assets/search`.
   `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son deneme/başarı/hata, `items_seen`/
-  `items_new`) döner. Henüz yok: `/assets/search`, `/assets/{symbol}`.
+  `items_new`) döner. Henüz yok: `/assets/{symbol}`.
+- **Arama** (`app/search.py`): `q` 1–64 karakter, `market` = `ALL|BIST|TEFAS|GLOBAL`, `limit` 1–50. Türkçe karaktere
+  duyarsız (`news.normalize.fold`). Sıralama: tam kod 100 > kod öneki 80 > alias 70 > ad öneki 60 > kelime öneki 50 >
+  alt dize 40. Kaynaklar: KAP şirket dizini (her şirket birincil ticker ile tek satır; boşsa 5 dk aralıkla yeniden
+  denenir), `app/data/tefas_funds.json` (doğrulanmış fon listesi; TEFAS'ın açık liste ucu yok), `search.US_NAMES`.
+  Güçlü eşleşme (≥70) yoksa 3 harfli bilinmeyen kod TEFAS'ta canlı doğrulanır ve bellekte tutulur.
 - **Watchlist:** zorunlu header `X-Device-Id` (`^[A-Za-z0-9_-]{8,64}$`, yoksa 422). POST gövdesi
   `{"symbol": "BIST:THYAO"}` (fazladan alan → 422); eklemeden önce fiyat verisi doğrulanır (yoksa 404
   `SYMBOL_NOT_FOUND`); idempotent; en fazla `WATCHLIST_MAX_ITEMS` (aşılırsa 422). DELETE idempotent. Yanıt
@@ -434,7 +436,9 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   tek ayırt edici kelime) ve `directory.BIST_ALIASES` marka listesi; büyük harf BIST ticker'ı (metnin %60'tan fazlası
   büyük harfse atlanır); US için `$AAPL`, `(NASDAQ: AAPL)` ve `tagger.US_ALIASES`. Şirket unvanının **ilk kelimesi tek
   başına alias yapılmaz** (canlıda "destek", "lider", "gelecek", "Federal" yanlış eşleşme üretti). Yeni marka eklerken
-  `BIST_ALIASES` güncellenir ve `test_news_parsing.py::test_tagger`'a örnek eklenir.
+  `BIST_ALIASES` güncellenir ve `test_news_parsing.py::test_tagger`'a örnek eklenir. **Sponsor adları:** eşleşmenin
+  hemen ardından `_SPONSORSHIP_NEXT` kelimesi (basketbol, arena, ligi…) gelirse kulüp hisseleri (`_CLUB_SYMBOLS`) dışında
+  etiket atılmaz ("Türk Telekom Arena" → TTKOM değil).
 - **Tablolar**: `news_items`, `news_item_symbols` (news_id, symbol, match), `fetch_state`. Şema değişikliği = yeni
   Alembic migration (`uv run alembic revision --autogenerate -m "..."`); bir test migration'ların modellerle eşleştiğini
   doğrular.
@@ -474,9 +478,14 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 ## 7. Mobil UI/UX Kuralları
 
 - **Tema:** Tüm renkler `src/theme/tokens.ts` içinde; bileşenlerde sabit renk kodu (`#xxxxxx`) **yasak**.
-  Light/Dark/Sistem desteği zorunlu. Yükseliş/düşüş renkleri tokenlarda (`positive`, `negative`) — renk körlüğü için
-  yön her zaman ikon/işaret (▲▼, +/−) ile de belirtilir.
-- **Sayı formatı:** `tr-TR` (`1.234,56 ₺`, `%5,23`). Tüm formatlama `src/utils/format.ts` üzerinden.
+  Varsayılan koyu (`bg #0F1115`, `surface #171A21`, ince `border`); Açık/Sistem ayarlardan. Yükseliş/düşüş renkleri
+  `up`/`down` tokenları; palet `greenRed` (varsayılan, yumuşak) veya `blueOrange` (erişilebilirlik). Yön her zaman
+  işaret (+/−) veya kelimeyle de belirtilir. Sekme çubuğu ve üst butonlar zemine karışır (beyaz yüzey yok).
+- **Sade görünüm (progressive disclosure):** Liste satırı = kod + kısa ad, 30 günlük sparkline, fiyat, günlük %, tek
+  kelimelik rozet (Yükseliş/Dengeli/Düşüş). Detayda önce büyük fiyat, temiz grafik ve tek paragraf özet; senaryolar,
+  skorlar, teknik görünüm (destek/direnç, RSI/MACD), riskler ve haberler katlanır bölümlerde. Haber kartında başlık,
+  kaynak/zaman ve nokta + kelime; model gerekçesi dokununca açılır. Sayılar `fontVariant: tabular-nums`.
+- **Sayı formatı:** `tr-TR` (`1.234,56 ₺`, `%5,23`). Tüm formatlama `src/lib/format.ts` üzerinden.
 - **Ekranlar:** Takip listesi (sparkline + günlük değişim + baskın senaryo rozeti), Varlık detayı (zaman aralığı seçici,
   mum/çizgi grafik, indikatör alt panelleri, analiz kartı, haber listesi), Haber akışı (sentiment rozetli kartlar,
   KAP filtresi), Arama, Ayarlar.
@@ -508,11 +517,12 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 
 ### TypeScript / React Native
 - `strict: true`, `noUncheckedIndexedAccess: true`. `any` yasak (`unknown` + daraltma).
-- Fonksiyonel bileşenler + hook'lar. Sunucu verisi yalnızca React Query hook'larıyla (`src/api/hooks/`) çekilir;
+- Fonksiyonel bileşenler + hook'lar. Sunucu verisi yalnızca React Query hook'larıyla (`src/api/hooks.ts`) çekilir;
   bileşen içinde doğrudan `fetch` yasak.
 - API tipleri elle yazılmaz, `schema.d.ts`'den türetilir.
 - Stil: `StyleSheet.create` + tema token'ları. Inline stil yalnızca dinamik değerler için.
 - Dosya adları: bileşenler `PascalCase.tsx`, diğerleri `camelCase.ts`.
+- SVG'de `accessibility*` propları yerine sarmalayıcı `View`'a `aria-hidden` verilir (react-native-web uyarısı).
 
 ---
 
@@ -531,13 +541,13 @@ uv run alembic upgrade head               # DB_INIT=alembic iken başlangıçta 
 # Mobile
 cd mobile
 npm install
-npx expo start                            # Expo Go / emülatör / web
-npm run gen:api                           # OpenAPI → TS tipleri
-npm test
-npm run lint && npx tsc --noEmit
+npx expo start                            # Expo Go (QR) / emülatör; `w` → web (http://localhost:8081)
+npm run gen:api                           # docs/openapi.json → src/api/schema.d.ts
+npm run typecheck                         # tsc --noEmit
 ```
 
-Mobil uygulama fiziksel cihazdan backend'e erişirken `EXPO_PUBLIC_API_URL=http://<LAN-IP>:8000` kullanılır.
+API adresi (`src/api/config.ts`): `EXPO_PUBLIC_API_URL` varsa o; yoksa web'de `<sayfa host'u>:8000`, telefonda Metro'nun
+LAN IP'si `:8000`. Telefondan erişim için backend `--host 0.0.0.0` ile çalışır; web için `CORS_ORIGINS` `http://localhost:8081` içerir.
 
 ---
 
@@ -582,3 +592,15 @@ Bir iş "bitti" sayılmadan önce:
 4. Yeni ortam değişkeni varsa `.env.example` güncellenmiştir.
 5. Mobilde değişen ekran hem Light hem Dark temada kontrol edilmiştir.
 6. Mimari bir karar alındıysa `docs/adr/` altına kısa bir kayıt eklenmiştir.
+
+---
+
+## Kaldığımız Yer (checkpoint)
+
+- **Durum:** Faz 2 Adım A (`/assets/search`, sponsor etiketi düzeltmesi + test, `docs/openapi.json`) ve Adım B (Expo
+  uygulaması) tamamlandı; `tsc` temiz, backend 197 test geçiyor, web'de canlı backend ile uçtan uca doğrulandı.
+- **Hazır dosyalar:** `backend/app/search.py`, `backend/app/api/v1/search.py`, `backend/app/schemas/search.py`,
+  `backend/app/data/tefas_funds.json`, `backend/app/news/tagger.py`, `backend/tests/integration/test_search_api.py`;
+  `mobile/src/` altındaki tüm ekranlar (takip+arama, haberler, detay+analiz, ayarlar), `api/`, `theme/`, `components/`, `lib/`.
+- **Sonraki adım:** Expo Go ile fiziksel telefonda test (güvenlik duvarı 8000 portu); ardından mum grafik + kaydırma,
+  analiz önbelleğini kalıcı hale getirme (DB) ve şablondan kalan `mobile/LICENSE`/`README.md` temizliği.

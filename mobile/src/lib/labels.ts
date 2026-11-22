@@ -1,0 +1,50 @@
+import type { Theme } from '@/theme/tokens';
+
+export type Direction = 'bullish' | 'base' | 'bearish' | 'neutral';
+
+/** One-word status, used on watchlist rows and the analysis card. */
+export const SCENARIO_WORD: Record<'bullish' | 'base' | 'bearish', string> = {
+  bullish: 'Yükseliş',
+  base: 'Dengeli',
+  bearish: 'Düşüş',
+};
+
+export const SENTIMENT_WORD: Record<'bullish' | 'neutral' | 'bearish', string> = {
+  bullish: 'Yükseliş',
+  neutral: 'Nötr',
+  bearish: 'Düşüş',
+};
+
+export const CONFIDENCE_WORD: Record<'low' | 'medium' | 'high', string> = {
+  low: 'Düşük güven',
+  medium: 'Orta güven',
+  high: 'Yüksek güven',
+};
+
+export const TREND_WORD = { up: 'Yukarı', down: 'Aşağı', sideways: 'Yatay' } as const;
+export const MOMENTUM_WORD = { positive: 'Pozitif', negative: 'Negatif', neutral: 'Nötr' } as const;
+export const VOLATILITY_WORD = { low: 'Düşük', normal: 'Normal', high: 'Yüksek' } as const;
+
+export const FALLBACK_REASON: Record<string, string> = {
+  no_api_key: 'API anahtarı yok',
+  llm_disabled: 'LLM kapalı',
+  llm_error: 'LLM geçici hatası',
+  refusal: 'model yanıtı reddetti',
+  guard_rejected: 'metin denetimden geçmedi',
+};
+
+/** [mark colour, text colour, soft background] for a direction. */
+export function directionColors(t: Theme, d: Direction): [string, string, string] {
+  if (d === 'bullish') return [t.up, t.upText, t.upSoft];
+  if (d === 'bearish') return [t.down, t.downText, t.downSoft];
+  return [t.neutral, t.textSecondary, t.neutralSoft];
+}
+
+export function signDirection(v: number | null | undefined): Direction {
+  if (v === null || v === undefined || v === 0) return 'neutral';
+  return v > 0 ? 'bullish' : 'bearish';
+}
+
+export function marketLabel(market: string): string {
+  return market === 'NASDAQ' || market === 'NYSE' ? market : market;
+}

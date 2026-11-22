@@ -53,6 +53,36 @@ _US_MARKERS = (
 )
 SHOUTING_RATIO = 0.6
 
+# Sponsor naming: a brand directly followed by a league/venue/team word is a sponsorship title,
+# not news about the company ("Türkiye Sigorta Basketbol Süper Ligi", "Turkcell Basketbol
+# Gelişim Merkezi", "Türk Telekom Arena"). Seen live on 2026-11-22: a basketball derby report
+# was tagged BIST:TURSG and BIST:TCELL. Folded tokens.
+_SPONSORSHIP_NEXT = frozenset(
+    {
+        "basketbol",
+        "futbol",
+        "voleybol",
+        "hentbol",
+        "super",
+        "lig",
+        "ligi",
+        "arena",
+        "arenasi",
+        "sports",
+        "stadyumu",
+        "stadi",
+        "stadium",
+        "park",
+        "parki",
+        "kupa",
+        "kupasi",
+        "gelisim",
+        "salonu",
+    }
+)
+# The clubs themselves keep their tags ("Beşiktaş Basketbol", "Fenerbahçe Arena" are the club).
+_CLUB_SYMBOLS = frozenset({"BIST:BJKAS", "BIST:FENER", "BIST:GSRAY", "BIST:TSPOR"})
+
 
 def _is_shouting(text: str) -> bool:
     letters = [c for c in text if c.isalpha()]
@@ -101,5 +131,8 @@ class SymbolTagger:
                 hit = self._phrases.get(tuple(toks[i : i + n]))
                 if hit:
                     symbol, match = hit
+                    after = toks[i + n] if i + n < len(toks) else None
+                    if after in _SPONSORSHIP_NEXT and symbol not in _CLUB_SYMBOLS:
+                        continue
                     if symbol not in item.symbols:
                         item.add_symbol(symbol, match)  # type: ignore[arg-type]

@@ -1,0 +1,254 @@
+{
+ "source": "TEFAS fonFiyatBilgiGetir",
+ "verified": "2026-11-22",
+ "funds": [
+  {
+   "code": "AAV",
+   "name": "ATA PORTFÖY İKİNCİ HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "ACC",
+   "name": "İSTANBUL PORTFÖY DÖRDÜNCÜ HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN)"
+  },
+  {
+   "code": "AES",
+   "name": "AK PORTFÖY PETROL YABANCI BYF FON SEPETİ FONU"
+  },
+  {
+   "code": "AFA",
+   "name": "AK PORTFÖY AMERİKA YABANCI HİSSE SENEDİ FONU"
+  },
+  {
+   "code": "AFO",
+   "name": "AK PORTFÖY ALTIN FONU"
+  },
+  {
+   "code": "AFS",
+   "name": "AK PORTFÖY SAĞLIK SEKTÖRÜ YABANCI HİSSE SENEDİ FONU"
+  },
+  {
+   "code": "AFT",
+   "name": "AK PORTFÖY YENİ TEKNOLOJİLER YABANCI HİSSE SENEDİ FONU"
+  },
+  {
+   "code": "AK2",
+   "name": "AK PORTFÖY UZUN VADELİ BORÇLANMA ARAÇLARI FONU"
+  },
+  {
+   "code": "AOY",
+   "name": "AK PORTFÖY ALTERNATİF ENERJİ YABANCI HİSSE SENEDİ FONU"
+  },
+  {
+   "code": "BUY",
+   "name": "AK PORTFÖY BÜYÜYEN ŞİRKETLER HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "DBH",
+   "name": "DENİZ PORTFÖY EUROBOND (DÖVİZ) BORÇLANMA ARAÇLARI FONU"
+  },
+  {
+   "code": "DFI",
+   "name": "ATLAS PORTFÖY SERBEST FON"
+  },
+  {
+   "code": "FIT",
+   "name": "FİBA PORTFÖY BORÇLANMA ARAÇLARI (TL) FONU"
+  },
+  {
+   "code": "GL1",
+   "name": "AZİMUT PYŞ BİRİNCİ HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "GMR",
+   "name": "INVEO PORTFÖY BIST 30 DIŞI ŞİRKETLER HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "GSP",
+   "name": "AZİMUT PYŞ KAR PAYI ÖDEYEN HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "GTZ",
+   "name": "GARANTİ PORTFÖY GÜMÜŞ FON SEPETİ FONU"
+  },
+  {
+   "code": "GUM",
+   "name": "AK PORTFÖY GÜMÜŞ FON SEPETI FONU"
+  },
+  {
+   "code": "HKH",
+   "name": "HEDEF PORTFÖY KATILIM HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "HMG",
+   "name": "HSBC PYŞ MUTLAK GETİRİ HEDEFLİ HİSSE SENEDİ SERBEST (TL) FON(HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "HVS",
+   "name": "HSBC PORTFÖY HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "IBK",
+   "name": "İŞ PORTFÖY ÜÇÜNCÜ KISA VADELİ BORÇLANMA ARAÇLARI (TL) FONU"
+  },
+  {
+   "code": "IDH",
+   "name": "İŞ PORTFÖY BIST 100 DIŞI ŞİRKETLER HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "IHK",
+   "name": "İŞ PORTFÖY İŞ'TE KADIN HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "IIH",
+   "name": "İSTANBUL PORTFÖY ÜÇÜNCÜ HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "IJP",
+   "name": "İŞ PORTFÖY BLOCKCHAİN TEKNOLOJİLERİ KARMA FON"
+  },
+  {
+   "code": "IJZ",
+   "name": "İŞ PORTFÖY SİBER GÜVENLİK TEKNOLOJİLERİ DEĞİŞKEN FON"
+  },
+  {
+   "code": "IOG",
+   "name": "İŞ PORTFÖY GÜMÜŞ SERBEST FON"
+  },
+  {
+   "code": "IPB",
+   "name": "İSTANBUL PORTFÖY BİRİNCİ DEĞİŞKEN FON"
+  },
+  {
+   "code": "IPV",
+   "name": "İŞ PORTFÖY EUROBOND BORÇLANMA ARAÇLARI (DÖVİZ) FONU"
+  },
+  {
+   "code": "KPU",
+   "name": "KUVEYT TÜRK PORTFÖY İKİNCİ KATILIM HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "KUT",
+   "name": "KUVEYT TÜRK PORTFÖY KIYMETLİ MADENLER KATILIM FONU"
+  },
+  {
+   "code": "KZL",
+   "name": "KUVEYT TÜRK PORTFÖY ALTIN KATILIM FONU"
+  },
+  {
+   "code": "MAC",
+   "name": "MARMARA CAPITAL PORTFÖY HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "NJR",
+   "name": "NUROL PORTFÖY BİRİNCİ BORÇLANMA ARAÇLARI FONU"
+  },
+  {
+   "code": "NNF",
+   "name": "HEDEF PORTFÖY BİRİNCİ HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "NRG",
+   "name": "NEO PORTFÖY BİRİNCİ PARA PİYASASI FONU"
+  },
+  {
+   "code": "OJT",
+   "name": "QNB PORTFÖY TEKNOLOJİ FON SEPETİ FONU"
+  },
+  {
+   "code": "OPI",
+   "name": "OSMANLI PORTFÖY KAR PAYI ÖDEYEN HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "PBR",
+   "name": "PUSULA PORTFÖY BİRİNCİ DEĞİŞKEN FON"
+  },
+  {
+   "code": "PHE",
+   "name": "PUSULA PORTFÖY HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "PPN",
+   "name": "NUROL PORTFÖY PARA PİYASASI (TL) FONU"
+  },
+  {
+   "code": "RPD",
+   "name": "RE-PIE PORTFÖY BİRİNCİ DEĞİŞKEN FON"
+  },
+  {
+   "code": "ST1",
+   "name": "STRATEJİ PORTFÖY BİRİNCİ HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "TAU",
+   "name": "İŞ PORTFÖY BIST BANKA ENDEKSİ HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "TCD",
+   "name": "TACİRLER PORTFÖY DEĞIŞKEN FON"
+  },
+  {
+   "code": "TGE",
+   "name": "İŞ PORTFÖY EMTİA YABANCI BYF FON SEPETİ FONU"
+  },
+  {
+   "code": "TI2",
+   "name": "İŞ PORTFÖY HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "TI3",
+   "name": "İŞ PORTFÖY İŞ BANKASI İŞTİRAKLERİ ENDEKSİ HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "TKF",
+   "name": "TACİRLER PORTFÖY HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "TLY",
+   "name": "TERA PORTFÖY BİRİNCİ SERBEST FON"
+  },
+  {
+   "code": "TPZ",
+   "name": "TEB PORTFÖY KİRA SERTİFİKALARI (DÖVİZ) KATILIM FONU"
+  },
+  {
+   "code": "TTE",
+   "name": "İŞ PORTFÖY BIST TEKNOLOJİ AĞIRLIK SINIRLAMALI ENDEKSİ HİSSE SENEDİ (TL) FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "YAC",
+   "name": "YAPI KREDİ PORTFÖY İKİNCİ FON SEPETİ FONU"
+  },
+  {
+   "code": "YAS",
+   "name": "YAPI KREDİ PORTFÖY KOÇ HOLDİNG İŞTİRAK VE HİSSE SENEDİ FONU(HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "YHS",
+   "name": "YAPI KREDİ PORTFÖY BİRİNCİ HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "YTD",
+   "name": "YAPI KREDİ PORTFÖY YABANCI FON SEPETİ FONU"
+  },
+  {
+   "code": "YZG",
+   "name": "YAPI KREDİ PORTFÖY GÜMÜŞ FON SEPETİ FONU"
+  },
+  {
+   "code": "ZHB",
+   "name": "TÜRKİYE HAYAT VE EMEKLİLİK A.Ş. SÜRDÜRÜLEBİLİRLİK HİSSE SENEDİ EMEKLİLİK YATIRIM FONU"
+  },
+  {
+   "code": "ZJL",
+   "name": "ZİRAAT PORTFÖY BIST 100 DIŞI ŞİRKETLER HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "ZJV",
+   "name": "ZİRAAT PORTFÖY BIST 30 DIŞI YILDIZ PAZAR ŞİRKETLERİ HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  },
+  {
+   "code": "ZPE",
+   "name": "ZİRAAT PORTFÖY KATILIM HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)"
+  }
+ ]
+}
