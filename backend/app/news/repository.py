@@ -14,7 +14,7 @@ import base64
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, delete, exists, or_, select
+from sqlalchemy import and_, delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import ValidationAppError
@@ -42,6 +42,19 @@ class NewsQuery:
     since: datetime | None = None
     cursor: str | None = None
     limit: int = 20
+
+
+@dataclass(frozen=True, slots=True)
+class SentimentUpdate:
+    news_id: str
+    label: str
+    score: float
+    confidence: float
+    material: bool
+    reason: str | None
+    model: str
+    prompt_version: str
+    scored_at: datetime
 
 
 def encode_cursor(row: NewsItemRow) -> str:
@@ -182,6 +195,85 @@ class NewsRepository:
             return list(
                 (await session.scalars(select(FetchStateRow).order_by(FetchStateRow.source))).all()
             )
+
+    # ── sentiment ────────────────────────────────────────
+    async def pending_sentiment(
+        self,
+        *,
+        limit: int,
+        max_attempts: int,
+        symbol: str | None = None,
+        since: datetime | None = None,
+        tagged_only: bool = False,
+    ) -> list[NewsItemRow]:
+        """Unscored items, newest first (each item is scored once; failures retry up to N)."""
+        tagged = exists().where(NewsItemSymbolRow.news_id == NewsItemRow.id)
+        stmt = select(NewsItemRow).where(
+            NewsItemRow.sentiment_scored_at.is_(None),
+            NewsItemRow.sentiment_attempts < max_attempts,
+        )
+        if symbol:
+            stmt = stmt.where(tagged.where(NewsItemSymbolRow.symbol == symbol))
+        elif tagged_only:
+            stmt = stmt.where(tagged)
+        if since:
+            stmt = stmt.where(NewsItemRow.published_at >= since)
+        stmt = stmt.order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc()).limit(limit)
+        async with self._sessionmaker() as session:
+            return list((await session.scalars(stmt)).all())
+
+    async def save_sentiment(self, updates: list[SentimentUpdate]) -> int:
+        if not updates:
+            return 0
+        async with self._write_lock, self._sessionmaker() as session, session.begin():
+            for u in updates:
+                await session.execute(
+                    update(NewsItemRow)
+                    .where(NewsItemRow.id == u.news_id, NewsItemRow.sentiment_scored_at.is_(None))
+                    .values(
+                        sentiment_label=u.label,
+                        sentiment_score=u.score,
+                        sentiment_confidence=u.confidence,
+                        sentiment_material=u.material,
+                        sentiment_reason=u.reason,
+                        sentiment_model=u.model,
+                        sentiment_prompt_version=u.prompt_version,
+                        sentiment_scored_at=u.scored_at,
+                        sentiment_error=None,
+                    )
+                )
+        return len(updates)
+
+    async def mark_sentiment_failed(self, ids: list[str], error: str) -> None:
+        if not ids:
+            return
+        async with self._write_lock, self._sessionmaker() as session, session.begin():
+            await session.execute(
+                update(NewsItemRow)
+                .where(NewsItemRow.id.in_(ids))
+                .values(
+                    sentiment_attempts=NewsItemRow.sentiment_attempts + 1,
+                    sentiment_error=error[:300],
+                )
+            )
+
+    async def items_for_symbol(
+        self, symbol: str, *, since: datetime, limit: int = 300
+    ) -> list[NewsItemRow]:
+        stmt = (
+            select(NewsItemRow)
+            .where(
+                exists().where(
+                    NewsItemSymbolRow.news_id == NewsItemRow.id,
+                    NewsItemSymbolRow.symbol == symbol,
+                ),
+                NewsItemRow.published_at >= since,
+            )
+            .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc())
+            .limit(limit)
+        )
+        async with self._sessionmaker() as session:
+            return list((await session.scalars(stmt)).all())
 
     async def prune(self, older_than: datetime) -> int:
         async with self._write_lock, self._sessionmaker() as session, session.begin():

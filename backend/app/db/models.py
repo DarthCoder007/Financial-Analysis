@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UTCDateTime
@@ -28,17 +28,26 @@ class NewsItemRow(Base):
     published_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     fetched_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
-    # Filled by the sentiment stage (Faz 1 / adım 5).
-    sentiment_label: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # Filled once per item by app/sentiment (never re-scored unless the prompt version is bumped).
+    sentiment_label: Mapped[str | None] = mapped_column(String(16), nullable=True)
     sentiment_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     sentiment_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     sentiment_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    sentiment_material: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    sentiment_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    sentiment_prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    sentiment_scored_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    sentiment_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    sentiment_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
     symbols: Mapped[list["NewsItemSymbolRow"]] = relationship(
         back_populates="item", cascade="all, delete-orphan", lazy="selectin"
     )
 
-    __table_args__ = (Index("ix_news_items_published_id", "published_at", "id"),)
+    __table_args__ = (
+        Index("ix_news_items_published_id", "published_at", "id"),
+        Index("ix_news_items_sentiment_pending", "sentiment_scored_at", "published_at"),
+    )
 
 
 class NewsItemSymbolRow(Base):
@@ -65,3 +74,13 @@ class FetchStateRow(Base):
     last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     items_seen: Mapped[int] = mapped_column(Integer, default=0)
     items_new: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class WatchlistItemRow(Base):
+    """Per-device watchlist (MVP: anonymous device id from the X-Device-Id header)."""
+
+    __tablename__ = "watchlist_items"
+
+    device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
+    added_at: Mapped[datetime] = mapped_column(UTCDateTime())

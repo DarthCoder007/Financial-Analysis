@@ -1,0 +1,103 @@
+"""Output guardrails for LLM-written analytical text.
+
+1. `forbidden_phrases`: investment-advice / certainty wording (folded, diacritic-insensitive).
+2. `unsupported_numbers`: every number in the text must already exist in the input context
+   (the "numbers come from code" rule) — catches invented price targets and percentages.
+"""
+
+import re
+from collections.abc import Iterable
+
+from app.core.disclaimer import FORBIDDEN_PHRASES_TR
+from app.news.normalize import fold
+
+# Folded (lowercase, diacritics removed) phrases; matched on word boundaries.
+_FORBIDDEN = tuple(
+    dict.fromkeys(
+        [fold(p) for p in FORBIDDEN_PHRASES_TR]
+        + [
+            "tavsiye ederim",
+            "tavsiye edilir",
+            "oneririm",
+            "oneririz",
+            "oneriyoruz",
+            "satin alin",
+            "satin alinmali",
+            "hemen alin",
+            "hemen satin",
+            "simdi alin",
+            "almalisiniz",
+            "satmalisiniz",
+            "alim firsati",
+            "firsati kacirmayin",
+            "kacirmayin",
+            "hedef fiyat",
+            "fiyat hedefi",
+            "hedef fiyati",
+            "garanti",
+            "garantili",
+            "kesin getiri",
+            "kesinlikle yukselecek",
+            "kesinlikle dusecek",
+            "pozisyon acin",
+            "portfoyunuze ekleyin",
+            "buy now",
+            "you should buy",
+            "you should sell",
+            "strong buy",
+            "strong sell",
+            "price target",
+            "target price",
+            "guaranteed",
+            "we recommend",
+            "i recommend",
+        ]
+    )
+)
+_FORBIDDEN_RE = [(p, re.compile(rf"(?<![a-z0-9]){re.escape(p)}(?![a-z0-9])")) for p in _FORBIDDEN]
+# Proper names containing a forbidden word (removed before matching).
+_EXEMPT = ("garanti bbva", "garanti bankasi", "garanti yatirim", "garanti emeklilik")
+
+_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
+ALWAYS_ALLOWED = frozenset(float(i) for i in range(11))  # "3 senaryo", "1-4 hafta"...
+
+
+def forbidden_phrases(text: str) -> list[str]:
+    folded = fold(text)
+    for name in _EXEMPT:
+        folded = folded.replace(name, " ")
+    return [p for p, rx in _FORBIDDEN_RE if rx.search(folded)]
+
+
+def _readings(token: str) -> set[float]:
+    """Possible values of a numeric token under Turkish (1.234,5) and English (1,234.5) styles."""
+    out: set[float] = set()
+    for candidate in (
+        token.replace(".", "").replace(",", "."),  # TR: '.' thousands, ',' decimal
+        token.replace(",", ""),  # EN: ',' thousands, '.' decimal
+        token.replace(",", "."),  # single-separator decimal either way
+    ):
+        try:
+            out.add(round(float(candidate), 9))
+        except ValueError:
+            continue
+    return out
+
+
+def allowed_numbers(context: Iterable[str]) -> frozenset[float]:
+    values: set[float] = set(ALWAYS_ALLOWED)
+    for text in context:
+        for token in _NUMBER_RE.findall(text):
+            values |= _readings(token)
+    return frozenset(values)
+
+
+def unsupported_numbers(text: str, allowed: frozenset[float]) -> list[str]:
+    return [tok for tok in _NUMBER_RE.findall(text) if not (_readings(tok) & allowed)]
+
+
+def check_text(text: str, allowed: frozenset[float]) -> list[str]:
+    """Human-readable violations (empty list = text passes)."""
+    problems = [f"yasaklı ifade: '{p}'" for p in forbidden_phrases(text)]
+    problems += [f"girdide olmayan sayı: '{n}'" for n in unsupported_numbers(text, allowed)]
+    return problems

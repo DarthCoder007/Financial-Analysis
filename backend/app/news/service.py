@@ -223,6 +223,10 @@ class NewsService:
         )
         return NewsPage(items=[to_schema(r) for r in rows], next_cursor=next_cursor)
 
+    async def ensure_fresh(self, symbol: Symbol) -> None:
+        """Refreshes the symbol's sources if stale, waiting at most the on-demand timeout."""
+        await self._refresh_with_timeout(symbol)
+
     async def _refresh_with_timeout(self, symbol: Symbol) -> None:
         task = asyncio.create_task(self.refresh_symbol(symbol))
         self._background.add(task)
@@ -248,11 +252,13 @@ def to_schema(row: NewsItemRow) -> NewsItem:
         s.symbol for s in sorted(row.symbols, key=lambda s: (order.get(s.match, 9), s.symbol))
     ]
     sentiment = None
-    if row.sentiment_label and row.sentiment_score is not None:
+    if row.sentiment_scored_at and row.sentiment_label and row.sentiment_score is not None:
         sentiment = NewsSentiment(
             label=row.sentiment_label,
             score=row.sentiment_score,
             confidence=row.sentiment_confidence or 0.0,
+            is_financially_material=bool(row.sentiment_material),
+            reason=row.sentiment_reason,
             model=row.sentiment_model or "unknown",
         )
     return NewsItem(

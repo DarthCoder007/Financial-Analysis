@@ -13,6 +13,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.core.config import Settings
 from app.news.service import NewsService
+from app.sentiment.service import SentimentService
 
 log = structlog.get_logger(__name__)
 
@@ -27,7 +28,9 @@ def _safe(name: str, fn: Callable[[], Awaitable[Any]]) -> Callable[[], Awaitable
     return run
 
 
-def build_scheduler(service: NewsService, settings: Settings) -> AsyncIOScheduler:
+def build_scheduler(
+    service: NewsService, settings: Settings, sentiment: SentimentService | None = None
+) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
         job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 120},
@@ -61,4 +64,12 @@ def build_scheduler(service: NewsService, settings: Settings) -> AsyncIOSchedule
         next_run_time=now + timedelta(minutes=2),
         id="news_prune",
     )
+    if sentiment is not None:
+        scheduler.add_job(
+            _safe("news_sentiment", sentiment.score_pending),
+            "interval",
+            minutes=settings.sentiment_poll_minutes,
+            next_run_time=now + timedelta(seconds=60),
+            id="news_sentiment",
+        )
     return scheduler

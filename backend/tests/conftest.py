@@ -88,9 +88,11 @@ def test_settings(**overrides: object) -> Settings:
         "http_backoff_seconds": 0.0,
         "kap_min_interval_seconds": 0.0,
         "news_tracked_symbols": "",
+        "anthropic_api_key": None,  # never reach the real LLM from tests (see FakeLLM)
     }
     base.update(overrides)
-    return Settings(**base)  # type: ignore[arg-type]
+    # _env_file=None: ignore the developer's .env (it may hold a real ANTHROPIC_API_KEY)
+    return Settings(_env_file=None, **base)  # type: ignore[arg-type]
 
 
 test_settings.__test__ = False  # type: ignore[attr-defined]  # not a pytest test

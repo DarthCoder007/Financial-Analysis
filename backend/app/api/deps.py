@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends, Path, Request
 
+from app.analysis.service import AnalysisService
 from app.core.config import Settings
 from app.domain.symbols import Symbol, parse_symbol
 from app.news.repository import NewsRepository
@@ -11,6 +12,7 @@ from app.news.service import NewsService
 from app.providers.registry import ProviderRegistry
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import PriceService
+from app.watchlist import WatchlistService
 
 
 def get_settings_dep(request: Request) -> Settings:
@@ -43,6 +45,16 @@ def get_news_repository(request: Request) -> NewsRepository:
     return repo
 
 
+def get_analysis_service(request: Request) -> AnalysisService:
+    service: AnalysisService = request.app.state.analysis_service
+    return service
+
+
+def get_watchlist_service(request: Request) -> WatchlistService:
+    service: WatchlistService = request.app.state.watchlist_service
+    return service
+
+
 def symbol_path(
     symbol: Annotated[
         str,
@@ -63,3 +75,5 @@ PriceServiceDep = Annotated[PriceService, Depends(get_price_service)]
 IndicatorServiceDep = Annotated[IndicatorService, Depends(get_indicator_service)]
 NewsServiceDep = Annotated[NewsService, Depends(get_news_service)]
 NewsRepositoryDep = Annotated[NewsRepository, Depends(get_news_repository)]
+AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
+WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)]

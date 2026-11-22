@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "aiosqlite>=0.22.1",
     "alembic>=1.20.1",
+    "anthropic>=1",
     "apscheduler>=3.11,<4",
     "cachetools>=8.0.2",
     "fastapi>=0.165.0",
@@ -42,7 +43,7 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-allowed-confusables = ["ı", "İ"]  # Turkish letters in user-facing text
+allowed-confusables = ["ı", "İ", "–", "‹", "›"]  # Turkish letters in user-facing text
 select = ["E", "F", "W", "I", "B", "UP", "N", "S", "SIM", "RUF", "ASYNC", "DTZ", "PT"]
 ignore = ["B008"]  # FastAPI Depends()/Query() in defaults
 
@@ -63,3 +64,4 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 markers = ["live: hits real external data providers (deselect with -m 'not live')"]
 addopts = "-m 'not live'"
+asyncio_default_fixture_loop_scope = "function"

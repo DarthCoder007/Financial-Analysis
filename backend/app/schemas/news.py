@@ -18,11 +18,18 @@ class NewsKindFilter(StrEnum):
     KAP_DISCLOSURE = "kap_disclosure"
 
 
+SentimentLabel = Literal["bullish", "neutral", "bearish"]
+
+
 class NewsSentiment(StrictModel):
-    label: Literal["positive", "neutral", "negative"]
+    label: SentimentLabel = Field(description="Expected direction for the tagged company.")
     score: float = Field(ge=-1, le=1)
     confidence: float = Field(ge=0, le=1)
-    model: str
+    is_financially_material: bool = Field(
+        description="False for noise (e.g. match results of listed clubs); excluded from scoring."
+    )
+    reason: str | None = Field(description="One-sentence explanation (Turkish).")
+    model: str = Field(examples=["claude-haiku-5-5", "rules.v1"])
 
 
 class NewsItem(StrictModel):
@@ -44,7 +51,7 @@ class NewsItem(StrictModel):
     )
     importance: Literal["low", "medium", "high"]
     sentiment: NewsSentiment | None = Field(
-        description="Filled by the sentiment stage (Faz 1 / adım 5); null until then."
+        description="Per-item sentiment; null until the item has been scored."
     )
 
 

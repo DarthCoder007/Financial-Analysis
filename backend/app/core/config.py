@@ -62,6 +62,28 @@ class Settings(BaseSettings):
     news_retention_days: int = Field(default=90, ge=7)
     news_on_demand_timeout_seconds: float = Field(default=10.0, gt=0)
 
+    # ── LLM (sentiment + analysis narrative) ─────────────
+    llm_model_sentiment: str = "claude-haiku-5-5"
+    llm_model_analysis: str = "claude-sonnet-5-5"
+    llm_timeout_seconds: float = Field(default=60.0, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
+    sentiment_enabled: bool = True
+    sentiment_batch_size: int = Field(default=12, ge=1, le=40)
+    sentiment_max_items_per_run: int = Field(default=120, ge=1, le=2000)
+    sentiment_max_attempts: int = Field(default=3, ge=1, le=10)
+    sentiment_poll_minutes: int = Field(default=5, ge=1)
+
+    # ── Analysis ─────────────────────────────────────────
+    analysis_cache_ttl_seconds: int = Field(default=1800, ge=0)
+    analysis_fallback_cache_ttl_seconds: int = Field(
+        default=300, ge=0, description="Shorter TTL for reports produced without the LLM."
+    )
+    analysis_llm_enabled: bool = True
+    analysis_on_demand_timeout_seconds: float = Field(
+        default=30.0, gt=0, description="Budget for news refresh + sentiment before analysis."
+    )
+    watchlist_max_items: int = Field(default=50, ge=1, le=500)
+
     # ── Secrets ──────────────────────────────────────────
     anthropic_api_key: SecretStr | None = None
     eodhd_api_key: SecretStr | None = None

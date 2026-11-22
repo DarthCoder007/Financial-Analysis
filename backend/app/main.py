@@ -2,18 +2,21 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Literal
 
 import httpx
 import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.analysis.service import AnalysisService
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, request_context_middleware
 from app.db.session import build_engine, build_sessionmaker, init_schema
 from app.domain.symbols import parse_symbol
+from app.llm.client import StructuredLLM, build_llm
 from app.news.collectors.kap import KapCollector
 from app.news.collectors.rss import RssCollector
 from app.news.repository import NewsRepository
@@ -21,8 +24,10 @@ from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
 from app.providers.http import build_http_client
 from app.providers.registry import ProviderRegistry, build_registry
+from app.sentiment.service import SentimentService
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import Clock, PriceService, utc_now
+from app.watchlist import WatchlistRepository, WatchlistService
 
 log = structlog.get_logger(__name__)
 
@@ -32,8 +37,10 @@ def create_app(
     *,
     registry: ProviderRegistry | None = None,
     http_client: httpx.AsyncClient | None = None,
+    llm: StructuredLLM | Literal["auto"] | None = "auto",
     clock: Clock = utc_now,
 ) -> FastAPI:
+    """`llm="auto"` builds the Anthropic client from ANTHROPIC_API_KEY (None if unset)."""
     settings = settings or get_settings()
     configure_logging(settings.log_level, json_logs=settings.is_production)
 
@@ -66,12 +73,45 @@ def create_app(
     for raw in settings.tracked_symbol_list:
         news_service.track(parse_symbol(raw))
 
+    llm_client = build_llm(settings) if llm == "auto" else llm
+
+    def company_name(symbol: str) -> str | None:
+        if symbol.startswith("BIST:"):
+            company = news_service.directory.companies.get(symbol.removeprefix("BIST:"))
+            return company.title if company else None
+        return None
+
+    sentiment_service = SentimentService(
+        news_repo, llm_client, settings, name_for=company_name, clock=clock
+    )
+    analysis_service = AnalysisService(
+        prices=price_service,
+        news=news_service,
+        news_repo=news_repo,
+        sentiment=sentiment_service,
+        llm=llm_client,
+        settings=settings,
+        clock=clock,
+    )
+    watchlist_repo = WatchlistRepository(sessionmaker)
+    watchlist_service = WatchlistService(
+        watchlist_repo,
+        prices=price_service,
+        analysis=analysis_service,
+        news=news_service,
+        max_items=settings.watchlist_max_items,
+        clock=clock,
+    )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await init_schema(engine, settings)
+        if settings.db_init != "off":
+            for raw in await watchlist_repo.all_symbols():  # watched symbols get news refreshes
+                news_service.track(parse_symbol(raw))
         scheduler = None
         if settings.scheduler_enabled:
-            scheduler = build_scheduler(news_service, settings)
+            scheduler = build_scheduler(news_service, settings, sentiment_service)
             scheduler.start()
             app.state.scheduler = scheduler
             log.info("scheduler_started", jobs=[j.id for j in scheduler.get_jobs()])
@@ -81,6 +121,8 @@ def create_app(
             if scheduler:
                 scheduler.shutdown(wait=False)
             await news_service.aclose()
+            if llm_client is not None:
+                await llm_client.aclose()
             await http.aclose()
             await engine.dispose()
 
@@ -99,6 +141,9 @@ def create_app(
     app.state.indicator_service = IndicatorService(price_service)
     app.state.news_repository = news_repo
     app.state.news_service = news_service
+    app.state.sentiment_service = sentiment_service
+    app.state.analysis_service = analysis_service
+    app.state.watchlist_service = watchlist_service
     app.state.scheduler = None
 
     app.add_middleware(
