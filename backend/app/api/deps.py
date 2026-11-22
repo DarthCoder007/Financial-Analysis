@@ -1,0 +1,51 @@
+"""FastAPI dependencies. Services live on app.state so tests can inject fakes via create_app()."""
+
+from typing import Annotated
+
+from fastapi import Depends, Path, Request
+
+from app.core.config import Settings
+from app.domain.symbols import Symbol, parse_symbol
+from app.providers.registry import ProviderRegistry
+from app.services.indicator_service import IndicatorService
+from app.services.price_service import PriceService
+
+
+def get_settings_dep(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def get_registry(request: Request) -> ProviderRegistry:
+    registry: ProviderRegistry = request.app.state.registry
+    return registry
+
+
+def get_price_service(request: Request) -> PriceService:
+    service: PriceService = request.app.state.price_service
+    return service
+
+
+def get_indicator_service(request: Request) -> IndicatorService:
+    service: IndicatorService = request.app.state.indicator_service
+    return service
+
+
+def symbol_path(
+    symbol: Annotated[
+        str,
+        Path(
+            description="Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)",
+            examples=["BIST:THYAO"],
+            max_length=32,
+        ),
+    ],
+) -> Symbol:
+    return parse_symbol(symbol)
+
+
+SymbolDep = Annotated[Symbol, Depends(symbol_path)]
+SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
+RegistryDep = Annotated[ProviderRegistry, Depends(get_registry)]
+PriceServiceDep = Annotated[PriceService, Depends(get_price_service)]
+IndicatorServiceDep = Annotated[IndicatorService, Depends(get_indicator_service)]

@@ -1,0 +1,119 @@
+"""Application error hierarchy and the standard error envelope handlers."""
+
+from enum import StrEnum
+from typing import Any
+
+import structlog
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.request_context import get_request_id
+from app.schemas.common import ErrorBody, ErrorResponse
+
+log = structlog.get_logger(__name__)
+
+
+class ErrorCode(StrEnum):
+    VALIDATION_ERROR = "VALIDATION_ERROR"
+    INVALID_SYMBOL = "INVALID_SYMBOL"
+    MARKET_NOT_SUPPORTED = "MARKET_NOT_SUPPORTED"
+    SYMBOL_NOT_FOUND = "SYMBOL_NOT_FOUND"
+    NOT_FOUND = "NOT_FOUND"
+    PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
+    RATE_LIMITED = "RATE_LIMITED"
+    LLM_UNAVAILABLE = "LLM_UNAVAILABLE"
+    INTERNAL = "INTERNAL"
+
+
+class AppError(Exception):
+    status_code: int = 500
+    code: ErrorCode = ErrorCode.INTERNAL
+
+    def __init__(self, message: str, *, details: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.details = details
+
+
+class ValidationAppError(AppError):
+    status_code = 422
+    code = ErrorCode.VALIDATION_ERROR
+
+
+class InvalidSymbolError(AppError):
+    status_code = 422
+    code = ErrorCode.INVALID_SYMBOL
+
+
+class MarketNotSupportedError(AppError):
+    status_code = 422
+    code = ErrorCode.MARKET_NOT_SUPPORTED
+
+
+class SymbolNotFoundError(AppError):
+    status_code = 404
+    code = ErrorCode.SYMBOL_NOT_FOUND
+
+
+class ProviderUnavailableError(AppError):
+    status_code = 503
+    code = ErrorCode.PROVIDER_UNAVAILABLE
+
+
+class RateLimitedError(AppError):
+    status_code = 429
+    code = ErrorCode.RATE_LIMITED
+
+
+def error_response(
+    status: int, code: str, message: str, details: dict[str, Any] | None = None
+) -> JSONResponse:
+    body = ErrorResponse(
+        error=ErrorBody(code=code, message=message, details=details, request_id=get_request_id())
+    )
+    return JSONResponse(status_code=status, content=body.model_dump(mode="json"))
+
+
+async def _app_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, AppError):  # pragma: no cover - registered only for AppError
+        raise exc
+    log.info("app_error", code=exc.code, message=exc.message, status=exc.status_code)
+    return error_response(exc.status_code, exc.code, exc.message, exc.details)
+
+
+async def _validation_handler(_: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, RequestValidationError):  # pragma: no cover
+        raise exc
+    errors = [
+        {"loc": list(e.get("loc", ())), "msg": e.get("msg", ""), "type": e.get("type", "")}
+        for e in exc.errors()
+    ]
+    return error_response(
+        422, ErrorCode.VALIDATION_ERROR, "Request validation failed", {"errors": errors}
+    )
+
+
+async def _http_handler(_: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, StarletteHTTPException):  # pragma: no cover
+        raise exc
+    if exc.status_code == 404:
+        code = ErrorCode.NOT_FOUND
+    elif 400 <= exc.status_code < 500:
+        code = ErrorCode.VALIDATION_ERROR
+    else:
+        code = ErrorCode.INTERNAL
+    return error_response(exc.status_code, code, str(exc.detail))
+
+
+async def _unhandled_handler(_: Request, exc: Exception) -> JSONResponse:
+    log.exception("unhandled_error", exc_info=exc)
+    return error_response(500, ErrorCode.INTERNAL, "Internal server error")
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(AppError, _app_error_handler)
+    app.add_exception_handler(RequestValidationError, _validation_handler)
+    app.add_exception_handler(StarletteHTTPException, _http_handler)
+    app.add_exception_handler(Exception, _unhandled_handler)

@@ -1,0 +1,64 @@
+"""Shared schema primitives and the error envelope."""
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class StrictModel(BaseModel):
+    """Base for every API model: unknown fields are rejected (strict contract)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Interval(StrEnum):
+    H1 = "1h"
+    D1 = "1d"
+    W1 = "1wk"
+
+
+class Range(StrEnum):
+    M1 = "1mo"
+    M3 = "3mo"
+    M6 = "6mo"
+    Y1 = "1y"
+    Y5 = "5y"
+
+
+class Market(StrEnum):
+    BIST = "BIST"
+    NASDAQ = "NASDAQ"
+    NYSE = "NYSE"
+    TEFAS = "TEFAS"
+
+
+class AssetType(StrEnum):
+    STOCK = "stock"
+    FUND = "fund"
+    INDEX = "index"
+    FX = "fx"
+
+
+class ErrorBody(StrictModel):
+    code: str = Field(examples=["SYMBOL_NOT_FOUND"])
+    message: str
+    details: dict[str, Any] | None = None
+    request_id: str | None = None
+
+
+class ErrorResponse(StrictModel):
+    error: ErrorBody
+
+
+class DataProvenance(StrictModel):
+    """Source transparency block attached to every data response."""
+
+    source: str = Field(description="Provider that served the data, e.g. 'yfinance'.")
+    delayed_minutes: int | None = Field(
+        description="Known delay of the data feed in minutes; null when unknown."
+    )
+    adjusted: bool = Field(description="True when prices are split/dividend adjusted.")
+    data_as_of: datetime | None = Field(description="Timestamp of the latest bar (UTC).")
+    fetched_at: datetime = Field(description="When the backend retrieved the data (UTC).")

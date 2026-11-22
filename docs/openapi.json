@@ -1,0 +1,1369 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Finance Analysis API",
+    "description": "Market data, technical indicators, news and AI-assisted analysis. Analytical outputs are algorithmic scenarios, not investment advice.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Service and provider status",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meta/disclaimer": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Legal disclaimer text",
+        "operationId": "disclaimer_api_v1_meta_disclaimer_get",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Lang",
+              "default": "tr"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Disclaimer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{symbol}/prices": {
+      "get": {
+        "tags": [
+          "market-data"
+        ],
+        "summary": "OHLCV price series",
+        "operationId": "get_prices_api_v1_assets__symbol__prices_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)",
+              "examples": [
+                "BIST:THYAO"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)"
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Interval",
+              "default": "1d"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Range",
+              "default": "6mo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSeries"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{symbol}/indicators": {
+      "get": {
+        "tags": [
+          "market-data"
+        ],
+        "summary": "Technical indicator series and latest snapshot",
+        "operationId": "get_indicators_api_v1_assets__symbol__indicators_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)",
+              "examples": [
+                "BIST:THYAO"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)"
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Interval",
+              "default": "1d"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Range",
+              "default": "6mo"
+            }
+          },
+          {
+            "name": "set",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Comma-separated: rsiN, smaN, emaN, atrN, macd, bbands",
+              "default": "rsi14,macd,bbands,sma20,sma50,ema200,atr14",
+              "title": "Set"
+            },
+            "description": "Comma-separated: rsiN, smaN, emaN, atrN, macd, bbands"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorBundle"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BandsPoint": {
+        "properties": {
+          "t": {
+            "type": "string",
+            "format": "date-time",
+            "title": "T"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper"
+          },
+          "middle": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Middle"
+          },
+          "lower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower"
+          },
+          "percent_b": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent B"
+          },
+          "bandwidth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bandwidth"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "t",
+          "upper",
+          "middle",
+          "lower",
+          "percent_b",
+          "bandwidth"
+        ],
+        "title": "BandsPoint"
+      },
+      "BandsSeries": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "bands",
+            "title": "Kind",
+            "default": "bands"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "default": "bbands"
+          },
+          "params": {
+            "$ref": "#/components/schemas/BollingerParams"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "overlay",
+              "pane"
+            ],
+            "title": "Placement",
+            "default": "overlay"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/BandsPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params",
+          "points"
+        ],
+        "title": "BandsSeries"
+      },
+      "BollingerParams": {
+        "properties": {
+          "period": {
+            "type": "integer",
+            "title": "Period",
+            "default": 20
+          },
+          "std": {
+            "type": "number",
+            "title": "Std",
+            "default": 2.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BollingerParams"
+      },
+      "DataProvenance": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Provider that served the data, e.g. 'yfinance'."
+          },
+          "delayed_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delayed Minutes",
+            "description": "Known delay of the data feed in minutes; null when unknown."
+          },
+          "adjusted": {
+            "type": "boolean",
+            "title": "Adjusted",
+            "description": "True when prices are split/dividend adjusted."
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of",
+            "description": "Timestamp of the latest bar (UTC)."
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At",
+            "description": "When the backend retrieved the data (UTC)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "delayed_minutes",
+          "adjusted",
+          "data_as_of",
+          "fetched_at"
+        ],
+        "title": "DataProvenance",
+        "description": "Source transparency block attached to every data response."
+      },
+      "Disclaimer": {
+        "properties": {
+          "lang": {
+            "$ref": "#/components/schemas/Lang"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lang",
+          "version",
+          "text"
+        ],
+        "title": "Disclaimer"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "examples": [
+              "SYMBOL_NOT_FOUND"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "app": {
+            "type": "string",
+            "title": "App"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "env": {
+            "type": "string",
+            "title": "Env"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Time"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderStatus"
+            },
+            "type": "array",
+            "title": "Providers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "app",
+          "version",
+          "env",
+          "time",
+          "providers"
+        ],
+        "title": "HealthResponse"
+      },
+      "IndicatorBundle": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "market": {
+            "$ref": "#/components/schemas/Market"
+          },
+          "interval": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "warmup_bars": {
+            "type": "integer",
+            "title": "Warmup Bars",
+            "description": "Extra history bars fetched before the range so recursive indicators converge."
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/DataProvenance"
+          },
+          "series": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LineSeries"
+                },
+                {
+                  "$ref": "#/components/schemas/MacdSeries"
+                },
+                {
+                  "$ref": "#/components/schemas/BandsSeries"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "bands": "#/components/schemas/BandsSeries",
+                  "line": "#/components/schemas/LineSeries",
+                  "macd": "#/components/schemas/MacdSeries"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/IndicatorSnapshot"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "market",
+          "interval",
+          "range",
+          "warmup_bars",
+          "provenance",
+          "series",
+          "latest"
+        ],
+        "title": "IndicatorBundle"
+      },
+      "IndicatorSnapshot": {
+        "properties": {
+          "t": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T"
+          },
+          "close": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close"
+          },
+          "rsi14": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rsi14"
+          },
+          "macd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macd"
+          },
+          "macd_signal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macd Signal"
+          },
+          "macd_hist": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macd Hist"
+          },
+          "bb_upper": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bb Upper"
+          },
+          "bb_middle": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bb Middle"
+          },
+          "bb_lower": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bb Lower"
+          },
+          "bb_percent_b": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bb Percent B"
+          },
+          "bb_bandwidth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bb Bandwidth"
+          },
+          "sma20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sma20"
+          },
+          "sma50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sma50"
+          },
+          "ema200": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ema200"
+          },
+          "atr14": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atr14"
+          },
+          "atr14_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atr14 Pct",
+            "description": "ATR14 / close, as a ratio."
+          },
+          "price_vs_sma20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Vs Sma20",
+            "description": "close / SMA20 - 1, as a ratio."
+          },
+          "price_vs_sma50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Vs Sma50",
+            "description": "close / SMA50 - 1, as a ratio."
+          },
+          "price_vs_ema200": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Vs Ema200",
+            "description": "close / EMA200 - 1, as a ratio."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "t",
+          "close",
+          "rsi14",
+          "macd",
+          "macd_signal",
+          "macd_hist",
+          "bb_upper",
+          "bb_middle",
+          "bb_lower",
+          "bb_percent_b",
+          "bb_bandwidth",
+          "sma20",
+          "sma50",
+          "ema200",
+          "atr14",
+          "atr14_pct",
+          "price_vs_sma20",
+          "price_vs_sma50",
+          "price_vs_ema200"
+        ],
+        "title": "IndicatorSnapshot",
+        "description": "Latest values with fixed standard parameters — the input for scoring (Faz 1, adım 5)."
+      },
+      "Interval": {
+        "type": "string",
+        "enum": [
+          "1h",
+          "1d",
+          "1wk"
+        ],
+        "title": "Interval"
+      },
+      "Lang": {
+        "type": "string",
+        "enum": [
+          "tr",
+          "en"
+        ],
+        "title": "Lang"
+      },
+      "LineSeries": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "line",
+            "title": "Kind",
+            "default": "line"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "examples": [
+              "rsi14",
+              "sma50",
+              "ema200",
+              "atr14"
+            ]
+          },
+          "indicator": {
+            "type": "string",
+            "enum": [
+              "rsi",
+              "sma",
+              "ema",
+              "atr"
+            ],
+            "title": "Indicator"
+          },
+          "period": {
+            "type": "integer",
+            "title": "Period"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "overlay",
+              "pane"
+            ],
+            "title": "Placement"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ValuePoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "indicator",
+          "period",
+          "placement",
+          "points"
+        ],
+        "title": "LineSeries"
+      },
+      "MacdParams": {
+        "properties": {
+          "fast": {
+            "type": "integer",
+            "title": "Fast",
+            "default": 12
+          },
+          "slow": {
+            "type": "integer",
+            "title": "Slow",
+            "default": 26
+          },
+          "signal": {
+            "type": "integer",
+            "title": "Signal",
+            "default": 9
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MacdParams"
+      },
+      "MacdPoint": {
+        "properties": {
+          "t": {
+            "type": "string",
+            "format": "date-time",
+            "title": "T"
+          },
+          "macd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macd"
+          },
+          "signal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signal"
+          },
+          "hist": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hist"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "t",
+          "macd",
+          "signal",
+          "hist"
+        ],
+        "title": "MacdPoint"
+      },
+      "MacdSeries": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "macd",
+            "title": "Kind",
+            "default": "macd"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "default": "macd"
+          },
+          "params": {
+            "$ref": "#/components/schemas/MacdParams"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "overlay",
+              "pane"
+            ],
+            "title": "Placement",
+            "default": "pane"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/MacdPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params",
+          "points"
+        ],
+        "title": "MacdSeries"
+      },
+      "Market": {
+        "type": "string",
+        "enum": [
+          "BIST",
+          "NASDAQ",
+          "NYSE",
+          "TEFAS"
+        ],
+        "title": "Market"
+      },
+      "PriceBar": {
+        "properties": {
+          "t": {
+            "type": "string",
+            "format": "date-time",
+            "title": "T"
+          },
+          "o": {
+            "type": "number",
+            "title": "O"
+          },
+          "h": {
+            "type": "number",
+            "title": "H"
+          },
+          "l": {
+            "type": "number",
+            "title": "L"
+          },
+          "c": {
+            "type": "number",
+            "title": "C"
+          },
+          "v": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V",
+            "description": "Volume; null when the source has none (e.g. funds/FX)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "t",
+          "o",
+          "h",
+          "l",
+          "c",
+          "v"
+        ],
+        "title": "PriceBar",
+        "description": "One OHLCV bar. Daily/weekly bars use the exchange-local session date at 00:00Z."
+      },
+      "PriceSeries": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "BIST:THYAO"
+            ]
+          },
+          "market": {
+            "$ref": "#/components/schemas/Market"
+          },
+          "provider_symbol": {
+            "type": "string",
+            "title": "Provider Symbol",
+            "examples": [
+              "THYAO.IS"
+            ]
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "examples": [
+              "TRY"
+            ]
+          },
+          "exchange_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange Timezone",
+            "examples": [
+              "Europe/Istanbul"
+            ]
+          },
+          "interval": {
+            "$ref": "#/components/schemas/Interval"
+          },
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/DataProvenance"
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/PriceBar"
+            },
+            "type": "array",
+            "title": "Bars"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "market",
+          "provider_symbol",
+          "currency",
+          "exchange_timezone",
+          "interval",
+          "range",
+          "provenance",
+          "bars"
+        ],
+        "title": "PriceSeries"
+      },
+      "ProviderStatus": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "price",
+              "news",
+              "fund",
+              "llm"
+            ],
+            "title": "Kind"
+          },
+          "markets": {
+            "items": {
+              "$ref": "#/components/schemas/Market"
+            },
+            "type": "array",
+            "title": "Markets"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "configured",
+              "not_configured",
+              "degraded"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "status"
+        ],
+        "title": "ProviderStatus"
+      },
+      "Range": {
+        "type": "string",
+        "enum": [
+          "1mo",
+          "3mo",
+          "6mo",
+          "1y",
+          "5y"
+        ],
+        "title": "Range"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ValuePoint": {
+        "properties": {
+          "t": {
+            "type": "string",
+            "format": "date-time",
+            "title": "T"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "t",
+          "value"
+        ],
+        "title": "ValuePoint"
+      }
+    }
+  }
+}

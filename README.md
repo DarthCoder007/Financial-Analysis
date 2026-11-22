@@ -1,0 +1,32 @@
+# finance-app
+
+AI-assisted stock (BIST, US) and fund (TEFAS) analysis: market data, technical indicators,
+news sentiment and structured BUY/HOLD/SELL scenarios.
+
+> Analytical outputs are algorithmic scenarios, **not investment advice**.
+
+Architecture, API contract and coding rules: see [CLAUDE.md](CLAUDE.md).
+
+## Backend
+
+```bash
+cd backend
+uv sync
+uv run uvicorn app.main:app --reload     # http://localhost:8000/docs
+uv run pytest                            # offline tests
+uv run pytest -m live                    # tests against real providers (network)
+uv run ruff check . && uv run ruff format --check . && uv run mypy app tests
+uv run python -m app.scripts.export_openapi   # -> docs/openapi.json
+```
+
+Example requests:
+
+```
+GET /api/v1/health
+GET /api/v1/assets/BIST:THYAO/prices?interval=1d&range=6mo
+GET /api/v1/assets/NASDAQ:AAPL/indicators?interval=1d&range=6mo&set=rsi14,macd,bbands,sma50,ema200,atr14
+```
+
+## Mobile
+
+Coming in Faz 2 (Expo + TypeScript).

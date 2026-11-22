@@ -1,0 +1,101 @@
+"""Fetches and caches normalized price frames and builds the PriceSeries response."""
+
+import math
+from collections.abc import Callable
+from datetime import UTC, date, datetime
+from typing import Any  # itertuples rows are dynamically typed namedtuples
+
+import pandas as pd
+
+from app.core.cache import AsyncTTLCache
+from app.domain.periods import fetch_start, range_start, validate_interval_range
+from app.domain.symbols import Symbol
+from app.providers.base import PriceFrame
+from app.providers.registry import ProviderRegistry
+from app.schemas.common import DataProvenance, Interval, Range
+from app.schemas.prices import PriceBar, PriceSeries
+
+Clock = Callable[[], datetime]
+PRICE_DECIMALS = 4
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _round(x: float) -> float:
+    return round(x, PRICE_DECIMALS)
+
+
+class PriceService:
+    def __init__(
+        self, registry: ProviderRegistry, *, cache_ttl_seconds: float, clock: Clock = utc_now
+    ) -> None:
+        self._registry = registry
+        self._cache: AsyncTTLCache[tuple[PriceFrame, datetime]] = AsyncTTLCache(
+            ttl_seconds=cache_ttl_seconds
+        )
+        self._clock = clock
+
+    def today(self) -> date:
+        return self._clock().date()
+
+    async def get_frame(
+        self, symbol: Symbol, interval: Interval, start: date, end: date
+    ) -> tuple[PriceFrame, datetime]:
+        """Returns the provider frame and the time it was fetched (cached per window)."""
+        provider = self._registry.price_provider_for(symbol, interval)
+
+        async def load() -> tuple[PriceFrame, datetime]:
+            frame = await provider.get_bars(symbol, interval, start, end)
+            return frame, self._clock()
+
+        key = (provider.name, symbol.canonical, interval.value, start, end)
+        return await self._cache.get_or_set(key, load)
+
+    async def get_series(self, symbol: Symbol, interval: Interval, range_: Range) -> PriceSeries:
+        validate_interval_range(interval, range_)
+        today = self.today()
+        frame, fetched_at = await self.get_frame(
+            symbol, interval, fetch_start(today, interval, range_, warmup=0), today
+        )
+        bars = trim_to_range(frame.bars, range_start(today, range_))
+        return PriceSeries(
+            symbol=symbol.canonical,
+            market=symbol.market,
+            provider_symbol=frame.provider_symbol,
+            currency=frame.currency,
+            exchange_timezone=frame.exchange_timezone,
+            interval=interval,
+            range=range_,
+            provenance=provenance(frame, bars, fetched_at),
+            bars=[_to_bar(row) for row in bars.itertuples()],
+        )
+
+
+def trim_to_range(bars: pd.DataFrame, start: date) -> pd.DataFrame:
+    cutoff = pd.Timestamp(start, tz="UTC")
+    return bars.loc[bars.index >= cutoff]
+
+
+def provenance(frame: PriceFrame, bars: pd.DataFrame, fetched_at: datetime) -> DataProvenance:
+    last = bars.index[-1].to_pydatetime() if not bars.empty else None
+    return DataProvenance(
+        source=frame.source,
+        delayed_minutes=frame.delayed_minutes,
+        adjusted=frame.adjusted,
+        data_as_of=last,
+        fetched_at=fetched_at,
+    )
+
+
+def _to_bar(row: Any) -> PriceBar:
+    volume = float(row.volume)
+    return PriceBar(
+        t=row.Index.to_pydatetime(),
+        o=_round(row.open),
+        h=_round(row.high),
+        l=_round(row.low),
+        c=_round(row.close),
+        v=None if math.isnan(volume) else int(volume),
+    )
