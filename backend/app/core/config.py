@@ -118,6 +118,17 @@ class Settings(BaseSettings):
     watchlist_max_items: int = Field(default=50, ge=1, le=500)
     portfolio_max_items: int = Field(default=100, ge=1, le=500)
 
+    price_alerts_max_items: int = Field(
+        default=50, ge=1, le=500, description="Alerts one device can have waiting."
+    )
+
+    # ── Morning digest (working days 09:30 Europe/Istanbul) ─
+    digest_enabled: bool = True
+    digest_llm_enabled: bool = True
+    digest_llm_max_per_run: int = Field(
+        default=20, ge=0, le=200, description="LLM texts per run (one per distinct asset list)."
+    )
+
     # ── Signal radar ─────────────────────────────────────
     radar_enabled: bool = True
     radar_scan_minutes: int = Field(

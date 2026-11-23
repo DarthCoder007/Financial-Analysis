@@ -335,6 +335,27 @@ class NewsRepository:
         async with self._sessionmaker() as session:
             return [(symbol, row) for symbol, row in (await session.execute(stmt)).all()]
 
+    async def new_disclosures(
+        self, symbols: Sequence[str], *, since: datetime, until: datetime
+    ) -> list[tuple[str, NewsItemRow]]:
+        """(symbol, disclosure) pairs that are important by type or scored as financially material,
+        newest first. The items' `symbols` are not loaded."""
+        stmt = (
+            select(NewsItemSymbolRow.symbol, NewsItemRow)
+            .options(raiseload(NewsItemRow.symbols))
+            .join(NewsItemRow, NewsItemRow.id == NewsItemSymbolRow.news_id)
+            .where(
+                NewsItemSymbolRow.symbol.in_(symbols),
+                NewsItemRow.kind == "kap_disclosure",
+                or_(NewsItemRow.importance == "high", NewsItemRow.sentiment_material.is_(True)),
+                NewsItemRow.published_at > since,
+                NewsItemRow.published_at <= until,
+            )
+            .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc())
+        )
+        async with self._sessionmaker() as session:
+            return [(symbol, row) for symbol, row in (await session.execute(stmt)).all()]
+
     async def mention_counts(self, news_ids: Collection[str]) -> dict[str, int]:
         """Number of assets each item is tagged with."""
         ids = sorted(set(news_ids))

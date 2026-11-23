@@ -1,12 +1,15 @@
-import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import {
   $api,
+  type Backup,
   fetchClient,
   type KapAlert,
   type Portfolio,
   type PortfolioPosition,
+  type PriceAlertInput,
+  type PriceAlertList,
   type PriceInterval,
   type PriceRange,
   type RadarSetup,
@@ -165,6 +168,87 @@ export function useMarkAlertsSeen() {
   });
   return (symbol: string, until: string) =>
     deviceId && m.mutate({ params: { path: { symbol }, header: { 'X-Device-Id': deviceId } }, body: { until } });
+}
+
+const PRICE_ALERTS_KEY = ['get', '/api/v1/price-alerts'] as const;
+const PRICE_ALERT_WRITES = { id: 'price-alerts' };
+
+export function usePriceAlerts() {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/price-alerts',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' } } },
+    { enabled: !!deviceId, staleTime: 60_000, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true },
+  );
+}
+
+function useStorePriceAlerts() {
+  const qc = useQueryClient();
+  return async (data: PriceAlertList) => {
+    await qc.cancelQueries({ queryKey: PRICE_ALERTS_KEY }); // see useStoreWatchlist
+    qc.setQueriesData({ queryKey: PRICE_ALERTS_KEY }, data);
+  };
+}
+
+export function useAddPriceAlert() {
+  const deviceId = useDeviceId();
+  const store = useStorePriceAlerts();
+  const m = $api.useMutation('post', '/api/v1/price-alerts', { onSuccess: store, scope: PRICE_ALERT_WRITES });
+  return {
+    ...m,
+    add: (body: PriceAlertInput, onDone: () => void) =>
+      deviceId && m.mutate({ body, params: { header: { 'X-Device-Id': deviceId } } }, { onSuccess: onDone }),
+  };
+}
+
+export function useRemovePriceAlert() {
+  const deviceId = useDeviceId();
+  const store = useStorePriceAlerts();
+  const m = $api.useMutation('delete', '/api/v1/price-alerts/{alert_id}', { onSuccess: store, scope: PRICE_ALERT_WRITES });
+  return {
+    ...m,
+    remove: (id: number) =>
+      deviceId && m.mutate({ params: { path: { alert_id: id }, header: { 'X-Device-Id': deviceId } } }),
+  };
+}
+
+export function useDigest() {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/digest',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' } } },
+    { enabled: !!deviceId, staleTime: 5 * 60_000, refetchInterval: 15 * 60_000, refetchOnWindowFocus: true },
+  );
+}
+
+/** The current lists as a text that `parseBackup` reads again; always loaded fresh. */
+export function useExportBackup(use: (text: string) => Promise<unknown>) {
+  const deviceId = useDeviceId();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await fetchClient.GET('/api/v1/backup', {
+        params: { header: { 'X-Device-Id': deviceId ?? '' } },
+      });
+      if (error || !data) throw error ?? new Error('empty response');
+      await use(JSON.stringify(data, null, 2));
+      return data;
+    },
+  });
+}
+
+export function useRestoreBackup() {
+  const deviceId = useDeviceId();
+  const qc = useQueryClient();
+  const m = $api.useMutation('post', '/api/v1/backup/restore', {
+    onSuccess: () =>
+      Promise.all([WATCHLIST_KEY, PORTFOLIO_KEY, RADAR_KEY].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+  });
+  return {
+    ...m,
+    restore: (backup: Backup) => deviceId && m.mutate({ body: backup, params: { header: { 'X-Device-Id': deviceId } } }),
+  };
 }
 
 type RadarFilter = { setup?: RadarSetup; symbol?: string; mine?: boolean; min_priority?: 'high' };

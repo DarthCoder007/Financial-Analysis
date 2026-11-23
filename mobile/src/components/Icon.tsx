@@ -21,7 +21,8 @@ export type IconName =
   | 'trendDown'
   | 'flat'
   | 'info'
-  | 'radar';
+  | 'radar'
+  | 'bell';
 
 const PATHS: Record<IconName, string[]> = {
   search: ['M20 20l-3.5-3.5'],
@@ -46,6 +47,7 @@ const PATHS: Record<IconName, string[]> = {
   trendDown: ['M7 7l10 10', 'M9 17h8V9'],
   flat: ['M5 12h14'],
   info: ['M12 11v6M12 7.5v.01'],
+  bell: ['M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z', 'M10 20.5a2.2 2.2 0 0 0 4 0'],
   radar: ['M12 12l6.4-6.4', 'M16.2 14.6a5 5 0 1 1-2.6-7.3', 'M12 12v.01'],
 };
 

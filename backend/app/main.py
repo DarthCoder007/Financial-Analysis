@@ -14,11 +14,14 @@ from app.alerts import AlertService
 from app.analysis.repository import AnalysisRepository
 from app.analysis.service import AnalysisService
 from app.api.v1.router import api_router
+from app.backup import BackupService
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, request_context_middleware
 from app.core.rate_limit import RateLimiter, rate_limit_middleware
 from app.db.session import build_engine, build_sessionmaker, init_schema
+from app.digest.repository import DigestRepository
+from app.digest.service import DigestService
 from app.domain.symbols import Symbol, parse_symbol
 from app.domain.us_names import US_NAMES
 from app.llm.client import StructuredLLM, build_llm
@@ -30,6 +33,7 @@ from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
 from app.portfolio.repository import PortfolioRepository
 from app.portfolio.service import PortfolioService
+from app.price_alerts import PriceAlertRepository, PriceAlertService
 from app.providers.http import build_http_client
 from app.providers.isyatirim import IsYatirimClient
 from app.providers.registry import ProviderRegistry, build_eodhd_client, build_registry
@@ -85,10 +89,16 @@ def create_app(
     news_repo = NewsRepository(sessionmaker)
     watchlist_repo = WatchlistRepository(sessionmaker)
     portfolio_repo = PortfolioRepository(sessionmaker)
+    price_alert_repo = PriceAlertRepository(sessionmaker)
 
     async def followed() -> list[Symbol]:
         """Everything on somebody's watchlist or in somebody's portfolio."""
         found = [*await watchlist_repo.all_symbols(), *await portfolio_repo.all_symbols()]
+        return list({s.canonical: s for s in found}.values())
+
+    async def priced() -> list[Symbol]:
+        """Followed symbols plus those with a waiting price alert."""
+        found = [*await followed(), *await price_alert_repo.waiting_symbols()]
         return list({s.canonical: s for s in found}.values())
 
     news_service = NewsService(
@@ -145,7 +155,7 @@ def create_app(
         clock=clock,
     )
 
-    watchlist_refresher = WatchlistRefresher(followed, prices=price_service, clock=clock)
+    watchlist_refresher = WatchlistRefresher(priced, prices=price_service, clock=clock)
 
     async def watched_symbols(device_id: str) -> list[str]:
         return [r.symbol for r in await watchlist_repo.list_items(device_id)]
@@ -182,6 +192,22 @@ def create_app(
         clock=clock,
     )
 
+    price_alert_service = PriceAlertService(
+        price_alert_repo,
+        prices=price_service,
+        max_items=settings.price_alerts_max_items,
+        clock=clock,
+    )
+    digest_service = DigestService(
+        DigestRepository(sessionmaker),
+        prices=price_service,
+        news_repo=news_repo,
+        llm=llm_client,
+        settings=settings,
+        name_for=US_NAMES.get,
+        clock=clock,
+    )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await init_schema(engine, settings)
@@ -194,6 +220,8 @@ def create_app(
                 analysis_service,
                 watchlist_refresher,
                 radar_scanner,
+                price_alert_service,
+                digest_service,
             )
             scheduler.start()
             app.state.scheduler = scheduler
@@ -246,6 +274,17 @@ def create_app(
         portfolio=portfolio_repo,
         radar=radar_service,
         news=news_repo,
+        price_alerts=price_alert_repo,
+        digests=digest_service,
+        clock=clock,
+    )
+    app.state.price_alert_service = price_alert_service
+    app.state.digest_service = digest_service
+    app.state.backup_service = BackupService(
+        sessionmaker,
+        news=news_service,
+        watchlist_max_items=settings.watchlist_max_items,
+        portfolio_max_items=settings.portfolio_max_items,
         clock=clock,
     )
     app.state.search_service = AssetSearchService(news_service, price_service)

@@ -301,6 +301,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/price-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Price and RSI alerts of the device */
+        get: operations["get_price_alerts_api_v1_price_alerts_get"];
+        put?: never;
+        /** Set an alert (idempotent; 422 when the condition is met already) */
+        post: operations["add_price_alert_api_v1_price_alerts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/price-alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an alert (idempotent) */
+        delete: operations["remove_price_alert_api_v1_price_alerts__alert_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Newest morning digest of the device */
+        get: operations["get_digest_api_v1_digest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Watchlist and positions of the device as a portable document */
+        get: operations["export_backup_api_v1_backup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge a backup into the device's lists (all or nothing, deletes nothing) */
+        post: operations["restore_backup_api_v1_backup_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -319,7 +405,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "radar" | "negative_kap";
+            kind: "radar" | "negative_kap" | "price_alert";
             /** Symbol */
             symbol: string;
             market: components["schemas"]["Market"];
@@ -335,24 +421,26 @@ export interface components {
             triggers: components["schemas"]["RadarTrigger"][];
             /**
              * Title
-             * @description Title of the disclosure; null for radar alerts.
+             * @description Title of the disclosure, otherwise null.
              */
             title: string | null;
             /**
              * Url
-             * @description Source of the disclosure; null for radar alerts.
+             * @description Source of the disclosure, otherwise null.
              */
             url: string | null;
             /**
              * At
              * Format: date-time
-             * @description Radar: detection or priority rise. KAP: when it was scored.
+             * @description Radar: detection or priority rise. KAP: when it was scored. Price: when met.
              */
             at: string;
             /** In Watchlist */
             in_watchlist: boolean;
             /** In Portfolio */
             in_portfolio: boolean;
+            /** @description The user's own alert; only for kind 'price_alert'. */
+            price_alert?: components["schemas"]["PriceAlert"] | null;
         };
         /** AlertPage */
         AlertPage: {
@@ -361,6 +449,8 @@ export interface components {
              * @description Newest first; last 24 hours.
              */
             items: components["schemas"]["Alert"][];
+            /** @description This morning's digest, while it is worth a notification. */
+            digest?: components["schemas"]["MorningDigest"] | null;
             /** Disclaimer */
             disclaimer: string;
         };
@@ -474,6 +564,53 @@ export interface components {
          * @enum {string}
          */
         AssetType: "stock" | "fund" | "index" | "fx";
+        /**
+         * Backup
+         * @description File format of an export. `version` changes when an older app could not read it.
+         */
+        Backup: {
+            /**
+             * Format
+             * @constant
+             */
+            format: "finance-app-backup";
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /**
+             * Watchlist
+             * @description Newest first.
+             */
+            watchlist: string[];
+            /**
+             * Positions
+             * @description Newest first.
+             */
+            positions: components["schemas"]["BackupPosition"][];
+        };
+        /** BackupPosition */
+        BackupPosition: {
+            /**
+             * Quantity
+             * @example 120
+             */
+            quantity: number;
+            /**
+             * Average Cost
+             * @description Per unit, in the currency of the asset.
+             * @example 310.2
+             */
+            average_cost: number;
+            /** Symbol */
+            symbol: string;
+        };
         /** BandsPoint */
         BandsPoint: {
             /**
@@ -576,6 +713,54 @@ export interface components {
              * @description When the backend retrieved the data (UTC).
              */
             fetched_at: string;
+        };
+        /**
+         * DigestClose
+         * @description Close of the last US session.
+         */
+        DigestClose: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** Close */
+            close: number;
+            /**
+             * Change 1D
+             * @description 0.012 = +1.2%
+             */
+            change_1d: number;
+            /**
+             * Session
+             * Format: date
+             */
+            session: string;
+            /**
+             * Followed
+             * @description False: general market (index fund).
+             */
+            followed: boolean;
+        };
+        /** DigestDisclosure */
+        DigestDisclosure: {
+            /** Symbol */
+            symbol: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+        };
+        /** DigestPage */
+        DigestPage: {
+            /** @description Newest digest (last 7 days) or null. */
+            digest: components["schemas"]["MorningDigest"] | null;
+            /** Disclaimer */
+            disclaimer: string;
         };
         /** Disclaimer */
         Disclaimer: {
@@ -939,6 +1124,42 @@ export interface components {
             scoring_version: string;
         };
         /**
+         * MorningDigest
+         * @description What happened overnight around the assets one device follows or holds.
+         */
+        MorningDigest: {
+            /**
+             * Id
+             * @description Stable per day.
+             * @example digest-2026-11-23
+             */
+            id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Bullets */
+            bullets: string[];
+            /** Closes */
+            closes: components["schemas"]["DigestClose"][];
+            /**
+             * Disclosures
+             * @description New KAP disclosures.
+             */
+            disclosures: components["schemas"]["DigestDisclosure"][];
+            /**
+             * Ai Generated
+             * @description False: fixed wording, the LLM was not used.
+             */
+            ai_generated: boolean;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+        };
+        /**
          * NegativeKap
          * @description Newest unopened KAP disclosure scored as financially material and negative.
          */
@@ -1226,6 +1447,80 @@ export interface components {
             average_cost: number;
         };
         /**
+         * PriceAlert
+         * @description Set by the user, checked on (possibly delayed) prices, reported once.
+         */
+        PriceAlert: {
+            /** Id */
+            id: number;
+            /** Symbol */
+            symbol: string;
+            market: components["schemas"]["Market"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price_above" | "price_below" | "rsi_above" | "rsi_below";
+            /** Threshold */
+            threshold: number;
+            /** Currency */
+            currency: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Triggered At
+             * @description Null while the alert is waiting.
+             */
+            triggered_at: string | null;
+            /**
+             * Triggered Value
+             * @description Price or RSI that met the condition.
+             */
+            triggered_value: number | null;
+            /**
+             * Data As Of
+             * @description Bar of `triggered_value`.
+             */
+            data_as_of: string | null;
+        };
+        /** PriceAlertInput */
+        PriceAlertInput: {
+            /**
+             * Symbol
+             * @example BIST:THYAO
+             */
+            symbol: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price_above" | "price_below" | "rsi_above" | "rsi_below";
+            /**
+             * Threshold
+             * @description Price in the currency of the asset, or RSI(14) of the daily bars (1-99).
+             * @example 320
+             */
+            threshold: number;
+        };
+        /** PriceAlertList */
+        PriceAlertList: {
+            /**
+             * Items
+             * @description Waiting first, then triggered; newest first.
+             */
+            items: components["schemas"]["PriceAlert"][];
+            /**
+             * Max Items
+             * @description Alerts that can wait at the same time.
+             */
+            max_items: number;
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /**
          * PriceBar
          * @description One OHLCV bar. Daily/weekly bars use the exchange-local session date at 00:00Z.
          */
@@ -1456,6 +1751,23 @@ export interface components {
          * @enum {string}
          */
         Range: "1mo" | "3mo" | "6mo" | "1y" | "5y";
+        /**
+         * RestoreResult
+         * @description Nothing is deleted: other items stay, positions of the same asset are replaced.
+         */
+        RestoreResult: {
+            /** Watchlist Added */
+            watchlist_added: number;
+            /**
+             * Watchlist Kept
+             * @description Were on the watchlist already.
+             */
+            watchlist_kept: number;
+            /** Positions Added */
+            positions_added: number;
+            /** Positions Replaced */
+            positions_replaced: number;
+        };
         /** Scenario */
         Scenario: {
             /**
@@ -2800,6 +3112,370 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertPage"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_price_alerts_api_v1_price_alerts_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceAlertList"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_price_alert_api_v1_price_alerts_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceAlertInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceAlertList"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_price_alert_api_v1_price_alerts__alert_id__delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path: {
+                alert_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceAlertList"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_digest_api_v1_digest_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DigestPage"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    export_backup_api_v1_backup_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restore_backup_api_v1_backup_restore_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Backup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreResult"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */

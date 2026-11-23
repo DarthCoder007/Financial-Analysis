@@ -1,3 +1,5 @@
+import { quantity } from '@/lib/format';
+
 /** Turns any API or network error into plain Turkish (no status codes, URLs or server text). */
 
 export type Problem = {
@@ -61,12 +63,29 @@ export function errorCode(error: unknown): string | null {
 export function describeError(error: unknown): Problem {
   if (error && typeof error === 'object' && 'error' in error) {
     const body = (error as { error?: { code?: unknown; details?: unknown } }).error;
-    const details = body?.details as { max_items?: unknown; list?: unknown } | null | undefined;
+    const details = body?.details as
+      | { max_items?: unknown; list?: unknown; reason?: unknown; current_value?: unknown; symbols?: unknown }
+      | null
+      | undefined;
     const max = details?.max_items;
     if (typeof max === 'number') {
+      if (details?.list === 'price_alerts') return { title: 'Alarm sınırı', message: `En fazla ${max} alarm bekleyebilir. Birini silip tekrar deneyin.` };
       return details?.list === 'portfolio'
         ? { title: 'Portföy dolu', message: `Portföye en fazla ${max} varlık eklenebilir.` }
         : { title: 'Liste dolu', message: `Takip listesine en fazla ${max} varlık eklenebilir.` };
+    }
+    if (details?.reason === 'already_met') {
+      const now = typeof details.current_value === 'number' ? ` Şu anki değer ${quantity(details.current_value)}.` : '';
+      return { title: 'Koşul şu an zaten sağlanıyor', message: `Başka bir eşik girin.${now}` };
+    }
+    if (details?.reason === 'no_data') {
+      return { title: 'Yeterli veri yok', message: 'Bu varlık için bu alarm şu an kurulamıyor.' };
+    }
+    if (Array.isArray(details?.symbols)) {
+      return { title: 'Yedekte geçersiz sembol var', message: `${details.symbols.slice(0, 5).join(', ')}. Hiçbir kayıt değiştirilmedi.` };
+    }
+    if (details?.reason === 'duplicate_position') {
+      return { title: 'Yedek geçersiz', message: 'Aynı varlık portföyde iki kez geçiyor. Hiçbir kayıt değiştirilmedi.' };
     }
     return (typeof body?.code === 'string' && BY_CODE[body.code]) || UNKNOWN;
   }

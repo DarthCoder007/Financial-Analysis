@@ -58,6 +58,14 @@ _FORBIDDEN_RE = [(p, re.compile(rf"(?<![a-z0-9]){re.escape(p)}(?![a-z0-9])")) fo
 # Proper names containing a forbidden word (removed before matching).
 _EXEMPT = ("garanti bbva", "garanti bankasi", "garanti yatirim", "garanti emeklilik")
 
+# Predictions, price targets and opportunity wording (folded text), for texts that describe the
+# present only.
+_PREDICTION = re.compile(
+    r"\b(firsat\w*|hedef fiyat\w*|fiyat hedef\w*"
+    r"|(yuksel|dus|art|azal|cik|in|gerile|toparlan|surdur|kazan|kaybed)\w{0,3}"
+    r"(ecek|acak)\w*)\b"
+)
+
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 ALWAYS_ALLOWED = frozenset(float(i) for i in range(11))  # "3 senaryo", "1-4 hafta"...
 
@@ -67,6 +75,10 @@ def forbidden_phrases(text: str) -> list[str]:
     for name in _EXEMPT:
         folded = folded.replace(name, " ")
     return [p for p, rx in _FORBIDDEN_RE if rx.search(folded)]
+
+
+def predictions(text: str) -> list[str]:
+    return [m.group(0) for m in _PREDICTION.finditer(fold(text))]
 
 
 def _readings(token: str) -> set[float]:

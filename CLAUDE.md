@@ -52,7 +52,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   ├── app/
 │   │   ├── main.py           # FastAPI app factory, router kayıtları
 │   │   ├── core/             # config (pydantic-settings), logging, errors, disclaimer, cache, rate_limit
-│   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, radar, portfolio, alerts, fundamentals, health, meta
+│   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, radar, portfolio, alerts, price_alerts, digest, backup, fundamentals, health, meta
 │   │   ├── schemas/          # Pydantic v2 modelleri — API SÖZLEŞMESİ (bkz. §4)
 │   │   ├── domain/           # Saf iş mantığı, I/O yok
 │   │   │   ├── indicators/   # rsi.py, macd.py, bollinger.py, moving_averages.py, atr.py
@@ -82,7 +82,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   └── scheduler.py  # APScheduler görevleri
 │   │   ├── services/         # Orkestrasyon: price_service, indicator_service, fx_service, fundamentals_service, quotes (QuoteBoard)
 │   │   ├── llm/              # client.py (StructuredLLM Protocol + Anthropic), guards.py, templates.py,
-│   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v1, radar.v1)
+│   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v1, radar.v1, digest.v1)
 │   │   ├── sentiment/        # rules.py (deterministik ön filtre), service.py (Haiku ile toplu skorlama)
 │   │   ├── analysis/         # scoring.py (saf, versiyonlu), facts.py (TR olgu + şablon metin),
 │   │   │                     #   narrative.py (LLM anlatı + guard), service.py (AnalysisReport),
@@ -93,6 +93,9 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │                     #   summaries.py (Haiku + guard), repository.py (tekilleştirme), scanner.py, service.py
 │   │   ├── portfolio/        # repository.py, service.py (kâr/zarar, toplamlar, rozetler)
 │   │   ├── alerts.py         # AlertService: bildirime konu olaylar (GET /alerts)
+│   │   ├── price_alerts.py   # PriceAlertRepository + PriceAlertService (fiyat/RSI alarmları)
+│   │   ├── digest/           # Sabah bülteni: facts.py, text.py (Haiku + guard + şablon), repository.py, service.py
+│   │   ├── backup.py         # Takip + portföy dışa aktarma / geri yükleme
 │   │   ├── scripts/          # export_openapi.py, backtest.py
 │   │   └── db/               # SQLAlchemy 2 async modelleri (base.py: UTCDateTime), session.py
 │   ├── alembic/              # Migration'lar (async env, render_as_batch); alembic.ini backend/ içinde
@@ -116,8 +119,11 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │   ├── (tabs)/news.tsx       # Haber & KAP akışı (sonsuz kaydırma)
         │   ├── asset/[symbol].tsx    # Detay: fiyat, grafik, "Analizi oluştur", katlanır bölümler
         │   ├── position.tsx          # Modal: portföye ekle / pozisyonu düzenle
+        │   ├── price-alert.tsx       # Modal: Alarm Kur + varlığın alarmları
+        │   ├── digest.tsx            # Modal: Sabah bülteni
+        │   ├── restore.tsx           # Modal: yedekten geri yükle
         │   ├── server.tsx            # Modal: Sunucu Bağlantısı (adres, bağlantı testi)
-        │   └── settings.tsx          # Modal: tema, palet, bildirimler, sunucu
+        │   └── settings.tsx          # Modal: tema, palet, bildirimler, yedekleme, sunucu
         ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts,
         │                     #   errors.ts (hata → sade Türkçe), baseUrl.ts, config.ts, server.ts (kayıtlı adres,
         │                     #   bağlantı testi), notifications.ts (bildirim hook'ları), device.ts
@@ -129,6 +135,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         ├── theme/            # tokens.ts (yüzeyler, paletler, spacing, tipografi), settings.tsx (AsyncStorage)
         └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf),
                               #   freshness.ts (gecikmiş veri uyarısı), notifications.ts (+ .web.ts), backgroundTask.ts,
+                              #   priceAlerts.ts (koşul metinleri), backup.ts (yedek okuma),
                               #   crash.ts (genel hata yakalayıcı; ekranı components/CrashGuard.tsx)
 ```
 
@@ -180,6 +187,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Tema | `useColorScheme` + kendi token sistemi | Light/Dark/Sistem |
 | i18n | `i18next` + `react-i18next`, `expo-localization` | Varsayılan `tr-TR` |
 | Bildirim | `expo-notifications` | Yalnızca yerel bildirim; push yok (ADR 0006) |
+| Pano | `expo-clipboard` | Yedek kopyalama/yapıştırma (ADR 0008) |
 | Arka plan | `expo-background-task` + `expo-task-manager` | ~15 dk, Expo Go'da çalışmaz |
 | Derleme | `expo-build-properties`; `eas-cli` (global araç, proje bağımlılığı değil) | |
 | Test | `jest-expo`, `@testing-library/react-native`; E2E: Maestro | |
@@ -263,6 +271,12 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | DELETE | `/portfolio/{symbol}` | Çıkar | `Portfolio` |
 | POST | `/portfolio/{symbol}/alerts-seen` | `{ "until": "..." }` — rozetleri temizle | 204 |
 | GET | `/alerts` | Takip/portföy için son 24 saatin bildirimlik olayları (`X-Device-Id`) | `AlertPage` |
+| GET | `/price-alerts` | Alarmlar (`X-Device-Id`) | `PriceAlertList` |
+| POST | `/price-alerts` | `{ "symbol", "kind": "price_above\|price_below\|rsi_above\|rsi_below", "threshold" }` | `PriceAlertList` |
+| DELETE | `/price-alerts/{alert_id}` | Sil | `PriceAlertList` |
+| GET | `/digest` | Son sabah bülteni (en çok 7 gün) | `DigestPage` |
+| GET | `/backup` | Takip listesi + pozisyonlar | `Backup` |
+| POST | `/backup/restore` | Yedeği birleştirir (ya hep ya hiç) | `RestoreResult` |
 | GET | `/meta/disclaimer?lang=tr` | Yasal uyarı metni | `Disclaimer` |
 
 - `interval`: `1h` | `1d` | `1wk`. `range`: `1mo` | `3mo` | `6mo` | `1y` | `5y`.
@@ -276,7 +290,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 - ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`,
   `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE,
   `kap-seen`), `/assets/search`, `/radar`, `/portfolio`, `/alerts`,
-  `/assets/{symbol}/fundamentals`.
+  `/assets/{symbol}/fundamentals`, `/price-alerts`, `/digest`, `/backup`.
   `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son deneme/başarı/hata, `items_seen`/
   `items_new`) döner. Henüz yok: `/assets/{symbol}`.
 - **Arama** (`app/search.py`): `q` 1–64 karakter, `market` = `ALL|BIST|TEFAS|GLOBAL`, `limit` 1–50. Türkçe karaktere
@@ -569,7 +583,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   (en çok 2 şirkete etiketli, takipten sonra yayımlanmış). Sunucu teslim durumu tutmaz; `id` kalıcıdır, gösterilen son 300
   id cihazda saklanır.
 - Denetim: açıkken 5 dk + odak; kapalıyken WorkManager ile ~15 dk (kesin değil, sunucuya erişim şart).
-- Metinler betimleyicidir ve kısa uyarı içerir; kilit ekranı görünürlüğü telefon ayarına uyar. 3'ten fazla yeni olay tek özettir.
+- Metinler betimleyicidir ve kısa uyarı içerir; kilit ekranı görünürlüğü telefon ayarına uyar. 3'ten fazla yeni radar/KAP olayı tek özettir.
 - İzin, kullanıcı en az bir varlık ekledikten sonra bir kez istenir. Arka plan görevi `index.ts` içinde, router'dan **önce**
   tanımlanır. Expo Go'da arka plan görevi yoktur; yerel bildirim yalnızca uygulama açıkken gelir.
 
@@ -580,6 +594,26 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - `A/D` (0'ın altı veya 40'ın üstü) → `null` + `not_meaningful`. Yedek yfinance: F/K ve PD/DD yalnızca bilançosu TL olan
   şirkette (USD raporlayanlarda Yahoo'nun oranı yanlıştır).
 - Yorum yok ("ucuz/pahalı" yazılmaz); kaynak, kapanış fiyatı ve bilanço dönemi gösterilir.
+
+### 5.7 Fiyat/RSI alarmları (uygulandı, `app/price_alerts.py`, ADR 0008)
+
+- Koşul sunucuda, takip yenilemesinden sonra (~10 dk) kontrol edilir; alarm **bir kez** gerçekleşir. Kurulduğu mumdan eski
+  mumlar sayılmaz; zaten sağlanan koşul 422 `already_met` ile reddedilir. Cihaz başına 50 bekleyen alarm.
+- `/alerts` içinde `price_alert` (24 saat); gerçekleşen alarm 30 gün sonra silinir. Her alarm ayrı bildirimdir.
+- Metinlerde "hedef fiyat" **kullanılmaz**; "alarm" ve "eşik" denir.
+
+### 5.8 Sabah bülteni (uygulandı, `app/digest/`, ADR 0008)
+
+- Hafta içi 09:30–12:00 arası 10 dakikada bir denenir, cihaz başına günde bir kez yazılır. Olgular: son ABD seansı (SPY, QQQ ve
+  cihazın ABD varlıkları) + önceki iş günü 18:00'den beri önemli/materyal KAP bildirimleri.
+- Haiku en çok 3 madde yazar; guard: yasaklı ifade, sayı, yüzde–varlık–yön eşleşmesi, tahmin yasağı → şablon metin.
+  Aynı varlık kümesine tek çağrı; LLM'e cihaz kimliği, adet, maliyet **gitmez**.
+- `/alerts` içindeki `digest` 8 saat bildirilir; `/digest` 7 gün okunur.
+
+### 5.9 Yedekleme (uygulandı, `app/backup.py`, ADR 0008)
+
+- JSON `finance-app-backup` v1: takip sembolleri + pozisyonlar (alarmlar hariç). Geri yükleme birleştirir, hiçbir şey silmez;
+  aynı pozisyon yedekle değişir; tek hata tüm yedeği reddeder. Yedek şifresizdir, arayüz bunu söyler.
 
 ---
 
@@ -600,7 +634,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   "Garanti BBVA" gibi özel adlar muaf); (2) metindeki her sayı LLM'e verilen girdide (olgular, hesaplanan JSON,
   başlıklar) TR veya EN biçiminde bulunmalı — 0–10 arası küçük tamsayılar serbest. İhlalde 1 düzeltme denemesi,
   sonra şablon metin.
-- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v1.md`); dosya adı
+- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v1.md`, `radar.v1.md`, `digest.v1.md`); dosya adı
   = `prompt_version` ve her sonuçla birlikte saklanır. Prompt değişirse yeni dosya/versiyon açılır.
 - Prompt caching: sistem prompt'u donmuş bir blok olarak `cache_control: ephemeral` ile gönderilir (≥ 512 token —
   Haiku/Sonnet 5.5 minimumu); tüm dinamik veri user mesajındadır (sistem prompt'una tarih/ID konmaz). Canlıda
@@ -634,7 +668,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   `parseDecimal` (Türkçe virgül; tek nokta + 3 hane = binlik) ile okunur ve yorumlanan toplam gösterilir.
 - **Radar:** kartta yön (ikon + kelime), `RSI Dönüşü + KAP` etiketi, iki cümle; "Yapay zeka özeti" / "Kural özeti" belirtilir.
 - **Uyarı bandı:** takip/portföydeki yeni yüksek öncelikli sinyal sekme çubuğunun üstünde gösterilir (`RadarBanner`); son görülen
-  `alert_at` cihazda saklanır. Uygulama kapalıyken bildirim yoktur (4C).
+  `alert_at` cihazda saklanır. Uygulama kapalıyken yerel bildirim kullanılır (§5.5).
 - **Ekranlar:** Takip listesi (sparkline + günlük değişim + teknik durum etiketi), Varlık detayı (zaman aralığı seçici,
   mum/çizgi grafik, indikatör alt panelleri, analiz kartı, haber listesi), Haber akışı (sentiment rozetli kartlar,
   KAP filtresi), Arama, Ayarlar.
@@ -748,6 +782,9 @@ ANALYSIS_CACHE_TTL_SECONDS=1800
 ANALYSIS_RETENTION_DAYS=365
 WATCHLIST_MAX_ITEMS=50
 PORTFOLIO_MAX_ITEMS=100
+PRICE_ALERTS_MAX_ITEMS=50
+DIGEST_ENABLED=true               # hafta içi 09:30 sabah bülteni
+DIGEST_LLM_ENABLED=true
 RADAR_ENABLED=true
 RADAR_SCAN_MINUTES=15
 RADAR_LLM_ENABLED=true
@@ -785,5 +822,7 @@ Bir iş "bitti" sayılmadan önce:
   arka plan görevinin çalışması **henüz denenmedi**.
 - **Kur ve temel göstergeler:** TCMB kuru, tek bakiye (TL/USD seçimi telefonda saklanır), BIST F/K, PD/DD ve piyasa değeri
   tamam (ADR 0007).
+- **Alarmlar, sabah bülteni, yedekleme:** tamam (migration `0006`, ADR 0008). Bülten gerçek Haiku çağrısıyla, alarmlar gerçek
+  fiyatla denendi; cihaz bildirimleri telefonda **henüz denenmedi**. Varsayılan sunucu adresi `192.168.1.103:8000`.
 - **Sonraki adım:** APK'yı cihazda doğrulama; kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
   test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.

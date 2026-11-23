@@ -13,7 +13,10 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.analysis.service import AnalysisService
 from app.core.config import Settings
+from app.digest.facts import TZ_TR
+from app.digest.service import DigestService
 from app.news.service import NewsService
+from app.price_alerts import PriceAlertService
 from app.radar.scanner import RadarScanner
 from app.sentiment.service import SentimentService
 from app.watchlist_refresh import WatchlistRefresher
@@ -38,6 +41,8 @@ def build_scheduler(
     analysis: AnalysisService | None = None,
     watchlist: WatchlistRefresher | None = None,
     radar: RadarScanner | None = None,
+    price_alerts: PriceAlertService | None = None,
+    digest: DigestService | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -81,8 +86,17 @@ def build_scheduler(
             id="news_sentiment",
         )
     if watchlist is not None:
+        refresh = watchlist.run
+
+        async def refresh_then_check() -> None:
+            try:
+                await refresh()
+            finally:
+                if price_alerts is not None:
+                    await price_alerts.check()  # on the prices just loaded
+
         scheduler.add_job(
-            _safe("watchlist_refresh", watchlist.run),
+            _safe("watchlist_refresh", refresh_then_check),
             "interval",
             minutes=settings.price_refresh_minutes,
             next_run_time=now + timedelta(seconds=15),
@@ -95,6 +109,32 @@ def build_scheduler(
             hours=24,
             next_run_time=now + timedelta(minutes=3),
             id="analysis_prune",
+        )
+    if price_alerts is not None:
+        scheduler.add_job(
+            _safe("price_alerts_prune", price_alerts.prune),
+            "interval",
+            hours=24,
+            next_run_time=now + timedelta(minutes=5),
+            id="price_alerts_prune",
+        )
+    if digest is not None and settings.digest_enabled:
+        # 09:30 is the first run that writes; the later ones catch up (see DigestService).
+        scheduler.add_job(
+            _safe("morning_digest", digest.run),
+            "cron",
+            day_of_week="mon-fri",
+            hour="9-11",
+            minute="*/10",
+            timezone=TZ_TR,
+            id="morning_digest",
+        )
+        scheduler.add_job(
+            _safe("digest_prune", digest.prune),
+            "interval",
+            hours=24,
+            next_run_time=now + timedelta(minutes=6),
+            id="digest_prune",
         )
     if radar is not None and settings.radar_enabled:
         scheduler.add_job(

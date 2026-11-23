@@ -5,6 +5,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInp
 import type { PortfolioPosition } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { useAssetSearch, usePortfolio, usePrices, usePutPosition, useRemovePosition, useWatchlist } from '@/api/hooks';
+import { Field } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { FormScreen } from '@/components/Screen';
 import { SearchSkeleton } from '@/components/Skeleton';
@@ -19,42 +20,6 @@ const MAX_COST = 1e9;
 function close() {
   if (router.canGoBack()) router.back();
   else router.replace('/');
-}
-
-function Field({ label, value, onChange, placeholder, suffix, autoFocus }: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  suffix: string;
-  autoFocus?: boolean;
-}) {
-  const t = useTheme();
-  return (
-    <View style={{ gap: space.sm }}>
-      <AppText variant="footnote" tone="secondary">
-        {label}
-      </AppText>
-      <View style={[styles.field, { backgroundColor: t.surface, borderColor: t.border }]}>
-        <TextInput
-          value={value}
-          onChangeText={onChange}
-          placeholder={placeholder}
-          placeholderTextColor={t.textMuted}
-          accessibilityLabel={label}
-          keyboardType="decimal-pad"
-          inputMode="decimal"
-          autoCorrect={false}
-          autoFocus={autoFocus}
-          maxLength={24}
-          style={[styles.input, { color: t.text }]}
-        />
-        <AppText variant="callout" tone="muted">
-          {suffix}
-        </AppText>
-      </View>
-    </View>
-  );
 }
 
 function PositionForm({ symbol, position }: { symbol: string; position: PortfolioPosition | undefined }) {

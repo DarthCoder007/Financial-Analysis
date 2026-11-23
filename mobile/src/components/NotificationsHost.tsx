@@ -20,6 +20,8 @@ export function NotificationsHost() {
     const data = response.notification.request.content.data;
     if (typeof data?.symbol === 'string' && SYMBOL.test(data.symbol)) {
       router.push({ pathname: '/asset/[symbol]', params: { symbol: data.symbol } });
+    } else if (data?.kind === 'digest') {
+      router.push('/digest');
     } else if (data?.kind === 'summary') {
       router.navigate('/radar');
     }

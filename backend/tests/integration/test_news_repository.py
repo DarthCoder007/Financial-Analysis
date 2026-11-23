@@ -203,6 +203,8 @@ def test_alembic_migration_matches_models(tmp_path: Path) -> None:
             "news_items",
             "news_item_symbols",
             "fetch_state",
+            "price_alerts",
+            "morning_digests",
             "alembic_version",
         }
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)

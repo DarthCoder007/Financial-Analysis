@@ -45,5 +45,5 @@ eas login
 eas build -p android --profile preview     # cloud build; prints an install link / QR code
 ```
 
-In the installed app open Settings → Sunucu Bağlantısı and enter the computer's current Wi-Fi address (`ipconfig`). The
+In the installed app open Settings → Sunucu Bağlantısı and enter the computer's current Wi-Fi address (`ipconfig`) if it is not the default in `app.json`. The
 backend must run with `--host 0.0.0.0`. Plain HTTP is allowed for this LAN setup only.

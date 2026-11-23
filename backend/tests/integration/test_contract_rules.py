@@ -20,6 +20,8 @@ ANALYTICAL_FIELDS = {
     "new_radar",
     "triggers",
     "pe",
+    "bullets",
+    "triggered_value",
 }
 
 
@@ -52,9 +54,9 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
                 checked.append((method, path))
                 model = components[schema["$ref"].rsplit("/", 1)[-1]]
                 assert "disclaimer" in model["required"], (method, path)
-    assert (
-        len(checked) >= 12
-    )  # analysis, fundamentals, radar, alerts, two news, three watchlist, three portfolio
+    # analysis, fundamentals, radar, alerts, digest, two news, three each of watchlist, portfolio
+    # and price alerts
+    assert len(checked) >= 16
 
 
 @pytest.mark.parametrize(
@@ -66,6 +68,8 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
         "/api/v1/portfolio",
         "/api/v1/radar",
         "/api/v1/alerts",
+        "/api/v1/price-alerts",
+        "/api/v1/digest",
         "/api/v1/assets/BIST:THYAO/fundamentals",
     ],
 )

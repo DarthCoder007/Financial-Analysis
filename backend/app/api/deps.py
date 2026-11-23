@@ -6,12 +6,15 @@ from fastapi import Depends, Header, Path, Request
 
 from app.alerts import AlertService
 from app.analysis.service import AnalysisService
+from app.backup import BackupService
 from app.core.config import Settings
 from app.core.rate_limit import enforce
+from app.digest.service import DigestService
 from app.domain.symbols import Symbol, parse_symbol
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
 from app.portfolio.service import PortfolioService
+from app.price_alerts import PriceAlertService
 from app.providers.registry import ProviderRegistry
 from app.radar.service import RadarService
 from app.search import AssetSearchService
@@ -81,6 +84,21 @@ def get_alert_service(request: Request) -> AlertService:
     return service
 
 
+def get_price_alert_service(request: Request) -> PriceAlertService:
+    service: PriceAlertService = request.app.state.price_alert_service
+    return service
+
+
+def get_digest_service(request: Request) -> DigestService:
+    service: DigestService = request.app.state.digest_service
+    return service
+
+
+def get_backup_service(request: Request) -> BackupService:
+    service: BackupService = request.app.state.backup_service
+    return service
+
+
 def get_search_service(request: Request) -> AssetSearchService:
     service: AssetSearchService = request.app.state.search_service
     return service
@@ -124,4 +142,7 @@ WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 RadarServiceDep = Annotated[RadarService, Depends(get_radar_service)]
 AlertServiceDep = Annotated[AlertService, Depends(get_alert_service)]
+PriceAlertServiceDep = Annotated[PriceAlertService, Depends(get_price_alert_service)]
+DigestServiceDep = Annotated[DigestService, Depends(get_digest_service)]
+BackupServiceDep = Annotated[BackupService, Depends(get_backup_service)]
 SearchServiceDep = Annotated[AssetSearchService, Depends(get_search_service)]

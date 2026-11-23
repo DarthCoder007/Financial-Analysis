@@ -1,6 +1,9 @@
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { describeError } from '@/api/errors';
+import { useExportBackup } from '@/api/hooks';
 import { useNotificationState, useTestNotification, useToggleNotifications } from '@/api/notifications';
 import { useServer } from '@/api/server';
 import { Icon } from '@/components/Icon';
@@ -87,7 +90,7 @@ function NotificationSettings() {
       </AppText>
       <Option
         label="Açık"
-        hint="Takip ve portföyünüzdeki yüksek öncelikli radar sinyalleri ve olumsuz KAP bildirimleri"
+        hint="Takip ve portföyünüzdeki yüksek öncelikli radar sinyalleri, olumsuz KAP bildirimleri, kurduğunuz alarmlar ve hafta içi sabah bülteni"
         selected={on}
         onPress={() => (blocked ? void Linking.openSettings() : toggle.mutate(true))}
       />
@@ -105,6 +108,44 @@ function NotificationSettings() {
       <AppText variant="caption" tone="muted" style={styles.groupNote}>
         Uygulama kapalıyken yaklaşık 15 dakikada bir kontrol edilir; telefonun sunucuya ulaşabilmesi gerekir. Sistem, pil
         tasarrufu için bunu geciktirebilir.
+      </AppText>
+    </View>
+  );
+}
+
+function BackupSettings() {
+  const t = useTheme();
+  const share = useExportBackup((text) => Share.share({ title: 'Finans Radarı yedeği', message: text }));
+  const copy = useExportBackup((text) => Clipboard.setStringAsync(text));
+  const copied = copy.data;
+  return (
+    <View style={[styles.group, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <AppText variant="caption" tone="muted" style={styles.groupTitle}>
+        YEDEKLEME
+      </AppText>
+      {Platform.OS === 'web' ? null : (
+        <ActionRow
+          label="Dışa aktar"
+          hint={share.error ? describeError(share.error).message : 'Takip listesi ve portföyü JSON olarak paylaşın'}
+          disabled={share.isPending}
+          onPress={() => share.mutate()}
+        />
+      )}
+      <ActionRow
+        label={copied ? 'Panoya kopyalandı' : 'Panoya kopyala'}
+        hint={
+          copy.error
+            ? describeError(copy.error).message
+            : copied
+              ? `Takip listesinde ${copied.watchlist.length}, portföyde ${copied.positions.length} varlık`
+              : 'Yedeği JSON metni olarak kopyalayın'
+        }
+        disabled={copy.isPending}
+        onPress={() => copy.mutate()}
+      />
+      <ActionRow label="Yedekten geri yükle" hint="Kopyaladığınız yedeği yapıştırın" onPress={() => router.push('/restore')} />
+      <AppText variant="caption" tone="muted" style={styles.groupNote}>
+        Yedek, adet ve maliyetlerinizi şifresiz içerir; yalnızca güvendiğiniz yerlere kaydedin.
       </AppText>
     </View>
   );
@@ -161,6 +202,7 @@ export default function SettingsScreen() {
           })}
         </View>
         {notificationsSupported ? <NotificationSettings /> : null}
+        <BackupSettings />
         <View style={[styles.group, { backgroundColor: t.surface, borderColor: t.border }]}>
           <AppText variant="caption" tone="muted" style={styles.groupTitle}>
             SUNUCU

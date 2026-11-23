@@ -58,6 +58,9 @@ function ThemedStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="asset/[symbol]" />
         <Stack.Screen name="position" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="price-alert" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="digest" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="restore" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
         <Stack.Screen name="server" options={{ presentation: 'modal' }} />
       </Stack>

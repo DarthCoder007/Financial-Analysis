@@ -3,12 +3,15 @@ from fastapi import APIRouter
 from app.api.v1 import (
     alerts,
     analysis,
+    backup,
+    digest,
     fundamentals,
     health,
     indicators,
     meta,
     news,
     portfolio,
+    price_alerts,
     prices,
     radar,
     search,
@@ -28,3 +31,6 @@ api_router.include_router(watchlist.router)
 api_router.include_router(portfolio.router)
 api_router.include_router(radar.router)
 api_router.include_router(alerts.router)
+api_router.include_router(price_alerts.router)
+api_router.include_router(digest.router)
+api_router.include_router(backup.router)

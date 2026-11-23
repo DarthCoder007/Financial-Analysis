@@ -1,9 +1,10 @@
 """ORM models. Schema changes require an Alembic migration (backend/alembic/versions)."""
 
+import datetime as dt
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import JSON, Boolean, Date, Float, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UTCDateTime
@@ -149,6 +150,53 @@ class RadarSignalRow(Base):
         Index("ix_radar_signals_lookup", "symbol", "direction", "ended_at"),
         Index("ix_radar_signals_ended_at", "ended_at"),
     )
+
+
+class PriceAlertRow(Base):
+    """Threshold set by one device (anonymous device id, see WatchlistItemRow); reported once."""
+
+    __tablename__ = "price_alerts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_id: Mapped[str] = mapped_column(String(64), index=True)
+    symbol: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(16))  # price_above | price_below | rsi_above | ...
+    threshold: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    # Bar on which the condition was not met; older bars (fallback provider) are ignored.
+    baseline_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    triggered_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+    triggered_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    data_as_of: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "uq_price_alerts_waiting",
+            "device_id",
+            "symbol",
+            "kind",
+            "threshold",
+            unique=True,
+            sqlite_where=text("triggered_at IS NULL"),
+            postgresql_where=text("triggered_at IS NULL"),
+        ),
+        {"sqlite_autoincrement": True},  # ids are never reused: phones remember shown alerts
+    )
+
+
+class MorningDigestRow(Base):
+    """One overnight summary per device and day (Europe/Istanbul)."""
+
+    __tablename__ = "morning_digests"
+
+    device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    bullets: Mapped[list[str]] = mapped_column(JSON)
+    closes: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    disclosures: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    llm_model: Mapped[str | None] = mapped_column(String(64), nullable=True)  # None = template
+    prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
 
 
 class AnalysisReportRow(Base):

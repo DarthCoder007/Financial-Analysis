@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { checkAlerts, enabledChoice, permission, presentTest, requestPermission, resume, setEnabled, supported } from '@/lib/notifications';
 
-import { usePortfolio, useWatchlist } from './hooks';
+import { usePortfolio, usePriceAlerts, useWatchlist } from './hooks';
 
 const STATE_KEY = ['notifications', 'state'] as const;
 const ALERTS_KEY = ['notifications', 'alerts'] as const;
@@ -45,12 +45,14 @@ export function useTestNotification() {
 
 /**
  * Foreground checks. The system permission is asked once, as soon as the user follows or holds
- * something (before that a notification could not mean anything).
+ * something or sets an alarm (before that a notification could not mean anything).
  */
 export function useAlertNotifications() {
   const state = useNotificationState().data;
   const toggle = useToggleNotifications();
-  const followed = (useWatchlist().data?.items.length ?? 0) + (usePortfolio().data?.positions.length ?? 0);
+  const watched = useWatchlist().data?.items.length ?? 0;
+  const held = usePortfolio().data?.positions.length ?? 0;
+  const followed = watched + held + (usePriceAlerts().data?.items.length ?? 0);
 
   const ask = state?.choice === null && followed > 0;
   useQuery({

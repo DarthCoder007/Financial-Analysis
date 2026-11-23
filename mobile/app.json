@@ -71,7 +71,7 @@
     },
     "backgroundColor": "#0F1115",
     "extra": {
-      "defaultApiUrl": "http://10.52.41.32:8000",
+      "defaultApiUrl": "http://192.168.1.103:8000",
       "router": {
         "asyncRoutes": {
           "web": true

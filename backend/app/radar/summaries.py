@@ -10,21 +10,14 @@ from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.llm.client import LLMError, StructuredLLM
-from app.llm.guards import allowed_numbers, check_text
+from app.llm.guards import allowed_numbers, check_text, predictions
 from app.llm.templates import load_prompt
-from app.news.normalize import fold
 
 log = structlog.get_logger(__name__)
 
 PROMPT_VERSION = "radar.v1"
 BATCH_SIZE = 8
 MAX_CHARS = 400
-# Predictions, price targets and opportunity wording, on top of the shared guards (folded text).
-_PREDICTION = re.compile(
-    r"\b(firsat\w*|hedef fiyat\w*|fiyat hedef\w*"
-    r"|(yuksel|dus|art|azal|cik|in|gerile|toparlan|surdur|kazan|kaybed)\w{0,3}"
-    r"(ecek|acak)\w*)\b"
-)
 _SENTENCE_END = re.compile(r"[.!?…](?=\s|$)")
 _ABBREVIATIONS = re.compile(r"\b(a\.\s?ş\.|a\.\s?o\.|t\.\s?a\.\s?ş\.|inc\.|corp\.|co\.|vb\.)", re.I)
 
@@ -80,8 +73,7 @@ def problems(summary: str, context: str) -> list[str]:
         found.append("uzunluk")
     if len(_SENTENCE_END.findall(_ABBREVIATIONS.sub("", summary))) != 2:
         found.append("iki cümle değil")
-    if match := _PREDICTION.search(fold(summary)):
-        found.append(f"öngörü ifadesi: '{match.group(0)}'")
+    found += [f"öngörü ifadesi: '{p}'" for p in predictions(summary)]
     return found
 
 

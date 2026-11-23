@@ -1,14 +1,17 @@
 """Alerts for local notifications: high-priority radar signals and negative disclosures of the
-assets one device follows or holds. Read-only; the device remembers what it has already shown."""
+assets one device follows or holds, its own price alerts and the morning digest. Read-only; the
+device remembers what it has already shown."""
 
 import asyncio
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from app.core.disclaimer import get_disclaimer
+from app.digest.service import DigestService
 from app.domain.symbols import parse_symbol
 from app.news.repository import NewsRepository
 from app.portfolio.repository import PortfolioRepository
+from app.price_alerts import PriceAlertRepository, to_schema
 from app.radar.scanner import MAX_MENTIONS_KAP
 from app.radar.service import RadarService
 from app.schemas.alerts import Alert, AlertPage
@@ -27,22 +30,54 @@ class AlertService:
         portfolio: PortfolioRepository,
         radar: RadarService,
         news: NewsRepository,
+        price_alerts: PriceAlertRepository,
+        digests: DigestService,
         clock: Callable[[], datetime],
     ) -> None:
         self._watchlist = watchlist
         self._portfolio = portfolio
         self._radar = radar
         self._news = news
+        self._price_alerts = price_alerts
+        self._digests = digests
         self._clock = clock
 
     async def page(self, device_id: str) -> AlertPage:
         watched = {r.symbol: r.added_at for r in await self._watchlist.list_items(device_id)}
         held = {r.symbol: r.created_at for r in await self._portfolio.list_positions(device_id)}
-        radar, kap = await asyncio.gather(
-            self._radar_alerts(watched, held), self._kap_alerts(watched, held)
+        radar, kap, own, digest = await asyncio.gather(
+            self._radar_alerts(watched, held),
+            self._kap_alerts(watched, held),
+            self._own_alerts(device_id, watched, held),
+            self._digests.fresh(device_id),
         )
-        items = sorted([*radar, *kap], key=lambda a: (a.at, a.id), reverse=True)
-        return AlertPage(items=items, disclaimer=get_disclaimer())
+        items = sorted([*radar, *kap, *own], key=lambda a: (a.at, a.id), reverse=True)
+        return AlertPage(items=items, digest=digest, disclaimer=get_disclaimer())
+
+    async def _own_alerts(
+        self, device_id: str, watched: dict[str, datetime], held: dict[str, datetime]
+    ) -> list[Alert]:
+        since = self._clock() - ALERT_WINDOW
+        alerts = []
+        for row in await self._price_alerts.triggered(device_id, since=since):
+            alert = to_schema(row)
+            alerts.append(
+                Alert(
+                    id=f"price-alert-{alert.id}",
+                    kind="price_alert",
+                    symbol=alert.symbol,
+                    market=alert.market,
+                    direction="neutral",  # the user's threshold, not a judgement
+                    triggers=[],
+                    title=None,
+                    url=None,
+                    at=alert.triggered_at or since,
+                    in_watchlist=alert.symbol in watched,
+                    in_portfolio=alert.symbol in held,
+                    price_alert=alert,
+                )
+            )
+        return alerts
 
     async def _radar_alerts(
         self, watched: dict[str, datetime], held: dict[str, datetime]

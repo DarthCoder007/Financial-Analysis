@@ -4,15 +4,16 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
-import { type Alert, fetchClient } from '@/api/client';
+import { type Alert, fetchClient, type MorningDigest } from '@/api/client';
 import { getDeviceId } from '@/api/device';
 import { loadServer } from '@/api/server';
 
 import { codeOf } from './format';
 import { RADAR_WORD, triggerText } from './labels';
+import { alertValue, conditionText } from './priceAlerts';
 
 /**
- * Local notifications for GET /alerts. The app asks the server while it is open, and about every
+ * Local notifications for GET /alerts (radar, negative KAP, own alarms, morning digest). The app asks the server while it is open, and about every
  * 15 minutes in the background (WorkManager decides the exact moment). There is no push server.
  */
 export const supported = true;
@@ -26,7 +27,13 @@ const INTERVAL_MINUTES = 15;
 const MAX_AT_ONCE = 3;
 const NOTE = 'Bilgi amaçlıdır; yatırım danışmanlığı değildir.';
 
-const CHANNELS = { radar: 'Radar sinyalleri', negative_kap: 'Olumsuz KAP bildirimleri', test: 'Deneme bildirimi' } as const;
+const CHANNELS = {
+  radar: 'Radar sinyalleri',
+  negative_kap: 'Olumsuz KAP bildirimleri',
+  price_alert: 'Fiyat ve RSI alarmları',
+  digest: 'Sabah bülteni',
+  test: 'Deneme bildirimi',
+} as const;
 type Channel = keyof typeof CHANNELS;
 
 export type PermissionState = 'granted' | 'undetermined' | 'denied';
@@ -110,22 +117,37 @@ async function present(channel: Channel, id: string, title: string, body: string
   });
 }
 
-function presentAlert(a: Alert) {
+function alertText(a: Alert): [title: string, body: string] | null {
   const code = codeOf(a.symbol);
-  return a.kind === 'radar'
-    ? present('radar', a.id, `${code}: ${RADAR_WORD[a.direction]}`, `${triggerText(a.triggers, a.direction)}. ${NOTE}`, {
-        kind: 'radar',
-        symbol: a.symbol,
-      })
-    : present('negative_kap', a.id, `${code}: Olumsuz KAP bildirimi`, `${a.title ?? ''}\nYapay zeka değerlendirmesi. ${NOTE}`, {
-        kind: 'negative_kap',
-        symbol: a.symbol,
-      });
+  switch (a.kind) {
+    case 'radar':
+      return [`${code}: ${RADAR_WORD[a.direction]}`, `${triggerText(a.triggers, a.direction)}. ${NOTE}`];
+    case 'negative_kap':
+      return [`${code}: Olumsuz KAP bildirimi`, `${a.title ?? ''}\nYapay zeka değerlendirmesi. ${NOTE}`];
+    case 'price_alert': {
+      const own = a.price_alert;
+      if (!own) return null;
+      const value = own.triggered_value === null ? '' : ` Son değer: ${alertValue(own, own.triggered_value)}.`;
+      return [`${code}: Alarm gerçekleşti`, `${conditionText(own)}.${value} ${NOTE}`];
+    }
+    default:
+      return null; // a kind of a newer server
+  }
+}
+
+async function presentAlert(a: Alert): Promise<void> {
+  const text = alertText(a);
+  if (text) await present(a.kind, a.id, text[0], text[1], { kind: a.kind, symbol: a.symbol });
+}
+
+async function presentDigest(d: MorningDigest): Promise<void> {
+  const bullets = d.bullets.map((b) => `• ${b}`).join('\n');
+  await present('digest', d.id, 'Sabah bülteni', `${bullets}\n${d.ai_generated ? 'Yapay zeka özeti. ' : ''}${NOTE}`, { kind: 'digest' });
 }
 
 export async function presentTest(): Promise<void> {
   await setUpChannels();
-  await present('test', 'test', 'Bildirimler çalışıyor', 'Yeni radar sinyali ve olumsuz KAP bildirimleri böyle görünecek.', {
+  await present('test', 'test', 'Bildirimler çalışıyor', 'Radar sinyalleri, KAP bildirimleri, alarmlarınız ve sabah bülteni böyle görünecek.', {
     kind: 'test',
   });
 }
@@ -149,16 +171,22 @@ async function check(): Promise<number> {
   const shown = await shownIds();
   const known = new Set(shown);
   const fresh = data.items.filter((a) => !known.has(a.id));
-  if (!fresh.length) return 0;
-  if (fresh.length <= MAX_AT_ONCE) {
-    for (const a of fresh) await presentAlert(a);
+  const digest = data.digest && !known.has(data.digest.id) ? data.digest : null;
+  if (!fresh.length && !digest) return 0;
+  if (digest) await presentDigest(digest);
+  // Alarms the user has set are never hidden in a summary.
+  for (const a of fresh) if (a.kind === 'price_alert') await presentAlert(a);
+  const found = fresh.filter((a) => a.kind !== 'price_alert');
+  if (found.length <= MAX_AT_ONCE) {
+    for (const a of found) await presentAlert(a);
   } else {
-    const codes = [...new Set(fresh.map((a) => codeOf(a.symbol)))].join(', ');
-    await present('radar', 'summary', `${fresh.length} yeni uyarı`, `${codes}. ${NOTE}`, { kind: 'summary' });
+    const codes = [...new Set(found.map((a) => codeOf(a.symbol)))].join(', ');
+    await present('radar', 'summary', `${found.length} yeni uyarı`, `${codes}. ${NOTE}`, { kind: 'summary' });
   }
   // After presenting: a failure above is retried, and a repeat only replaces the notification.
-  await AsyncStorage.setItem(SHOWN_KEY, JSON.stringify([...fresh.map((a) => a.id), ...shown].slice(0, SHOWN_MAX)));
-  return fresh.length;
+  const ids = [...(digest ? [digest.id] : []), ...fresh.map((a) => a.id)];
+  await AsyncStorage.setItem(SHOWN_KEY, JSON.stringify([...ids, ...shown].slice(0, SHOWN_MAX)));
+  return ids.length;
 }
 
 let running: Promise<number> | null = null;

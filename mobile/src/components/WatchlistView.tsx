@@ -6,6 +6,7 @@ import type { AssetSearchItem, WatchlistEntry } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { useAddToWatchlist, useAssetSearch, usePrices, useRemoveFromWatchlist, useWatchlist } from '@/api/hooks';
 import { Sparkline } from '@/components/charts';
+import { DigestCard } from '@/components/DigestCard';
 import { Icon } from '@/components/Icon';
 import { DisclaimerLine } from '@/components/Screen';
 import { SearchSkeleton, WatchlistSkeleton } from '@/components/Skeleton';
@@ -269,6 +270,7 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
         <FlatList
           data={visible}
           keyExtractor={(i) => i.symbol}
+          ListHeaderComponent={items.length && !editing ? <DigestCard /> : undefined}
           contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxxl, flexGrow: 1 }}
           refreshControl={
             <RefreshControl refreshing={watchlist.isRefetching} onRefresh={() => void watchlist.refetch()} tintColor={t.textSecondary} />

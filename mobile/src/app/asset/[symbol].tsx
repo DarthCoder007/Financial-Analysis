@@ -13,6 +13,7 @@ import {
   useMarkAlertsSeen,
   useMarkKapSeen,
   usePortfolio,
+  usePriceAlerts,
   usePrices,
   useRadar,
   useRemoveFromWatchlist,
@@ -352,6 +353,8 @@ export default function AssetScreen() {
     if (kapAlert) markKapSeen(symbol, kapAlert);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kapAlert?.scored_until]);
+  const priceAlerts = usePriceAlerts();
+  const waiting = (priceAlerts.data?.items ?? []).filter((a) => a.symbol === symbol && a.triggered_at === null).length;
   const portfolio = usePortfolio();
   const position = portfolio.data?.positions.find((p) => p.symbol === symbol);
   const radar = useRadar({ symbol });
@@ -644,6 +647,21 @@ export default function AssetScreen() {
               </AppText>
             </Pressable>
           ) : null}
+          <Pressable
+            onPress={() => router.push({ pathname: '/price-alert', params: { symbol } })}
+            accessibilityRole="button"
+            accessibilityLabel={waiting ? `Alarm kur. ${waiting} alarm bekliyor` : 'Alarm kur'}
+            style={({ pressed }) => [styles.addPosition, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
+            <Icon name="bell" size={16} strokeWidth={2.2} color={t.text} />
+            <AppText variant="callout" style={{ fontWeight: '600' }}>
+              Alarm Kur
+            </AppText>
+            {waiting ? (
+              <AppText variant="caption" tone="muted" numeric>
+                {`${waiting} bekliyor`}
+              </AppText>
+            ) : null}
+          </Pressable>
           {radar.data?.items.map((s) => (
             <RadarCard key={s.id} signal={s} onAsset />
           ))}
