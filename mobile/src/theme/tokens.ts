@@ -23,6 +23,7 @@ type Surface = {
   warn: string;
   warnText: string;
   skeleton: string;
+  shadow: string;
 };
 
 type Direction = { up: string; down: string; upText: string; downText: string };
@@ -42,6 +43,7 @@ const SURFACES: Record<ColorMode, Surface> = {
     warn: '#E8B04B',
     warnText: '#F0C274',
     skeleton: '#2C323D',
+    shadow: 'rgba(0,0,0,0.4)',
   },
   light: {
     bg: '#F6F7F9',
@@ -57,6 +59,7 @@ const SURFACES: Record<ColorMode, Surface> = {
     warn: '#A86F00',
     warnText: '#855800',
     skeleton: '#E4E7EC',
+    shadow: 'rgba(16,19,24,0.16)',
   },
 };
 

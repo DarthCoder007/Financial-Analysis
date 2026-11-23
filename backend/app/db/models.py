@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UTCDateTime
@@ -87,6 +87,68 @@ class WatchlistItemRow(Base):
     added_at: Mapped[datetime] = mapped_column(UTCDateTime())
     # Last time the device opened the asset with a "Yeni KAP" badge (see WatchlistService).
     kap_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class PortfolioPositionRow(Base):
+    """Per-device position (anonymous device id, see WatchlistItemRow)."""
+
+    __tablename__ = "portfolio_positions"
+
+    device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
+    quantity: Mapped[float] = mapped_column(Float)
+    average_cost: Mapped[float] = mapped_column(Float)  # per unit, in the asset's currency
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    # Newest alert the device has opened (radar signal or negative KAP disclosure).
+    alerts_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class RadarSignalRow(Base):
+    """One episode of a radar setup: the row stays open while the rules still match and is closed
+    (`ended_at`) when they stop. At most one open row per symbol and direction."""
+
+    __tablename__ = "radar_signals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    symbol: Mapped[str] = mapped_column(String(32))
+    market: Mapped[str] = mapped_column(String(8))
+    name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    direction: Mapped[str] = mapped_column(String(8))  # bullish | bearish | neutral
+    priority: Mapped[int] = mapped_column(Integer)  # 3 high, 2 medium, 1 low
+    # Which rules match (one signal can satisfy several).
+    technical_news: Mapped[bool] = mapped_column(Boolean)
+    technical: Mapped[bool] = mapped_column(Boolean)
+    catalyst: Mapped[bool] = mapped_column(Boolean)
+    triggers: Mapped[list[str]] = mapped_column(JSON)
+    catalysts: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    fingerprint: Mapped[str] = mapped_column(String(64))  # what matched, incl. bar date / news ids
+    technical_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    data_as_of: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    summary: Mapped[str] = mapped_column(Text)
+    summary_context: Mapped[str] = mapped_column(Text)  # computed facts the summary is based on
+    summary_model: Mapped[str | None] = mapped_column(String(64), nullable=True)  # None = template
+    summary_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    rules_version: Mapped[str] = mapped_column(String(32))
+    detected_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    # detected_at, or the moment the priority last rose: "new" for notices and badges.
+    alert_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    __table_args__ = (
+        Index(
+            "uq_radar_signals_open",
+            "symbol",
+            "direction",
+            unique=True,
+            sqlite_where=text("ended_at IS NULL"),
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        Index("ix_radar_signals_lookup", "symbol", "direction", "ended_at"),
+        Index("ix_radar_signals_ended_at", "ended_at"),
+    )
 
 
 class AnalysisReportRow(Base):

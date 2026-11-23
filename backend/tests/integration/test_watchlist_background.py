@@ -167,7 +167,7 @@ def test_a_slow_provider_costs_only_its_rows(
 ) -> None:
     for symbol in ("BIST:THYAO", "NASDAQ:AAPL"):
         client.post(URL, json={"symbol": symbol}, headers=DEV)
-    monkeypatch.setattr("app.watchlist.QUOTE_BUDGET_SECONDS", 0.2)
+    monkeypatch.setattr("app.services.quotes.QUOTE_BUDGET_SECONDS", 0.2)
     monkeypatch.setattr("app.watchlist.ADD_BUDGET_SECONDS", 0.2)
     provider.slow = "BIST:THYAO"
     _app(client).state.price_service._cache.clear()

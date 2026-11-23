@@ -14,6 +14,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.analysis.service import AnalysisService
 from app.core.config import Settings
 from app.news.service import NewsService
+from app.radar.scanner import RadarScanner
 from app.sentiment.service import SentimentService
 from app.watchlist_refresh import WatchlistRefresher
 
@@ -36,6 +37,7 @@ def build_scheduler(
     sentiment: SentimentService | None = None,
     analysis: AnalysisService | None = None,
     watchlist: WatchlistRefresher | None = None,
+    radar: RadarScanner | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -93,5 +95,20 @@ def build_scheduler(
             hours=24,
             next_run_time=now + timedelta(minutes=3),
             id="analysis_prune",
+        )
+    if radar is not None and settings.radar_enabled:
+        scheduler.add_job(
+            _safe("radar_scan", radar.run),
+            "interval",
+            minutes=settings.radar_scan_minutes,
+            next_run_time=now + timedelta(seconds=90),  # after the first news and price jobs
+            id="radar_scan",
+        )
+        scheduler.add_job(
+            _safe("radar_prune", radar.prune),
+            "interval",
+            hours=24,
+            next_run_time=now + timedelta(minutes=4),
+            id="radar_prune",
         )
     return scheduler

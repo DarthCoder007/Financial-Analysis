@@ -65,6 +65,53 @@ export function WatchlistSkeleton() {
   );
 }
 
+export function PortfolioSkeleton() {
+  const t = useTheme();
+  return (
+    <SkeletonGroup label="Portföy yükleniyor">
+      <View style={{ gap: space.sm, paddingBottom: space.xl }}>
+        <Bone width={90} height={12} />
+        <Bone width={200} height={34} />
+        <Bone width={140} height={14} />
+      </View>
+      {Array.from({ length: 3 }, (_, i) => (
+        <View key={i} style={[styles.row, { borderBottomColor: t.border }]}>
+          <View style={{ flex: 1, gap: space.sm }}>
+            <Bone width={64} height={16} />
+            <Bone width="60%" height={12} />
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: space.sm }}>
+            <Bone width={90} height={16} />
+            <Bone width={110} height={12} />
+          </View>
+        </View>
+      ))}
+    </SkeletonGroup>
+  );
+}
+
+export function RadarSkeleton() {
+  const t = useTheme();
+  return (
+    <SkeletonGroup label="Radar yükleniyor">
+      <View style={{ gap: space.md }}>
+        {Array.from({ length: 3 }, (_, i) => (
+          <View key={i} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+            <View style={styles.between}>
+              <Bone width={130} height={14} />
+              <Bone width={64} height={12} />
+            </View>
+            <Bone width={150} height={18} />
+            <Bone width={120} height={22} round={radius.pill} />
+            <Bone height={14} />
+            <Bone width="80%" height={14} />
+          </View>
+        ))}
+      </View>
+    </SkeletonGroup>
+  );
+}
+
 export function SearchSkeleton() {
   const t = useTheme();
   return (

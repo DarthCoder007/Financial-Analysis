@@ -1,0 +1,100 @@
+import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { memo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import type { RadarSignal } from '@/api/client';
+import { codeOf, displayName, relativeTime } from '@/lib/format';
+import { directionColors, RADAR_ICON, RADAR_WORD, triggerText } from '@/lib/labels';
+import { useTheme } from '@/theme/settings';
+import { radius, space } from '@/theme/tokens';
+
+import { Icon } from './Icon';
+import { AppText, Pill } from './ui';
+
+/** Radar list card. On the asset's own page (`onAsset`) it links to the news instead of the asset. */
+export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: RadarSignal; onAsset?: boolean }) {
+  const t = useTheme();
+  const [, text] = directionColors(t, signal.direction);
+  const code = codeOf(signal.symbol);
+  const triggers = triggerText(signal.triggers, signal.direction);
+  const mine = signal.in_portfolio ? 'Portföyünüzde' : signal.in_watchlist ? 'Takibinizde' : null;
+  const footer = [onAsset ? null : mine, signal.mode === 'llm' ? 'Yapay zeka özeti' : 'Kural özeti'].filter(Boolean).join(' · ');
+  const news = signal.catalysts[0];
+
+  const body = (
+    <>
+      <View style={styles.between}>
+        <View style={styles.direction}>
+          <Icon name={RADAR_ICON[signal.direction]} size={16} strokeWidth={2.6} color={text} />
+          <AppText variant="callout" color={text} numberOfLines={1} style={{ fontWeight: '700', flexShrink: 1 }}>
+            {RADAR_WORD[signal.direction]}
+          </AppText>
+        </View>
+        <AppText variant="caption" tone="muted">
+          {relativeTime(signal.alert_at)}
+        </AppText>
+      </View>
+      {onAsset ? null : (
+        <View style={styles.name}>
+          <AppText variant="title">{code}</AppText>
+          <AppText variant="footnote" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {displayName(signal.name, '')}
+          </AppText>
+        </View>
+      )}
+      <View style={styles.tags}>
+        <Pill label={triggers} color={t.textSecondary} background={t.surfaceAlt} />
+        {signal.priority === 'high' ? <Pill label="Yüksek öncelik" color={t.warnText} background={t.warnSoft} /> : null}
+      </View>
+      <AppText variant="body" tone="secondary">
+        {signal.summary}
+      </AppText>
+    </>
+  );
+
+  return (
+    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+      {onAsset ? (
+        body
+      ) : (
+        <Pressable
+          onPress={() => router.push({ pathname: '/asset/[symbol]', params: { symbol: signal.symbol } })}
+          accessibilityRole="button"
+          accessibilityLabel={`${code}, ${RADAR_WORD[signal.direction]}, ${triggers}${signal.priority === 'high' ? ', yüksek öncelik' : ''}. ${signal.summary}`}
+          style={({ pressed }) => ({ gap: space.md, opacity: pressed ? 0.6 : 1 })}>
+          {body}
+        </Pressable>
+      )}
+      {onAsset && news ? (
+        <Pressable
+          onPress={() => void WebBrowser.openBrowserAsync(news.url)}
+          accessibilityRole="link"
+          accessibilityLabel={`${news.source_name}: ${news.title}. Kaynağı aç`}
+          style={({ pressed }) => [styles.news, { borderTopColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="caption" tone="muted">
+              {news.source_name} · {relativeTime(news.published_at)}
+            </AppText>
+            <AppText variant="footnote" numberOfLines={2}>
+              {news.title}
+            </AppText>
+          </View>
+          <Icon name="external" size={16} color={t.textMuted} />
+        </Pressable>
+      ) : null}
+      <AppText variant="caption" tone="muted">
+        {footer}
+      </AppText>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  direction: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  name: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  news: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md },
+});

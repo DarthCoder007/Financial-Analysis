@@ -3,15 +3,18 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { $api, type AnalysisReport, type KapAlert, type PriceInterval, type PriceRange } from '@/api/client';
+import { $api, type AnalysisReport, type KapAlert, type PortfolioPosition, type PriceInterval, type PriceRange } from '@/api/client';
 import { describeError } from '@/api/errors';
 import {
   useAddToWatchlist,
   useAnalysis,
   useIndicators,
   useInvalidateWatchlist,
+  useMarkAlertsSeen,
   useMarkKapSeen,
+  usePortfolio,
   usePrices,
+  useRadar,
   useRemoveFromWatchlist,
   useWatchlist,
 } from '@/api/hooks';
@@ -20,11 +23,27 @@ import { ScenarioBar, ScoreBar } from '@/components/charts';
 import { Icon } from '@/components/Icon';
 import { MacdPanel, RsiPanel } from '@/components/IndicatorPanels';
 import { type ChartKind, PriceChart } from '@/components/PriceChart';
+import { RadarCard } from '@/components/RadarCard';
 import { Disclaimer, Screen } from '@/components/Screen';
 import { ChartSkeleton, PriceSkeleton } from '@/components/Skeleton';
 import { AppText, Card, Collapsible, Dot, FeedTag, IconButton, Notice, Pill, PrimaryButton, QueryNotice, Segmented } from '@/components/ui';
 import { useChartView } from '@/components/useChartView';
-import { codeOf, displayName, marketOf, money, nf, pct, priceDecimals, relativeTime, shortDate, signed } from '@/lib/format';
+import {
+  amount,
+  codeOf,
+  displayName,
+  marketOf,
+  money,
+  nf,
+  pct,
+  priceDecimals,
+  quantity,
+  relativeTime,
+  shortDate,
+  signed,
+  signedAmount,
+  unitCost,
+} from '@/lib/format';
 import { isStale, staleNotice } from '@/lib/freshness';
 import {
   CONFIDENCE_WORD,
@@ -211,18 +230,18 @@ function AnalysisBody({
   );
 }
 
-/** The disclosure behind the watchlist's "Yeni KAP" badge. */
-function KapCard({ alert }: { alert: KapAlert }) {
+/** The disclosure behind a "Yeni KAP" (watchlist) or "Olumsuz KAP" (portfolio) badge. */
+function KapCard({ alert, label }: { alert: Pick<KapAlert, 'title' | 'url' | 'published_at' | 'count'>; label: string }) {
   const t = useTheme();
   return (
     <Pressable
       onPress={() => void WebBrowser.openBrowserAsync(alert.url)}
       accessibilityRole="link"
-      accessibilityLabel={`Yeni KAP bildirimi: ${alert.title}. Kaynağı aç`}
+      accessibilityLabel={`${label} bildirimi: ${alert.title}. Kaynağı aç`}
       style={({ pressed }) => [styles.kap, { backgroundColor: t.surface, borderColor: t.border, opacity: pressed ? 0.7 : 1 }]}>
       <View style={{ flex: 1, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-          <Pill label="Yeni KAP" color={t.warnText} background={t.warnSoft} />
+          <Pill label={label} color={t.warnText} background={t.warnSoft} />
           <AppText variant="caption" tone="muted">
             {relativeTime(alert.published_at)}
             {alert.count > 1 ? ` · ${alert.count} bildirim` : ''}
@@ -234,6 +253,50 @@ function KapCard({ alert }: { alert: KapAlert }) {
       </View>
       <Icon name="external" size={16} color={t.textMuted} />
     </Pressable>
+  );
+}
+
+function editPosition(symbol: string) {
+  router.push({ pathname: '/position', params: { symbol } });
+}
+
+function PositionCard({ position }: { position: PortfolioPosition }) {
+  const t = useTheme();
+  const { currency } = position;
+  const [, pnlColor] = directionColors(t, signDirection(position.pnl));
+  return (
+    <Card style={{ gap: space.md, paddingVertical: space.lg }}>
+      <View style={styles.positionTop}>
+        <AppText variant="headline" style={{ flex: 1 }}>
+          Pozisyonunuz
+        </AppText>
+        <Pressable onPress={() => editPosition(position.symbol)} accessibilityRole="button" accessibilityLabel="Pozisyonu düzenle" style={styles.textButton}>
+          <AppText variant="callout" tone="secondary" style={{ fontWeight: '600' }}>
+            Düzenle
+          </AppText>
+        </Pressable>
+      </View>
+      <View style={styles.positionTop}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="title" numeric>
+            {position.value === null ? 'Fiyat alınamadı' : amount(position.value, currency)}
+          </AppText>
+          <AppText variant="footnote" tone="muted" numeric>
+            {quantity(position.quantity)} adet · {unitCost(position.average_cost, currency)}
+          </AppText>
+        </View>
+        {position.pnl === null ? null : (
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <AppText variant="headline" numeric color={pnlColor}>
+              {pct(position.pnl_ratio)}
+            </AppText>
+            <AppText variant="footnote" numeric color={pnlColor}>
+              {signedAmount(position.pnl, currency)}
+            </AppText>
+          </View>
+        )}
+      </View>
+    </Card>
   );
 }
 
@@ -288,6 +351,17 @@ export default function AssetScreen() {
     if (kapAlert) markKapSeen(symbol, kapAlert);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kapAlert?.scored_until]);
+  const portfolio = usePortfolio();
+  const position = portfolio.data?.positions.find((p) => p.symbol === symbol);
+  const radar = useRadar({ symbol });
+  const [negativeKap, setNegativeKap] = useState<PortfolioPosition['negative_kap']>(null);
+  if (position?.negative_kap && position.negative_kap.id !== negativeKap?.id) setNegativeKap(position.negative_kap);
+  const alertsUntil = position?.alerts_until;
+  const markAlertsSeen = useMarkAlertsSeen();
+  useEffect(() => {
+    if (alertsUntil) markAlertsSeen(symbol, alertsUntil); // same idea as the KAP badge above
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alertsUntil]);
   const analysis = useAnalysis(symbol, requested || hasBrief);
   const report = analysis.data;
   useEffect(() => {
@@ -428,9 +502,14 @@ export default function AssetScreen() {
             <Notice {...staleNotice(last.t)} />
           </View>
         ) : null}
-        {kapAlert ? (
+        {negativeKap ? (
           <View style={styles.notice}>
-            <KapCard alert={kapAlert} />
+            <KapCard alert={negativeKap} label="Olumsuz KAP" />
+          </View>
+        ) : null}
+        {kapAlert && kapAlert.id !== negativeKap?.id ? (
+          <View style={styles.notice}>
+            <KapCard alert={kapAlert} label="Yeni KAP" />
           </View>
         ) : null}
 
@@ -542,6 +621,22 @@ export default function AssetScreen() {
         </View>
 
         <View style={{ paddingHorizontal: space.xl, paddingTop: space.xxl, gap: space.lg }}>
+          {position ? (
+            <PositionCard position={position} />
+          ) : portfolio.data ? (
+            <Pressable
+              onPress={() => editPosition(symbol)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.addPosition, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
+              <Icon name="plus" size={16} strokeWidth={2.4} color={t.text} />
+              <AppText variant="callout" style={{ fontWeight: '600' }}>
+                Portföye ekle
+              </AppText>
+            </Pressable>
+          ) : null}
+          {radar.data?.items.map((s) => (
+            <RadarCard key={s.id} signal={s} onAsset />
+          ))}
           <Card style={{ gap: space.xl }}>
             {report ? (
               <AnalysisBody report={report} open={open} toggle={(s) => setOpen((cur) => (cur === s ? null : s))} technical={technical} />
@@ -579,5 +674,16 @@ const styles = StyleSheet.create({
   ohlc: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, minHeight: 16 },
   chartState: { height: CHART_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   axis: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  positionTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  textButton: { height: 44, justifyContent: 'center' },
+  addPosition: {
+    height: 48,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+  },
   controls: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.sm },
 });

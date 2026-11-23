@@ -1,7 +1,18 @@
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
-import { $api, fetchClient, type KapAlert, type PriceInterval, type PriceRange, type Watchlist, type WatchlistEntry } from './client';
+import {
+  $api,
+  fetchClient,
+  type KapAlert,
+  type Portfolio,
+  type PortfolioPosition,
+  type PriceInterval,
+  type PriceRange,
+  type RadarSetup,
+  type Watchlist,
+  type WatchlistEntry,
+} from './client';
 import { useDeviceId } from './device';
 
 /** A real-time feed is polled while its market is open (the server caches it just as long). */
@@ -79,6 +90,101 @@ export function useMarkKapSeen() {
 export function useInvalidateWatchlist() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: WATCHLIST_KEY });
+}
+
+const PORTFOLIO_KEY = ['get', '/api/v1/portfolio'] as const;
+const RADAR_KEY = ['get', '/api/v1/radar'] as const;
+const PORTFOLIO_WRITES = { id: 'portfolio' };
+
+export function usePortfolio() {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/portfolio',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' } } },
+    { enabled: !!deviceId, staleTime: 60_000, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true },
+  );
+}
+
+function useStorePortfolio() {
+  const qc = useQueryClient();
+  return async (data: Portfolio) => {
+    await qc.cancelQueries({ queryKey: PORTFOLIO_KEY }); // see useStoreWatchlist
+    qc.setQueriesData({ queryKey: PORTFOLIO_KEY }, data);
+    void qc.invalidateQueries({ queryKey: RADAR_KEY }); // "in your portfolio" marks and the banner
+  };
+}
+
+export function usePutPosition() {
+  const deviceId = useDeviceId();
+  const store = useStorePortfolio();
+  const m = $api.useMutation('put', '/api/v1/portfolio/{symbol}', { onSuccess: store, scope: PORTFOLIO_WRITES });
+  return {
+    ...m,
+    put: (symbol: string, quantity: number, averageCost: number, onDone: () => void) =>
+      deviceId &&
+      m.mutate(
+        {
+          params: { path: { symbol }, header: { 'X-Device-Id': deviceId } },
+          body: { quantity, average_cost: averageCost },
+        },
+        { onSuccess: onDone },
+      ),
+  };
+}
+
+export function useRemovePosition() {
+  const deviceId = useDeviceId();
+  const store = useStorePortfolio();
+  const m = $api.useMutation('delete', '/api/v1/portfolio/{symbol}', { onSuccess: store, scope: PORTFOLIO_WRITES });
+  return {
+    ...m,
+    remove: (symbol: string, onDone: () => void) =>
+      deviceId && m.mutate({ params: { path: { symbol }, header: { 'X-Device-Id': deviceId } } }, { onSuccess: onDone }),
+  };
+}
+
+export function useMarkAlertsSeen() {
+  const deviceId = useDeviceId();
+  const qc = useQueryClient();
+  const m = $api.useMutation('post', '/api/v1/portfolio/{symbol}/alerts-seen', {
+    onSuccess: async (_, { params, body }) => {
+      await qc.cancelQueries({ queryKey: PORTFOLIO_KEY }); // an older poll would bring the badges back
+      const seen = (p: PortfolioPosition) => p.symbol === params.path.symbol && p.alerts_until === body.until;
+      qc.setQueriesData<Portfolio>(
+        { queryKey: PORTFOLIO_KEY },
+        (data) =>
+          data && {
+            ...data,
+            positions: data.positions.map((p) =>
+              seen(p) ? { ...p, new_radar: null, negative_kap: null, alerts_until: null } : p,
+            ),
+          },
+      );
+    },
+  });
+  return (symbol: string, until: string) =>
+    deviceId && m.mutate({ params: { path: { symbol }, header: { 'X-Device-Id': deviceId } }, body: { until } });
+}
+
+type RadarFilter = { setup?: RadarSetup; symbol?: string; mine?: boolean; min_priority?: 'high' };
+
+/** The server rescans every 15 min while markets are open. */
+export function useRadar(filter: RadarFilter = {}) {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/radar',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' }, query: filter } },
+    {
+      enabled: !!deviceId,
+      staleTime: 60_000,
+      refetchInterval: 5 * 60_000,
+      refetchOnWindowFocus: true,
+      // Switching a filter keeps the list on screen; another asset must not show this one's signal.
+      placeholderData: filter.symbol ? undefined : keepPreviousData,
+    },
+  );
 }
 
 export function useDebounced<T>(value: T, ms = 300): T {

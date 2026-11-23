@@ -110,6 +110,20 @@ class Settings(BaseSettings):
         default=30.0, gt=0, description="Budget for news refresh + sentiment before analysis."
     )
     watchlist_max_items: int = Field(default=50, ge=1, le=500)
+    portfolio_max_items: int = Field(default=100, ge=1, le=500)
+
+    # ── Signal radar ─────────────────────────────────────
+    radar_enabled: bool = True
+    radar_scan_minutes: int = Field(
+        default=15, ge=5, description="Scan interval; prices are only loaded while a market trades."
+    )
+    radar_llm_enabled: bool = True
+    radar_llm_max_per_run: int = Field(
+        default=24, ge=0, le=200, description="Summaries written by the LLM per scan."
+    )
+    radar_retention_days: int = Field(
+        default=365, ge=7, description="Ended radar signals older than this are deleted."
+    )
 
     # ── Secrets ──────────────────────────────────────────
     anthropic_api_key: SecretStr | None = None

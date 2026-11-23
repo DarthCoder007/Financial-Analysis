@@ -17,6 +17,13 @@ export type AnalysisReport = Schemas['AnalysisReport'];
 export type PriceSeries = Schemas['PriceSeries'];
 export type Provenance = Schemas['DataProvenance'];
 export type AssetSearchItem = Schemas['AssetSearchItem'];
+export type Portfolio = Schemas['Portfolio'];
+export type PortfolioPosition = Schemas['PortfolioPosition'];
+export type PortfolioTotal = Schemas['PortfolioTotal'];
+export type RadarSignal = Schemas['RadarSignal'];
+export type RadarSetup = Schemas['RadarSetup'];
+export type RadarTrigger = Schemas['RadarTrigger'];
+export type RadarDirection = RadarSignal['direction'];
 export type PriceRange = Schemas['Range'];
 export type PriceInterval = Schemas['Interval'];
 

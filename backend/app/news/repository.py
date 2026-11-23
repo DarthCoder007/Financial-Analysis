@@ -11,11 +11,12 @@ Dedup rules:
 
 import asyncio
 import base64
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from pydantic import TypeAdapter
-from sqlalchemy import and_, delete, exists, or_, select, update
+from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import raiseload
 
@@ -300,6 +301,53 @@ class NewsRepository:
         )
         async with self._sessionmaker() as session:
             return [(symbol, row) for symbol, row in (await session.execute(stmt)).all()]
+
+    async def material_items(
+        self,
+        symbols: Sequence[str],
+        *,
+        since: datetime,
+        until: datetime | None = None,
+        kind: str | None = None,
+        label: str | None = None,
+    ) -> list[tuple[str, NewsItemRow]]:
+        """(symbol, item) pairs of items scored as financially material, newest first. The items'
+        `symbols` are not loaded."""
+        stmt = (
+            select(NewsItemSymbolRow.symbol, NewsItemRow)
+            .options(raiseload(NewsItemRow.symbols))
+            .join(NewsItemRow, NewsItemRow.id == NewsItemSymbolRow.news_id)
+            .where(
+                NewsItemSymbolRow.symbol.in_(symbols),
+                NewsItemRow.sentiment_material.is_(True),
+                NewsItemRow.sentiment_scored_at.is_not(None),
+                NewsItemRow.sentiment_score.is_not(None),
+                NewsItemRow.published_at >= since,
+            )
+            .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc())
+        )
+        if until:
+            stmt = stmt.where(NewsItemRow.published_at <= until)
+        if kind:
+            stmt = stmt.where(NewsItemRow.kind == kind)
+        if label:
+            stmt = stmt.where(NewsItemRow.sentiment_label == label)
+        async with self._sessionmaker() as session:
+            return [(symbol, row) for symbol, row in (await session.execute(stmt)).all()]
+
+    async def mention_counts(self, news_ids: Collection[str]) -> dict[str, int]:
+        """Number of assets each item is tagged with."""
+        ids = sorted(set(news_ids))
+        counts: dict[str, int] = {}
+        async with self._sessionmaker() as session:
+            for i in range(0, len(ids), _CHUNK):
+                stmt = (
+                    select(NewsItemSymbolRow.news_id, func.count())
+                    .where(NewsItemSymbolRow.news_id.in_(ids[i : i + _CHUNK]))
+                    .group_by(NewsItemSymbolRow.news_id)
+                )
+                counts.update((row[0], row[1]) for row in await session.execute(stmt))
+        return counts
 
     async def prune(self, older_than: datetime) -> int:
         async with self._write_lock, self._sessionmaker() as session, session.begin():

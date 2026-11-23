@@ -1,38 +1,30 @@
 """Per-device watchlist (table watchlist_items) with quote and stored-analysis enrichment."""
 
 import asyncio
-import math
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.service import AnalysisService
-from app.analysis.status import technical_status
 from app.core.disclaimer import get_disclaimer
-from app.core.errors import AppError, ErrorCode, ProviderUnavailableError, ValidationAppError
+from app.core.errors import ProviderUnavailableError, ValidationAppError
 from app.db.models import NewsItemRow, WatchlistItemRow
 from app.domain.symbols import Symbol, parse_symbol
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
-from app.schemas.common import TechnicalStatus
 from app.schemas.watchlist import (
     Watchlist,
     WatchlistAnalysisBrief,
     WatchlistEntry,
     WatchlistKapAlert,
-    WatchlistQuote,
 )
-from app.services.price_service import PriceService, price_decimals
+from app.services.price_service import PriceService
+from app.services.quotes import QuoteBoard
 
-QUOTE_CONCURRENCY = 8
-# A slow provider costs its own rows, never the whole list (the app gives up after 45 s).
-QUOTE_BUDGET_SECONDS = 12.0
 ADD_BUDGET_SECONDS = 20.0
 KAP_ALERT_WINDOW = timedelta(days=7)
-STATUS_MAX_AGE = timedelta(days=12)  # longer than any holiday: a halted asset has no trend
 
 
 class WatchlistRepository:
@@ -86,14 +78,6 @@ class WatchlistRepository:
             return [parse_symbol(raw) for raw in sorted(rows.all())]
 
 
-@dataclass(frozen=True, slots=True)
-class _MarketView:
-    name: str | None = None
-    quote: WatchlistQuote | None = None
-    status: TechnicalStatus | None = None
-    error: str | None = None
-
-
 class WatchlistService:
     def __init__(
         self,
@@ -109,6 +93,7 @@ class WatchlistService:
         self._repo = repo
         self._prices = prices
         self._analysis = analysis
+        self._quotes = QuoteBoard(prices, clock=clock)
         self._news = news
         self._news_repo = news_repo
         self._max_items = max_items
@@ -116,19 +101,15 @@ class WatchlistService:
 
     async def get(self, device_id: str) -> Watchlist:
         rows = await self._repo.list_items(device_id)
-        reports, alerts = await asyncio.gather(
-            self._analysis.current_reports([r.symbol for r in rows]), self._kap_alerts(rows)
+        reports, alerts, views = await asyncio.gather(
+            self._analysis.current_reports([r.symbol for r in rows]),
+            self._kap_alerts(rows),
+            self._quotes.load([parse_symbol(r.symbol) for r in rows]),
         )
-        sem = asyncio.Semaphore(QUOTE_CONCURRENCY)
-        deadline = asyncio.get_running_loop().time() + QUOTE_BUDGET_SECONDS
 
-        async def entry(row: WatchlistItemRow) -> WatchlistEntry:
+        def entry(row: WatchlistItemRow) -> WatchlistEntry:
             symbol = parse_symbol(row.symbol)
-            try:
-                async with asyncio.timeout_at(deadline), sem:
-                    market = await self._market_view(symbol)
-            except TimeoutError:
-                market = _MarketView(error=ErrorCode.PROVIDER_UNAVAILABLE.value)
+            market = views[symbol.canonical]
             name = market.name
             report = reports.get(symbol.canonical)
             brief = None
@@ -153,8 +134,11 @@ class WatchlistService:
                 new_kap=alerts.get(row.symbol),
             )
 
-        items = await asyncio.gather(*(entry(r) for r in rows))
-        return Watchlist(items=list(items), max_items=self._max_items, disclaimer=get_disclaimer())
+        return Watchlist(
+            items=[entry(r) for r in rows],
+            max_items=self._max_items,
+            disclaimer=get_disclaimer(),
+        )
 
     async def add(self, device_id: str, raw_symbol: str) -> Watchlist:
         symbol = parse_symbol(raw_symbol)
@@ -199,32 +183,6 @@ class WatchlistService:
             if item.published_at >= row.added_at and scored and (seen is None or scored > seen):
                 fresh.setdefault(symbol, []).append((scored, item))
         return {symbol: _kap_alert(found) for symbol, found in fresh.items()}
-
-    async def _market_view(self, symbol: Symbol) -> _MarketView:
-        try:
-            frame = await self._prices.get_recent(symbol)
-        except AppError as exc:
-            return _MarketView(error=exc.code.value)
-        bars = frame.bars.dropna(subset=["close"])
-        if bars.empty:
-            return _MarketView(name=frame.name, error="NO_DATA")
-        close = bars["close"]
-        d = price_decimals(frame)
-        last = float(close.iloc[-1])
-        prev = float(close.iloc[-2]) if len(close) > 1 else math.nan
-        change = last / prev - 1 if math.isfinite(prev) and prev else None
-        data_as_of = close.index[-1].to_pydatetime()
-        fresh = self._clock() - data_as_of <= STATUS_MAX_AGE
-        return _MarketView(
-            name=frame.name,
-            quote=WatchlistQuote(
-                last_price=round(last, d),
-                change_1d=None if change is None else round(change, 6),
-                currency=frame.currency,
-                data_as_of=data_as_of,
-            ),
-            status=technical_status(bars) if fresh else None,
-        )
 
 
 def _kap_alert(found: list[tuple[datetime, NewsItemRow]]) -> WatchlistKapAlert:

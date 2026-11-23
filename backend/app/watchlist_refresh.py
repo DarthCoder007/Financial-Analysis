@@ -1,7 +1,7 @@
-"""Scheduler job: keeps prices of every watched symbol warm."""
+"""Scheduler job: keeps prices of every followed symbol (watchlists, portfolios) warm."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 import structlog
@@ -11,7 +11,6 @@ from app.domain.market_hours import price_refresh_due
 from app.domain.symbols import Symbol
 from app.schemas.common import Interval
 from app.services.price_service import PriceService
-from app.watchlist import WatchlistRepository
 
 log = structlog.get_logger(__name__)
 
@@ -21,19 +20,19 @@ REFRESH_CONCURRENCY = 4
 class WatchlistRefresher:
     def __init__(
         self,
-        repo: WatchlistRepository,
+        followed: Callable[[], Awaitable[list[Symbol]]],
         *,
         prices: PriceService,
         clock: Callable[[], datetime],
     ) -> None:
-        self._repo = repo
+        self._followed = followed
         self._prices = prices
         self._clock = clock
         self._refreshed_at: dict[str, datetime] = {}
 
     async def run(self) -> int:
         """Refreshes due prices; returns how many succeeded. Stops when a provider throttles us."""
-        symbols = await self._repo.all_symbols()
+        symbols = await self._followed()
         watched = {s.canonical for s in symbols}
         self._refreshed_at = {k: v for k, v in self._refreshed_at.items() if k in watched}
         now = self._clock()

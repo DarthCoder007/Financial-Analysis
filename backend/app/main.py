@@ -18,7 +18,8 @@ from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, request_context_middleware
 from app.core.rate_limit import RateLimiter, rate_limit_middleware
 from app.db.session import build_engine, build_sessionmaker, init_schema
-from app.domain.symbols import parse_symbol
+from app.domain.symbols import Symbol, parse_symbol
+from app.domain.us_names import US_NAMES
 from app.llm.client import StructuredLLM, build_llm
 from app.news.collectors.eodhd import EodhdNewsCollector
 from app.news.collectors.kap import KapCollector
@@ -26,8 +27,14 @@ from app.news.collectors.rss import RssCollector
 from app.news.repository import NewsRepository
 from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
+from app.portfolio.repository import PortfolioRepository
+from app.portfolio.service import PortfolioService
 from app.providers.http import build_http_client
 from app.providers.registry import ProviderRegistry, build_eodhd_client, build_registry
+from app.radar.repository import RadarRepository
+from app.radar.scanner import RadarScanner
+from app.radar.service import RadarService
+from app.radar.universe import DEFAULT_UNIVERSE
 from app.search import AssetSearchService
 from app.sentiment.service import SentimentService
 from app.services.indicator_service import IndicatorService
@@ -71,6 +78,13 @@ def create_app(
         )
     news_repo = NewsRepository(sessionmaker)
     watchlist_repo = WatchlistRepository(sessionmaker)
+    portfolio_repo = PortfolioRepository(sessionmaker)
+
+    async def followed() -> list[Symbol]:
+        """Everything on somebody's watchlist or in somebody's portfolio."""
+        found = [*await watchlist_repo.all_symbols(), *await portfolio_repo.all_symbols()]
+        return list({s.canonical: s for s in found}.values())
+
     news_service = NewsService(
         news_repo,
         RssCollector(
@@ -87,7 +101,7 @@ def create_app(
             clock=clock,
         ),
         settings,
-        watched=watchlist_repo.all_symbols,
+        watched=followed,
         eodhd=eodhd_news,
         clock=clock,
     )
@@ -125,7 +139,38 @@ def create_app(
         clock=clock,
     )
 
-    watchlist_refresher = WatchlistRefresher(watchlist_repo, prices=price_service, clock=clock)
+    watchlist_refresher = WatchlistRefresher(followed, prices=price_service, clock=clock)
+
+    async def watched_symbols(device_id: str) -> list[str]:
+        return [r.symbol for r in await watchlist_repo.list_items(device_id)]
+
+    async def held_symbols(device_id: str) -> list[str]:
+        return [r.symbol for r in await portfolio_repo.list_positions(device_id)]
+
+    radar_repo = RadarRepository(sessionmaker)
+    radar_scanner = RadarScanner(
+        radar_repo,
+        universe=DEFAULT_UNIVERSE,
+        followed=followed,
+        prices=price_service,
+        news_repo=news_repo,
+        llm=llm_client,
+        settings=settings,
+        name_for=lambda s: company_name(s) or US_NAMES.get(s),
+        clock=clock,
+    )
+    radar_service = RadarService(
+        radar_repo, radar_scanner, watched=watched_symbols, held=held_symbols, clock=clock
+    )
+    portfolio_service = PortfolioService(
+        portfolio_repo,
+        prices=price_service,
+        radar=radar_service,
+        news=news_service,
+        news_repo=news_repo,
+        max_items=settings.portfolio_max_items,
+        clock=clock,
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -133,7 +178,12 @@ def create_app(
         scheduler = None
         if settings.scheduler_enabled:
             scheduler = build_scheduler(
-                news_service, settings, sentiment_service, analysis_service, watchlist_refresher
+                news_service,
+                settings,
+                sentiment_service,
+                analysis_service,
+                watchlist_refresher,
+                radar_scanner,
             )
             scheduler.start()
             app.state.scheduler = scheduler
@@ -168,6 +218,9 @@ def create_app(
     app.state.analysis_service = analysis_service
     app.state.watchlist_service = watchlist_service
     app.state.watchlist_refresher = watchlist_refresher
+    app.state.portfolio_service = portfolio_service
+    app.state.radar_scanner = radar_scanner
+    app.state.radar_service = radar_service
     app.state.search_service = AssetSearchService(news_service, price_service)
     app.state.scheduler = None
     app.state.analysis_limiter = RateLimiter(settings.rate_limit_analysis_per_minute)
@@ -177,7 +230,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
         expose_headers=["X-Request-ID"],
     )

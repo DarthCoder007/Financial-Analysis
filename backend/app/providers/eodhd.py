@@ -11,7 +11,7 @@
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
+from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -103,6 +103,7 @@ class EodhdClient:
 
 class EodhdPriceProvider:
     name = NAME
+    metered: ClassVar[bool] = True
 
     def __init__(
         self, client: EodhdClient, *, clock: Callable[[], datetime] = lambda: datetime.now(UTC)

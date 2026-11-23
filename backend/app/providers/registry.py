@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
-from typing import Protocol, runtime_checkable
+from typing import ClassVar, Protocol, runtime_checkable
 
 import httpx
 import structlog
@@ -41,6 +41,13 @@ def utc_now() -> datetime:
 class Pausable(Protocol):
     @property
     def available(self) -> bool: ...
+
+
+@runtime_checkable
+class Metered(Protocol):
+    """A provider with a request quota that background scans must not use up."""
+
+    metered: ClassVar[bool]
 
 
 class ProviderChain:
@@ -138,8 +145,13 @@ class ProviderRegistry:
         """False while a provider is paused after a quota, key or network error."""
         return provider.available if isinstance(provider, Pausable) else True
 
-    def price_provider_for(self, symbol: Symbol, interval: Interval) -> PriceProvider:
+    def price_provider_for(
+        self, symbol: Symbol, interval: Interval, *, bulk: bool = False
+    ) -> PriceProvider:
+        """`bulk`: for background scans of many symbols; skips metered providers if possible."""
         found = [p for p in self._price if p.supports(symbol, interval)]
+        if bulk:
+            found = [p for p in found if not isinstance(p, Metered)] or found
         if not found:
             raise MarketNotSupportedError(
                 f"No price provider configured for {symbol.market.value} ({interval.value})",

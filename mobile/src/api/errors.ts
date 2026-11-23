@@ -55,9 +55,12 @@ const BY_CODE: Record<string, Problem> = {
 export function describeError(error: unknown): Problem {
   if (error && typeof error === 'object' && 'error' in error) {
     const body = (error as { error?: { code?: unknown; details?: unknown } }).error;
-    const max = (body?.details as { max_items?: unknown } | null | undefined)?.max_items;
+    const details = body?.details as { max_items?: unknown; list?: unknown } | null | undefined;
+    const max = details?.max_items;
     if (typeof max === 'number') {
-      return { title: 'Liste dolu', message: `Takip listesine en fazla ${max} varlık eklenebilir.` };
+      return details?.list === 'portfolio'
+        ? { title: 'Portföy dolu', message: `Portföye en fazla ${max} varlık eklenebilir.` }
+        : { title: 'Liste dolu', message: `Takip listesine en fazla ${max} varlık eklenebilir.` };
     }
     return (typeof body?.code === 'string' && BY_CODE[body.code]) || UNKNOWN;
   }

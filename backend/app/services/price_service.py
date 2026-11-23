@@ -49,8 +49,8 @@ class PriceService:
     def today(self) -> date:
         return self._clock().date()
 
-    def provider_name(self, symbol: Symbol, interval: Interval) -> str:
-        return self._registry.price_provider_for(symbol, interval).name
+    def provider_name(self, symbol: Symbol, interval: Interval, *, bulk: bool = False) -> str:
+        return self._registry.price_provider_for(symbol, interval, bulk=bulk).name
 
     async def get_frame(
         self,
@@ -61,13 +61,15 @@ class PriceService:
         *,
         refresh: bool = False,
         live: bool = False,
+        bulk: bool = False,
     ) -> tuple[PriceFrame, datetime]:
         """Returns the provider frame and the time it was fetched (cached per window).
 
         `live` reloads a real-time frame older than the real-time TTL. Lists do not ask for it:
-        one request per row would exhaust a per-minute quota.
+        one request per row would exhaust a per-minute quota. `bulk` (background scans) avoids
+        providers with a quota altogether.
         """
-        provider = self._registry.price_provider_for(symbol, interval)
+        provider = self._registry.price_provider_for(symbol, interval, bulk=bulk)
 
         async def load() -> tuple[PriceFrame, datetime]:
             frame = await provider.get_bars(symbol, interval, start, end)

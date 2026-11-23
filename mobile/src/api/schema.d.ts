@@ -198,10 +198,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Positions with profit/loss, totals per currency and alert badges */
+        get: operations["get_portfolio_api_v1_portfolio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/{symbol}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add or replace a position (validates that the symbol has price data) */
+        put: operations["put_position_api_v1_portfolio__symbol__put"];
+        post?: never;
+        /** Remove a position (idempotent) */
+        delete: operations["remove_position_api_v1_portfolio__symbol__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/{symbol}/alerts-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear the radar and negative KAP badges of a position (idempotent) */
+        post: operations["mark_alerts_seen_api_v1_portfolio__symbol__alerts_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assets whose radar rules match right now (highest priority first) */
+        get: operations["radar_api_v1_radar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AlertsSeen */
+        AlertsSeen: {
+            /**
+             * Until
+             * Format: date-time
+             * @description `alerts_until` that was displayed.
+             */
+            until: string;
+        };
         /** AnalysisReport */
         AnalysisReport: {
             /** Symbol */
@@ -680,6 +758,31 @@ export interface components {
             /** Scoring Version */
             scoring_version: string;
         };
+        /**
+         * NegativeKap
+         * @description Newest unopened KAP disclosure scored as financially material and negative.
+         */
+        NegativeKap: {
+            /**
+             * Id
+             * @description NewsItem.id
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Count
+             * @description Unopened negative disclosures of this asset.
+             */
+            count: number;
+        };
         /** NewsItem */
         NewsItem: {
             /**
@@ -823,6 +926,113 @@ export interface components {
              */
             items_new: number;
         };
+        /** Portfolio */
+        Portfolio: {
+            /**
+             * Positions
+             * @description Most recently added first.
+             */
+            positions: components["schemas"]["PortfolioPosition"][];
+            /**
+             * Totals
+             * @description Currency with the most positions first.
+             */
+            totals: components["schemas"]["PortfolioTotal"][];
+            /**
+             * Unpriced
+             * @description Positions left out of the totals (no price available).
+             */
+            unpriced: number;
+            /** Max Items */
+            max_items: number;
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /** PortfolioPosition */
+        PortfolioPosition: {
+            /** Symbol */
+            symbol: string;
+            market: components["schemas"]["Market"];
+            /** Name */
+            name: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Average Cost */
+            average_cost: number;
+            /** Currency */
+            currency: string;
+            quote: components["schemas"]["WatchlistQuote"] | null;
+            /**
+             * Quote Error
+             * @description Error code when the quote could not be loaded.
+             */
+            quote_error: string | null;
+            /**
+             * Cost
+             * @description quantity * average_cost
+             */
+            cost: number;
+            /**
+             * Value
+             * @description quantity * last price; null without a quote.
+             */
+            value: number | null;
+            /**
+             * Pnl
+             * @description value - cost
+             */
+            pnl: number | null;
+            /**
+             * Pnl Ratio
+             * @description pnl / cost (0.05 = +5%).
+             */
+            pnl_ratio: number | null;
+            /** @description Unopened radar signal of this asset. */
+            new_radar: components["schemas"]["RadarBrief"] | null;
+            negative_kap: components["schemas"]["NegativeKap"] | null;
+            /**
+             * Alerts Until
+             * @description Send back to /alerts-seen to clear both badges; null without badges.
+             */
+            alerts_until: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * PortfolioTotal
+         * @description Sum of the priced positions in one currency (currencies are never converted).
+         */
+        PortfolioTotal: {
+            /** Currency */
+            currency: string;
+            /** Positions */
+            positions: number;
+            /** Cost */
+            cost: number;
+            /** Value */
+            value: number;
+            /** Pnl */
+            pnl: number;
+            /** Pnl Ratio */
+            pnl_ratio: number;
+        };
+        /** PositionInput */
+        PositionInput: {
+            /**
+             * Quantity
+             * @example 120
+             */
+            quantity: number;
+            /**
+             * Average Cost
+             * @description Per unit, in the currency of the asset.
+             * @example 310.2
+             */
+            average_cost: number;
+        };
         /**
          * PriceBar
          * @description One OHLCV bar. Daily/weekly bars use the exchange-local session date at 00:00Z.
@@ -898,6 +1108,157 @@ export interface components {
              */
             status: "configured" | "not_configured" | "degraded";
         };
+        /**
+         * RadarBrief
+         * @description Signal shown as a badge on a portfolio position.
+         */
+        RadarBrief: {
+            /** Id */
+            id: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "bullish" | "bearish" | "neutral";
+            priority: components["schemas"]["RadarPriority"];
+            /** Triggers */
+            triggers: components["schemas"]["RadarTrigger"][];
+            /**
+             * Alert At
+             * Format: date-time
+             */
+            alert_at: string;
+        };
+        /**
+         * RadarCatalyst
+         * @description News item behind a signal, as scored when the signal was last updated.
+         */
+        RadarCatalyst: {
+            /**
+             * Id
+             * @description NewsItem.id
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "news" | "kap_disclosure" | "press_release" | "macro";
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "bullish" | "neutral" | "bearish";
+            /** Score */
+            score: number;
+        };
+        /** RadarPage */
+        RadarPage: {
+            /**
+             * Items
+             * @description Highest priority first, then newest.
+             */
+            items: components["schemas"]["RadarSignal"][];
+            /**
+             * Scanned At
+             * @description Last scan; null before the first one.
+             */
+            scanned_at: string | null;
+            /**
+             * Universe Size
+             * @description Assets covered by the last scan.
+             */
+            universe_size: number;
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /**
+         * RadarPriority
+         * @enum {string}
+         */
+        RadarPriority: "high" | "medium" | "low";
+        /**
+         * RadarSetup
+         * @enum {string}
+         */
+        RadarSetup: "technical_news" | "technical" | "catalyst";
+        /**
+         * RadarSignal
+         * @description Rules that match right now. Describes the current state; it is not a forecast.
+         */
+        RadarSignal: {
+            /** Id */
+            id: number;
+            /** Symbol */
+            symbol: string;
+            market: components["schemas"]["Market"];
+            /** Name */
+            name: string | null;
+            /**
+             * Direction
+             * @description 'neutral': an important disclosure without a clear direction.
+             * @enum {string}
+             */
+            direction: "bullish" | "bearish" | "neutral";
+            priority: components["schemas"]["RadarPriority"];
+            /** Setups */
+            setups: components["schemas"]["RadarSetup"][];
+            /** Triggers */
+            triggers: components["schemas"]["RadarTrigger"][];
+            /** Technical Score */
+            technical_score: number | null;
+            /**
+             * Summary
+             * @description Why it is on the radar: two Turkish sentences.
+             */
+            summary: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "llm" | "template";
+            /**
+             * Catalysts
+             * @description Strongest first; empty without news.
+             */
+            catalysts: components["schemas"]["RadarCatalyst"][];
+            /**
+             * Detected At
+             * Format: date-time
+             */
+            detected_at: string;
+            /**
+             * Alert At
+             * Format: date-time
+             * @description Detection, or when the priority last rose.
+             */
+            alert_at: string;
+            /**
+             * Data As Of
+             * @description Last price bar used by the technical rules.
+             */
+            data_as_of: string | null;
+            /** In Watchlist */
+            in_watchlist: boolean;
+            /** In Portfolio */
+            in_portfolio: boolean;
+        };
+        /**
+         * RadarTrigger
+         * @enum {string}
+         */
+        RadarTrigger: "technical_strength" | "rsi_reversal" | "macd_cross" | "bollinger_break" | "sma_cross" | "kap" | "news";
         /**
          * Range
          * @enum {string}
@@ -1809,6 +2170,326 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Watchlist"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_portfolio_api_v1_portfolio_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_position_api_v1_portfolio__symbol__put: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path: {
+                /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_position_api_v1_portfolio__symbol__delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path: {
+                /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mark_alerts_seen_api_v1_portfolio__symbol__alerts_seen_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path: {
+                /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertsSeen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    radar_api_v1_radar_get: {
+        parameters: {
+            query?: {
+                setup?: components["schemas"]["RadarSetup"] | null;
+                direction?: ("bullish" | "bearish" | "neutral") | null;
+                min_priority?: components["schemas"]["RadarPriority"];
+                market?: "ALL" | "BIST" | "TEFAS" | "GLOBAL";
+                /** @description Canonical symbol */
+                symbol?: string | null;
+                /** @description Only the device's watchlist and portfolio (X-Device-Id required). */
+                mine?: boolean;
+                limit?: number;
+            };
+            header?: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarPage"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */

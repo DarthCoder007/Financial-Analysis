@@ -22,6 +22,53 @@ export function money(value: number | null | undefined, currency: string | null,
   return currency ? `${s} ${currency}` : s;
 }
 
+/** Amount of money (a total, not a unit price): always two decimals. */
+export function amount(value: number | null | undefined, currency: string, decimals = 2): string {
+  if (value === null || value === undefined) return '—';
+  const s = nf(Math.abs(value), decimals);
+  const sign = value < 0 && /[1-9]/.test(s) ? '−' : '';
+  return sign + (currency === 'USD' ? `$${s}` : currency === 'TRY' ? `${s} ₺` : `${s} ${currency}`);
+}
+
+/** Like `amount`, with "+" for a gain. */
+export function signedAmount(value: number | null | undefined, currency: string): string {
+  const s = amount(value, currency);
+  return value && value > 0 ? `+${s}` : s;
+}
+
+/** Average cost per unit: the decimals that were typed, at least two. */
+export function unitCost(value: number, currency: string): string {
+  return amount(value, currency, Math.max(2, decimalsOf(value)));
+}
+
+function decimalsOf(value: number): number {
+  return editable(value).split(',')[1]?.length ?? 0;
+}
+
+/** Number of shares without padding zeros: "1.250", "2,5". */
+export function quantity(value: number): string {
+  return nf(value, decimalsOf(value));
+}
+
+/** Text of a number field: "1250,5" (no grouping, easy to edit). */
+export function editable(value: number): string {
+  return value.toFixed(8).replace(/\.?0+$/, '').replace('.', ',');
+}
+
+/**
+ * Number typed by a person, or null. Turkish rules ("1.250,50"), but a keypad that only has a dot
+ * works too: one dot is a decimal sign unless exactly three digits follow it ("1.250" = 1250).
+ */
+export function parseDecimal(text: string): number | null {
+  let s = text.replace(/[\s₺$]/g, '');
+  const comma = s.lastIndexOf(',');
+  const dot = s.lastIndexOf('.');
+  if (comma >= 0 && dot >= 0) s = comma > dot ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (comma >= 0) s = s.replace(',', '.');
+  else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
+}
+
 /** 0.0123 -> "+%1,23" (Turkish puts % before the number). */
 export function pct(ratio: number | null | undefined, decimals = 2): string {
   if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return '—';

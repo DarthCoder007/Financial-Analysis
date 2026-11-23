@@ -1,4 +1,4 @@
-import type { TechnicalStatus } from '@/api/client';
+import type { RadarDirection, RadarTrigger, TechnicalStatus } from '@/api/client';
 import type { Theme } from '@/theme/tokens';
 
 export type Direction = 'bullish' | 'base' | 'bearish' | 'neutral';
@@ -61,6 +61,31 @@ export function statusStyle(t: Theme, status: TechnicalStatus): StatusStyle {
   const direction = status === 'uptrend' ? 'bullish' : status === 'downtrend' ? 'bearish' : 'neutral';
   const [, text, background] = directionColors(t, direction);
   return { icon: status === 'uptrend' ? 'trendUp' : status === 'downtrend' ? 'trendDown' : 'flat', mark: text, text, background };
+}
+
+/** Radar wording describes what matched now; it never says where the price will go. */
+export const RADAR_WORD: Record<RadarDirection, string> = {
+  bullish: 'Yükseliş Kurulumu',
+  bearish: 'Düşüş Riski',
+  neutral: 'Önemli Gelişme',
+};
+
+export const RADAR_ICON = { bullish: 'trendUp', bearish: 'trendDown', neutral: 'info' } as const;
+
+const TRIGGER_WORD: Record<Exclude<RadarTrigger, 'technical_strength'>, string> = {
+  rsi_reversal: 'RSI Dönüşü',
+  macd_cross: 'MACD Kesişimi',
+  bollinger_break: 'Bollinger Kırılımı',
+  sma_cross: 'SMA Kesişimi',
+  kap: 'KAP',
+  news: 'Haber',
+};
+
+/** "RSI Dönüşü + KAP" */
+export function triggerText(triggers: readonly RadarTrigger[], direction: RadarDirection): string {
+  return triggers
+    .map((x) => (x === 'technical_strength' ? (direction === 'bearish' ? 'Zayıf Teknik' : 'Güçlü Teknik') : TRIGGER_WORD[x]))
+    .join(' + ');
 }
 
 export function signDirection(v: number | null | undefined): Direction {

@@ -97,11 +97,14 @@ export function Segmented<T extends string>({
   value,
   onChange,
   label,
+  fill,
 }: {
   options: { value: T; label: string; disabled?: boolean }[];
   value: T;
   onChange: (v: T) => void;
   label: string;
+  /** Segments share the full width. */
+  fill?: boolean;
 }) {
   const t = useTheme();
   return (
@@ -115,7 +118,8 @@ export function Segmented<T extends string>({
             onPress={() => onChange(o.value)}
             accessibilityRole="button"
             accessibilityState={{ selected: on, disabled: o.disabled }}
-            style={[styles.segment, on && { backgroundColor: t.surface }]}>
+            hitSlop={{ top: 5, bottom: 5 }}
+            style={[styles.segment, fill && { flex: 1 }, on && { backgroundColor: t.mode === 'dark' ? t.skeleton : t.surface }]}>
             <AppText
               variant="caption"
               color={o.disabled ? t.textMuted : on ? t.text : t.textSecondary}
@@ -140,6 +144,18 @@ export function Pill({ label, color, background }: { label: string; color: strin
   return (
     <View style={[styles.pill, { backgroundColor: background }]}>
       <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+/** Alert badge: always an icon and a word, never colour alone. */
+export function Badge({ icon, label, color, background }: { icon: IconName; label: string; color: string; background: string }) {
+  return (
+    <View style={[styles.statusPill, { backgroundColor: background, borderColor: 'transparent' }]}>
+      <Icon name={icon} size={12} strokeWidth={2.6} color={color} />
+      <AppText variant="caption" color={color} numberOfLines={1} style={{ fontWeight: '600', flexShrink: 1 }}>
         {label}
       </AppText>
     </View>
@@ -210,14 +226,25 @@ export function Collapsible({
   );
 }
 
-export function PrimaryButton({ label, onPress, busy }: { label: string; onPress: () => void; busy?: boolean }) {
+export function PrimaryButton({
+  label,
+  onPress,
+  busy,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+}) {
   const t = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      disabled={busy}
+      disabled={busy || disabled}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.primary, { backgroundColor: t.text, opacity: pressed || busy ? 0.8 : 1 }]}>
+      accessibilityState={{ busy, disabled: busy || disabled }}
+      style={({ pressed }) => [styles.primary, { backgroundColor: t.text, opacity: disabled ? 0.4 : pressed || busy ? 0.8 : 1 }]}>
       {busy ? <ActivityIndicator color={t.inverse} /> : null}
       <AppText variant="headline" color={t.inverse}>
         {label}

@@ -36,6 +36,7 @@ _DAILY_QUOTA = re.compile(r"\bfor the day\b|\bdaily\b", re.IGNORECASE)
 
 class TwelveDataPriceProvider:
     name = NAME
+    metered: ClassVar[bool] = True
     markets: ClassVar[frozenset[Market]] = frozenset({Market.NASDAQ, Market.NYSE})
 
     def __init__(

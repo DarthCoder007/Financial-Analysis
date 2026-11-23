@@ -20,7 +20,8 @@ export type IconName =
   | 'trendUp'
   | 'trendDown'
   | 'flat'
-  | 'info';
+  | 'info'
+  | 'radar';
 
 const PATHS: Record<IconName, string[]> = {
   search: ['M20 20l-3.5-3.5'],
@@ -45,6 +46,7 @@ const PATHS: Record<IconName, string[]> = {
   trendDown: ['M7 7l10 10', 'M9 17h8V9'],
   flat: ['M5 12h14'],
   info: ['M12 11v6M12 7.5v.01'],
+  radar: ['M12 12l6.4-6.4', 'M16.2 14.6a5 5 0 1 1-2.6-7.3', 'M12 12v.01'],
 };
 
 type Props = { name: IconName; size?: number; color: string; strokeWidth?: number };
@@ -55,7 +57,7 @@ export function Icon({ name, size = 22, color, strokeWidth = 2 }: Props) {
     <View aria-hidden style={{ width: size, height: size }}>
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {name === 'search' && <Circle cx={11} cy={11} r={7} stroke={color} strokeWidth={strokeWidth} fill="none" />}
-      {(name === 'minus' || name === 'info') && (
+      {(name === 'minus' || name === 'info' || name === 'radar') && (
         <Circle cx={12} cy={12} r={9} stroke={color} strokeWidth={strokeWidth} fill="none" />
       )}
       {PATHS[name].map((d) => (
