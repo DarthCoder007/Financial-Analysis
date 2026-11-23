@@ -30,7 +30,7 @@ deserves a look, and a portfolio with cost and profit/loss per device.
 
 ### Portfolio
 - One row per device and symbol (quantity, average cost). No transactions, tax, commission or dividends.
-- Totals are per currency and never converted; unpriced positions are left out and counted.
+- Totals are per currency and not converted (ADR 0007 adds a converted balance next to them); unpriced positions are left out and counted.
 - Badges: a radar signal or a negative material KAP disclosure not opened yet; `alerts-seen` sends back what was displayed,
   so something that arrives meanwhile stays new.
 

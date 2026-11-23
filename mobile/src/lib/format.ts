@@ -36,6 +36,21 @@ export function signedAmount(value: number | null | undefined, currency: string)
   return value && value > 0 ? `+${s}` : s;
 }
 
+const LARGE = [
+  [1e12, 'trilyon', 2],
+  [1e9, 'milyar', 1],
+  [1e6, 'milyon', 1],
+] as const;
+
+/** Market value: "454,0 milyar ₺". */
+export function compactAmount(value: number, currency: string): string {
+  // Decided after rounding: 999,96 billion is "1,00 trilyon".
+  const unit = LARGE.find(([size]) => value >= size * 0.99995);
+  if (!unit) return amount(value, currency, 0);
+  const s = `${nf(value / unit[0], unit[2])} ${unit[1]}`;
+  return currency === 'USD' ? `$${s}` : `${s} ${currency === 'TRY' ? '₺' : currency}`;
+}
+
 /** Average cost per unit: the decimals that were typed, at least two. */
 export function unitCost(value: number, currency: string): string {
   return amount(value, currency, Math.max(2, decimalsOf(value)));
@@ -96,6 +111,17 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 export function shortDate(iso: string): string {
   const d = new Date(iso);
   return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+
+/** Calendar day "2026-11-20" -> "20.11.2026" (no time zone involved). */
+export function calendarDay(iso: string): string {
+  return iso.split('-').reverse().join('.');
+}
+
+/** Financial period "2026-09" -> "9/2026" */
+export function period(value: string): string {
+  const [year, month] = value.split('-');
+  return `${Number(month)}/${year}`;
 }
 
 /** "14:05" */

@@ -380,6 +380,84 @@
         }
       }
     },
+    "/api/v1/assets/{symbol}/fundamentals": {
+      "get": {
+        "tags": [
+          "market-data"
+        ],
+        "summary": "P/E, P/B and market value of a BIST company",
+        "operationId": "get_fundamentals_api_v1_assets__symbol__fundamentals_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)",
+              "examples": [
+                "BIST:THYAO"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fundamentals"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED | TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/{symbol}/news": {
       "get": {
         "tags": [
@@ -2423,6 +2501,174 @@
         ],
         "title": "ErrorResponse"
       },
+      "Fundamentals": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "BIST:THYAO"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "description": "Currency of `price` and `market_cap`.",
+            "examples": [
+              "TRY"
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Closing price the figures are based on."
+          },
+          "market_cap": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Cap",
+            "description": "Market value (not in millions)."
+          },
+          "pe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pe",
+            "description": "Price / earnings, trailing 12 months."
+          },
+          "pb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pb",
+            "description": "Price / book value."
+          },
+          "not_meaningful": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "pe",
+                "pb"
+              ]
+            },
+            "type": "array",
+            "title": "Not Meaningful",
+            "description": "Ratios the source marks as not meaningful (loss, or above 40): value is null."
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period",
+            "description": "Last financial period in the ratios (YYYY-MM).",
+            "examples": [
+              "2026-09"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "examples": [
+              "İş Yatırım"
+            ]
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          },
+          "disclaimer": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "currency",
+          "price",
+          "market_cap",
+          "pe",
+          "pb",
+          "not_meaningful",
+          "period",
+          "source",
+          "fetched_at",
+          "disclaimer"
+        ],
+        "title": "Fundamentals",
+        "description": "Key figures of a company as published by the source; null when it does not publish one."
+      },
+      "FxRate": {
+        "properties": {
+          "pair": {
+            "type": "string",
+            "const": "USD/TRY",
+            "title": "Pair"
+          },
+          "rate": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Rate",
+            "description": "TRY for one USD.",
+            "examples": [
+              50.4028
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "examples": [
+              "TCMB"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pair",
+          "rate",
+          "date",
+          "source"
+        ],
+        "title": "FxRate",
+        "description": "Indicative central bank rate (forex buying), one per working day."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3491,7 +3737,31 @@
             },
             "type": "array",
             "title": "Totals",
-            "description": "Currency with the most positions first."
+            "description": "Per currency, nothing converted; currency with the most positions first."
+          },
+          "combined": {
+            "items": {
+              "$ref": "#/components/schemas/PortfolioTotal"
+            },
+            "type": "array",
+            "title": "Combined",
+            "description": "The TRY and USD totals added up at `fx`: once in TRY, once in USD. Costs use the same rate, so currency gains are not part of the profit/loss. Empty without a rate."
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FxRate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rate behind `combined`; null when unavailable."
+          },
+          "unconverted": {
+            "type": "integer",
+            "title": "Unconverted",
+            "description": "Priced positions in other currencies, left out of `combined`."
           },
           "unpriced": {
             "type": "integer",
@@ -3513,6 +3783,9 @@
         "required": [
           "positions",
           "totals",
+          "combined",
+          "fx",
+          "unconverted",
           "unpriced",
           "max_items",
           "disclaimer"
@@ -3715,7 +3988,7 @@
           "pnl_ratio"
         ],
         "title": "PortfolioTotal",
-        "description": "Sum of the priced positions in one currency (currencies are never converted)."
+        "description": "Sum of priced positions in one currency."
       },
       "PositionInput": {
         "properties": {

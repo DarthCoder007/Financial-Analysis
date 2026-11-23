@@ -20,6 +20,7 @@ import {
 } from '@/api/hooks';
 import { AnalysisProgress } from '@/components/AnalysisProgress';
 import { ScenarioBar, ScoreBar } from '@/components/charts';
+import { FundamentalsPanel } from '@/components/FundamentalsPanel';
 import { Icon } from '@/components/Icon';
 import { MacdPanel, RsiPanel } from '@/components/IndicatorPanels';
 import { type ChartKind, PriceChart } from '@/components/PriceChart';
@@ -319,7 +320,7 @@ export default function AssetScreen() {
   const code = codeOf(symbol);
 
   const [range, setRange] = useState<PriceRange>('3mo');
-  const [panels, setPanels] = useState({ rsi: false, macd: false });
+  const [panels, setPanels] = useState({ rsi: false, macd: false, fundamentals: false });
   const [open, setOpen] = useState<Section | null>(null);
   const [requested, setRequested] = useState(false);
 
@@ -617,6 +618,15 @@ export default function AssetScreen() {
                 <PanelState state={panelState} />
               )}
             </Collapsible>
+            {market === 'BIST' ? (
+              <Collapsible
+                title="Temel göstergeler"
+                hint="F/K · PD/DD · piyasa değeri"
+                open={panels.fundamentals}
+                onToggle={() => setPanels((p) => ({ ...p, fundamentals: !p.fundamentals }))}>
+                <FundamentalsPanel symbol={symbol} />
+              </Collapsible>
+            ) : null}
           </View>
         </View>
 

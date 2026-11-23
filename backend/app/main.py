@@ -31,13 +31,18 @@ from app.news.service import NewsService
 from app.portfolio.repository import PortfolioRepository
 from app.portfolio.service import PortfolioService
 from app.providers.http import build_http_client
+from app.providers.isyatirim import IsYatirimClient
 from app.providers.registry import ProviderRegistry, build_eodhd_client, build_registry
+from app.providers.tcmb import TcmbClient
+from app.providers.yfinance_fundamentals import YFinanceFundamentals
 from app.radar.repository import RadarRepository
 from app.radar.scanner import RadarScanner
 from app.radar.service import RadarService
 from app.radar.universe import DEFAULT_UNIVERSE
 from app.search import AssetSearchService
 from app.sentiment.service import SentimentService
+from app.services.fundamentals_service import FundamentalsService
+from app.services.fx_service import FxService
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import Clock, PriceService, utc_now
 from app.watchlist import WatchlistRepository, WatchlistService
@@ -163,12 +168,16 @@ def create_app(
     radar_service = RadarService(
         radar_repo, radar_scanner, watched=watched_symbols, held=held_symbols, clock=clock
     )
+    tcmb = TcmbClient(
+        http, attempts=settings.http_retry_attempts, backoff_seconds=settings.http_backoff_seconds
+    )
     portfolio_service = PortfolioService(
         portfolio_repo,
         prices=price_service,
         radar=radar_service,
         news=news_service,
         news_repo=news_repo,
+        fx=FxService(tcmb, ttl_seconds=settings.fx_cache_ttl_seconds, clock=clock),
         max_items=settings.portfolio_max_items,
         clock=clock,
     )
@@ -213,6 +222,16 @@ def create_app(
     app.state.registry = registry
     app.state.price_service = price_service
     app.state.indicator_service = IndicatorService(price_service)
+    app.state.fundamentals_service = FundamentalsService(
+        IsYatirimClient(
+            http,
+            attempts=settings.http_retry_attempts,
+            backoff_seconds=settings.http_backoff_seconds,
+        ),
+        YFinanceFundamentals(timeout_seconds=settings.provider_timeout_seconds),
+        ttl_seconds=settings.fundamentals_cache_ttl_seconds,
+        clock=clock,
+    )
     app.state.news_repository = news_repo
     app.state.news_service = news_service
     app.state.sentiment_service = sentiment_service

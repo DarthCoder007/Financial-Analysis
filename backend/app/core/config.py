@@ -56,8 +56,14 @@ class Settings(BaseSettings):
         default=10, ge=1, description="Background refresh of watched symbols (market hours)."
     )
     provider_timeout_seconds: float = Field(default=20.0, gt=0)
+    fx_cache_ttl_seconds: int = Field(
+        default=3600, ge=60, description="TCMB publishes one rate per working day (15:30)."
+    )
+    fundamentals_cache_ttl_seconds: int = Field(
+        default=6 * 3600, ge=600, description="Key figures of BIST companies (previous close)."
+    )
 
-    # ── Outbound HTTP (TEFAS, KAP, RSS) ─────────────────
+    # ── Outbound HTTP (TEFAS, KAP, RSS, TCMB, İş Yatırım) ─
     http_user_agent: str = "Mozilla/5.0 (compatible; finance-app/0.2; +research)"
     http_timeout_seconds: float = Field(default=15.0, gt=0)
     http_retry_attempts: int = Field(default=3, ge=1, le=6)

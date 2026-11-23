@@ -92,6 +92,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{symbol}/fundamentals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** P/E, P/B and market value of a BIST company */
+        get: operations["get_fundamentals_api_v1_assets__symbol__fundamentals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{symbol}/news": {
         parameters: {
             query?: never;
@@ -588,6 +605,93 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /**
+         * Fundamentals
+         * @description Key figures of a company as published by the source; null when it does not publish one.
+         */
+        Fundamentals: {
+            /**
+             * Symbol
+             * @example BIST:THYAO
+             */
+            symbol: string;
+            /**
+             * Currency
+             * @description Currency of `price` and `market_cap`.
+             * @example TRY
+             */
+            currency: string;
+            /**
+             * Price
+             * @description Closing price the figures are based on.
+             */
+            price: number | null;
+            /**
+             * Market Cap
+             * @description Market value (not in millions).
+             */
+            market_cap: number | null;
+            /**
+             * Pe
+             * @description Price / earnings, trailing 12 months.
+             */
+            pe: number | null;
+            /**
+             * Pb
+             * @description Price / book value.
+             */
+            pb: number | null;
+            /**
+             * Not Meaningful
+             * @description Ratios the source marks as not meaningful (loss, or above 40): value is null.
+             */
+            not_meaningful: ("pe" | "pb")[];
+            /**
+             * Period
+             * @description Last financial period in the ratios (YYYY-MM).
+             * @example 2026-09
+             */
+            period: string | null;
+            /**
+             * Source
+             * @example İş Yatırım
+             */
+            source: string;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /**
+         * FxRate
+         * @description Indicative central bank rate (forex buying), one per working day.
+         */
+        FxRate: {
+            /**
+             * Pair
+             * @constant
+             */
+            pair: "USD/TRY";
+            /**
+             * Rate
+             * @description TRY for one USD.
+             * @example 50.4028
+             */
+            rate: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Source
+             * @example TCMB
+             */
+            source: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1011,9 +1115,21 @@ export interface components {
             positions: components["schemas"]["PortfolioPosition"][];
             /**
              * Totals
-             * @description Currency with the most positions first.
+             * @description Per currency, nothing converted; currency with the most positions first.
              */
             totals: components["schemas"]["PortfolioTotal"][];
+            /**
+             * Combined
+             * @description The TRY and USD totals added up at `fx`: once in TRY, once in USD. Costs use the same rate, so currency gains are not part of the profit/loss. Empty without a rate.
+             */
+            combined: components["schemas"]["PortfolioTotal"][];
+            /** @description Rate behind `combined`; null when unavailable. */
+            fx: components["schemas"]["FxRate"] | null;
+            /**
+             * Unconverted
+             * @description Priced positions in other currencies, left out of `combined`.
+             */
+            unconverted: number;
             /**
              * Unpriced
              * @description Positions left out of the totals (no price available).
@@ -1079,7 +1195,7 @@ export interface components {
         };
         /**
          * PortfolioTotal
-         * @description Sum of the priced positions in one currency (currencies are never converted).
+         * @description Sum of priced positions in one currency.
          */
         PortfolioTotal: {
             /** Currency */
@@ -1808,6 +1924,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IndicatorBundle"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_fundamentals_api_v1_assets__symbol__fundamentals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fundamentals"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */

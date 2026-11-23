@@ -1,12 +1,13 @@
-"""Small async TTL cache; concurrent requests for a key share one upstream load."""
+"""Small async caches; concurrent requests for a key share one upstream load."""
 
 import asyncio
 from collections.abc import Callable, Coroutine, Hashable
+from datetime import datetime, timedelta
 from typing import Any
 
 from cachetools import TTLCache
 
-from app.core.errors import AppError
+from app.core.errors import AppError, ProviderUnavailableError
 
 
 class AsyncTTLCache[V]:
@@ -62,3 +63,51 @@ def _consume(task: asyncio.Task[Any]) -> None:
     """Every waiter may be gone: avoids "Task exception was never retrieved"."""
     if not task.cancelled():
         task.exception()
+
+
+class LastGood[V]:
+    """One value that is reloaded after `ttl`; while its source is down the last one is served.
+
+    After a failure the source is left alone for `retry_after`, so that a dead source does not
+    slow down every request. Raises ProviderUnavailableError without a value young enough.
+    """
+
+    def __init__(
+        self,
+        load: Callable[[], Coroutine[Any, Any, V]],
+        *,
+        ttl: timedelta,
+        max_age: timedelta,
+        clock: Callable[[], datetime],
+        retry_after: timedelta = timedelta(minutes=2),
+    ) -> None:
+        self._load = load
+        self._ttl = ttl
+        self._max_age = max_age
+        self._retry_after = retry_after
+        self._clock = clock
+        self._loads: AsyncTTLCache[tuple[V, datetime]] = AsyncTTLCache(maxsize=1)
+        self._value: tuple[V, datetime] | None = None
+        self._retry_at: datetime | None = None
+
+    async def get(self, budget_seconds: float | None = None) -> tuple[V, datetime]:
+        """The value and when it was loaded. A load that exceeds the budget goes on in the
+        background: a later request finds its result."""
+        now = self._clock()
+        if self._value and now - self._value[1] < self._ttl:
+            return self._value
+        if self._retry_at is None or now >= self._retry_at:
+            try:
+                async with asyncio.timeout(budget_seconds):
+                    return await self._loads.refresh("value", self._reload)
+            except (AppError, TimeoutError):
+                self._retry_at = now + self._retry_after
+        if self._value and now - self._value[1] < self._max_age:
+            return self._value
+        raise ProviderUnavailableError("Data source is unavailable")
+
+    async def _reload(self) -> tuple[V, datetime]:
+        value = (await self._load(), self._clock())
+        self._value = value
+        self._retry_at = None
+        return value

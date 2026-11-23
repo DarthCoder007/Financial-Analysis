@@ -52,6 +52,12 @@ const BY_CODE: Record<string, Problem> = {
   },
 };
 
+/** Code of the API's error envelope; null for network problems. */
+export function errorCode(error: unknown): string | null {
+  const code = (error as { error?: { code?: unknown } } | null | undefined)?.error?.code;
+  return typeof code === 'string' ? code : null;
+}
+
 export function describeError(error: unknown): Problem {
   if (error && typeof error === 'object' && 'error' in error) {
     const body = (error as { error?: { code?: unknown; details?: unknown } }).error;

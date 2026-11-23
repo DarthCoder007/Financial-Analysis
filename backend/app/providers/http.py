@@ -97,3 +97,27 @@ async def request_with_retry(
         log.warning("http_failed", provider=provider, url=url, error=repr(last))
         raise ProviderUnavailableError(f"{provider} request failed", details=details) from None
     raise AssertionError("unreachable")  # pragma: no cover
+
+
+async def fetch_document(
+    client: httpx.AsyncClient, url: str, *, provider: str, attempts: int, backoff_seconds: float
+) -> httpx.Response:
+    """A public page or file: anything but a 200 means that the source is unavailable."""
+    details = {"provider": provider}
+    try:
+        response = await request_with_retry(
+            client,
+            "GET",
+            url,
+            provider=provider,
+            attempts=attempts,
+            backoff_seconds=backoff_seconds,
+        )
+    except httpx.HTTPError as exc:  # undecodable body, redirect loop
+        log.warning("http_failed", provider=provider, url=url, error=repr(exc))
+        raise ProviderUnavailableError(f"{provider} request failed", details=details) from None
+    if response.status_code != 200:
+        raise ProviderUnavailableError(
+            f"{provider} returned HTTP {response.status_code}", details=details
+        )
+    return response

@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from datetime import date, datetime
 from typing import Any
 
+import httpx
 import pandas as pd
 import pytest
 import respx
@@ -16,6 +17,7 @@ from app.main import create_app
 from app.news.repository import SentimentUpdate
 from app.news.types import RawNewsItem
 from app.providers.registry import ProviderRegistry
+from app.providers.tcmb import RATES_URL
 from app.radar.rules import TechnicalEvent, TechnicalView
 from app.schemas.radar import RadarTrigger
 from tests.conftest import FakePriceProvider, test_settings
@@ -67,6 +69,9 @@ def test_empty_portfolio(client: TestClient) -> None:
     assert get(client) == {
         "positions": [],
         "totals": [],
+        "combined": [],
+        "fx": None,
+        "unconverted": 0,
         "unpriced": 0,
         "max_items": 3,
         "disclaimer": get_disclaimer(),
@@ -106,6 +111,71 @@ def test_profit_and_loss_per_currency(client: TestClient) -> None:
         },
     ]
     assert get(client, OTHER)["positions"] == []  # per device
+
+
+def test_combined_balance(
+    client: TestClient, mocked: respx.MockRouter, clock: MutableClock
+) -> None:
+    put(client, "BIST:THYAO", 10, 80)
+    body = put(client, "NASDAQ:AAPL", 2, 50).json()
+    assert body["fx"] == {
+        "pair": "USD/TRY",
+        "rate": 50.4028,
+        "date": "2026-11-20",
+        "source": "TCMB",
+    }
+    in_try, in_usd = body["combined"]
+    assert in_try == {
+        "currency": "TRY",
+        "positions": 2,
+        "cost": 5840.28,
+        "value": 11080.56,
+        "pnl": 5240.28,
+        "pnl_ratio": 0.897265,
+    }
+    assert (in_usd["currency"], in_usd["value"]) == ("USD", 219.84)
+    assert in_usd["pnl_ratio"] == in_try["pnl_ratio"]
+    assert body["unconverted"] == 0
+    assert [t["currency"] for t in body["totals"]] == ["TRY", "USD"]
+    get(client)
+    assert mocked.get(RATES_URL).call_count == 1  # cached
+    # The last rate is kept (with its date) while TCMB is down, but not for ever.
+    mocked.get(RATES_URL).mock(return_value=httpx.Response(503))
+    clock.advance(days=1)
+    assert get(client)["fx"]["date"] == "2026-11-20"
+    clock.advance(days=7)
+    assert (get(client)["fx"], get(client)["combined"]) == (None, [])
+
+
+@pytest.mark.parametrize(
+    "response", [httpx.Response(503), httpx.Response(404), httpx.Response(200, text="<html/>")]
+)
+def test_portfolio_works_without_a_rate(
+    client: TestClient, mocked: respx.MockRouter, response: httpx.Response
+) -> None:
+    mocked.get(RATES_URL).mock(return_value=response)
+    put(client, "NASDAQ:AAPL", 2, 50)
+    body = get(client)
+    assert (body["fx"], body["combined"]) == (None, [])
+    assert body["totals"][0]["value"] == 200
+
+
+def test_fund_without_a_price(client: TestClient, mocked: respx.MockRouter) -> None:
+    put(client, "BIST:THYAO", 10, 80)
+    portal = client.portal
+    assert portal is not None
+
+    async def add() -> None:
+        await _state(client).portfolio_service._repo.put(
+            DEV["X-Device-Id"], "TEFAS:AFT", quantity=1, average_cost=2, at=NOW
+        )
+
+    portal.call(add)
+    r = client.get(URL, headers=DEV)
+    assert r.status_code == 200
+    fund = next(p for p in r.json()["positions"] if p["symbol"] == "TEFAS:AFT")
+    assert (fund["currency"], fund["value"]) == ("TRY", None)
+    assert r.json()["unpriced"] == 1
 
 
 def test_update_and_remove(client: TestClient, clock: MutableClock) -> None:

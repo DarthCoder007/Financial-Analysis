@@ -12,6 +12,8 @@ import respx
 
 from app.news.collectors.kap import COMPANIES_URL, DISCLOSURES_URL
 from app.news.sources import GENERAL_FEEDS
+from app.providers.isyatirim import MIN_COMPANIES, PAGE_URL
+from app.providers.tcmb import RATES_URL
 from app.providers.tefas_provider import PRICE_URL
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -31,6 +33,16 @@ class MutableClock:
 
 def load_json(name: str) -> Any:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def isyatirim_page() -> str:
+    """The sample page, filled up to a plausible number of companies."""
+    page = (FIXTURES / "isyatirim_ratios.html").read_text(encoding="utf-8")
+    for table, columns in (("temelozet", 8), ("temelfinansal", 7)):
+        cells = "<td>A/D</td>" * (columns - 1)
+        rows = "".join(f"<tr><td>X{i:03d}</td>{cells}</tr>" for i in range(MIN_COMPANIES))
+        page = page.replace(f"<!-- filler {table} -->", rows)
+    return page
 
 
 @pytest.fixture
@@ -56,4 +68,8 @@ def mocked() -> Iterator[respx.MockRouter]:
         router.post(PRICE_URL).mock(
             return_value=httpx.Response(200, json=load_json("tefas_aft_1m.json"))
         )
+        router.get(RATES_URL).mock(
+            return_value=httpx.Response(200, content=(FIXTURES / "tcmb_today.xml").read_bytes())
+        )
+        router.get(PAGE_URL).mock(return_value=httpx.Response(200, text=isyatirim_page()))
         yield router

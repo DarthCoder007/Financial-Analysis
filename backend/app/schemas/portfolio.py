@@ -1,4 +1,6 @@
+import datetime as dt
 from datetime import datetime
+from typing import Literal
 
 from pydantic import Field
 
@@ -54,7 +56,7 @@ class PortfolioPosition(StrictModel):
 
 
 class PortfolioTotal(StrictModel):
-    """Sum of the priced positions in one currency (currencies are never converted)."""
+    """Sum of priced positions in one currency."""
 
     currency: str
     positions: int = Field(ge=1)
@@ -64,9 +66,30 @@ class PortfolioTotal(StrictModel):
     pnl_ratio: float
 
 
+class FxRate(StrictModel):
+    """Indicative central bank rate (forex buying), one per working day."""
+
+    pair: Literal["USD/TRY"]
+    rate: float = Field(gt=0, description="TRY for one USD.", examples=[50.4028])
+    date: dt.date
+    source: str = Field(examples=["TCMB"])
+
+
 class Portfolio(StrictModel):
     positions: list[PortfolioPosition] = Field(description="Most recently added first.")
-    totals: list[PortfolioTotal] = Field(description="Currency with the most positions first.")
+    totals: list[PortfolioTotal] = Field(
+        description="Per currency, nothing converted; currency with the most positions first."
+    )
+    combined: list[PortfolioTotal] = Field(
+        description=(
+            "The TRY and USD totals added up at `fx`: once in TRY, once in USD. Costs use the same "
+            "rate, so currency gains are not part of the profit/loss. Empty without a rate."
+        )
+    )
+    fx: FxRate | None = Field(description="Rate behind `combined`; null when unavailable.")
+    unconverted: int = Field(
+        description="Priced positions in other currencies, left out of `combined`."
+    )
     unpriced: int = Field(description="Positions left out of the totals (no price available).")
     max_items: int
     disclaimer: str = Field(min_length=1)

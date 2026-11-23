@@ -229,6 +229,16 @@ export function useIndicators(symbol: string, range: PriceRange, interval: Price
   );
 }
 
+/** BIST only. The figures change once a day. */
+export function useFundamentals(symbol: string) {
+  return $api.useQuery(
+    'get',
+    '/api/v1/assets/{symbol}/fundamentals',
+    { params: { path: { symbol } } },
+    { staleTime: 60 * 60_000 },
+  );
+}
+
 /** Runs the live analysis (10–30 s on a cold cache, then stored and reused for 30 min server-side). */
 export function useAnalysis(symbol: string, enabled: boolean) {
   return $api.useQuery(

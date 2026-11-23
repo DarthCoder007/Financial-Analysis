@@ -13,8 +13,13 @@ OHLCV_COLUMNS = ("open", "high", "low", "close", "volume")
 
 PriceKind = Literal["ohlcv", "nav"]
 
-# Exchange facts shared by the equity adapters.
-CURRENCY: dict[Market, str] = {Market.BIST: "TRY", Market.NASDAQ: "USD", Market.NYSE: "USD"}
+# Market facts shared by the adapters.
+CURRENCY: dict[Market, str] = {
+    Market.BIST: "TRY",
+    Market.NASDAQ: "USD",
+    Market.NYSE: "USD",
+    Market.TEFAS: "TRY",
+}
 TIMEZONE: dict[Market, str] = {
     Market.BIST: "Europe/Istanbul",
     Market.NASDAQ: "America/New_York",
@@ -26,6 +31,8 @@ SOURCE_LABEL: dict[str, str] = {
     "eodhd": "EODHD",
     "twelve_data": "Twelve Data",
     "tefas": "TEFAS",
+    "isyatirim": "İş Yatırım",
+    "tcmb": "TCMB",
 }
 
 

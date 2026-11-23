@@ -7,14 +7,17 @@ import { buildTheme, type PaletteName, type Theme, type ThemePreference } from '
 const STORAGE_KEY = 'finance.settings.v1';
 
 export type ChartPreference = 'line' | 'candle';
-type Settings = { theme: ThemePreference; palette: PaletteName; chart: ChartPreference };
-const DEFAULTS: Settings = { theme: 'dark', palette: 'greenRed', chart: 'line' };
+/** Currency of the combined portfolio balance. */
+export type BalanceCurrency = 'TRY' | 'USD';
+type Settings = { theme: ThemePreference; palette: PaletteName; chart: ChartPreference; balance: BalanceCurrency };
+const DEFAULTS: Settings = { theme: 'dark', palette: 'greenRed', chart: 'line', balance: 'TRY' };
 
 type SettingsContextValue = Settings & {
   ready: boolean;
   setTheme: (theme: ThemePreference) => void;
   setPalette: (palette: PaletteName) => void;
   setChart: (chart: ChartPreference) => void;
+  setBalance: (balance: BalanceCurrency) => void;
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -39,6 +42,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             : DEFAULTS.theme,
           palette: parsed.palette === 'blueOrange' ? 'blueOrange' : 'greenRed',
           chart: parsed.chart === 'candle' ? 'candle' : DEFAULTS.chart,
+          balance: parsed.balance === 'USD' ? 'USD' : DEFAULTS.balance,
         });
       })
       .catch(() => undefined) // corrupted or unavailable storage -> defaults
@@ -58,6 +62,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setTheme: (theme) => update({ theme }),
       setPalette: (palette) => update({ palette }),
       setChart: (chart) => update({ chart }),
+      setBalance: (balance) => update({ balance }),
     };
   }, [settings, ready]);
 

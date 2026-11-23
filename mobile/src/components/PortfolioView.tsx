@@ -1,16 +1,16 @@
 import { router } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
-import type { Portfolio, PortfolioPosition, PortfolioTotal } from '@/api/client';
+import type { FxRate, Portfolio, PortfolioPosition, PortfolioTotal } from '@/api/client';
 import { usePortfolio } from '@/api/hooks';
-import { amount, codeOf, displayName, pct, quantity, signedAmount, unitCost } from '@/lib/format';
+import { amount, calendarDay, codeOf, displayName, nf, pct, quantity, signedAmount, unitCost } from '@/lib/format';
 import { directionColors, RADAR_ICON, RADAR_WORD, signDirection } from '@/lib/labels';
-import { useTheme } from '@/theme/settings';
+import { type BalanceCurrency, useSettings, useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
 import { DisclaimerLine } from './Screen';
 import { PortfolioSkeleton } from './Skeleton';
-import { AppText, Badge, Notice, PrimaryButton, QueryNotice } from './ui';
+import { AppText, Badge, Notice, PrimaryButton, QueryNotice, Segmented } from './ui';
 
 const addPosition = () => router.push('/position');
 
@@ -79,30 +79,100 @@ function PositionRow({ position }: { position: PortfolioPosition }) {
   );
 }
 
-function Total({ total, main }: { total: PortfolioTotal; main: boolean }) {
+function Gain({ total, small }: { total: PortfolioTotal; small?: boolean }) {
   const t = useTheme();
   const [, color] = directionColors(t, signDirection(total.pnl));
-  const gain = `${signedAmount(total.pnl, total.currency)} · ${pct(total.pnl_ratio)}`;
-  return main ? (
+  return (
+    <AppText variant={small ? 'footnote' : 'callout'} numeric color={color} style={{ fontWeight: '600' }}>
+      {`${signedAmount(total.pnl, total.currency)} · ${pct(total.pnl_ratio)}`}
+    </AppText>
+  );
+}
+
+function MainTotal({ total }: { total: PortfolioTotal }) {
+  return (
     <View style={{ gap: 2 }}>
-      <AppText variant="caption" tone="muted">
-        Toplam değer
-      </AppText>
       <AppText variant="price" numeric numberOfLines={1} adjustsFontSizeToFit>
         {amount(total.value, total.currency)}
       </AppText>
-      <AppText variant="callout" numeric color={color} style={{ fontWeight: '600' }}>
-        {gain}
-      </AppText>
+      <Gain total={total} />
     </View>
-  ) : (
-    <View style={styles.secondTotal}>
-      <AppText variant="callout" numeric>
-        {amount(total.value, total.currency)}
+  );
+}
+
+const currencyName = (currency: string) => `${currency === 'TRY' ? 'TL' : currency} varlıklar`;
+
+function PartTotal({ total }: { total: PortfolioTotal }) {
+  return (
+    <View style={styles.part}>
+      <AppText variant="footnote" tone="secondary" style={{ flexGrow: 1 }}>
+        {currencyName(total.currency)}
       </AppText>
-      <AppText variant="footnote" numeric color={color} style={{ fontWeight: '600' }}>
-        {gain}
-      </AppText>
+      <View style={styles.partValues}>
+        <AppText variant="callout" numeric>
+          {amount(total.value, total.currency)}
+        </AppText>
+        <Gain total={total} small />
+      </View>
+    </View>
+  );
+}
+
+const BALANCES: { value: BalanceCurrency; label: string }[] = [
+  { value: 'TRY', label: 'TL' },
+  { value: 'USD', label: 'USD' },
+];
+
+function RateNote({ fx, unconverted }: { fx: FxRate; unconverted: number }) {
+  return (
+    <AppText variant="caption" tone="muted">
+      {`1 $ = ${nf(fx.rate, 4)} ₺ · ${fx.source} döviz alış, ${calendarDay(fx.date)}. Maliyet de bu kurla çevrilir; kâr/zarar kur farkını içermez.`}
+      {unconverted ? ` ${unconverted} varlık başka para biriminde, bu toplama katılmadı.` : ''}
+    </AppText>
+  );
+}
+
+function Totals({ data }: { data: Portfolio }) {
+  const { balance, setBalance } = useSettings();
+  const { totals, fx } = data;
+  const combined = data.combined.find((c) => c.currency === balance);
+  // One currency, shown in that currency: nothing is converted.
+  const converted = totals.length > 1 || totals[0]?.currency !== balance;
+  const [first, ...others] = totals;
+  if (!first) return null;
+  return (
+    <View style={{ gap: space.sm }}>
+      <View style={styles.totalHead}>
+        <AppText variant="caption" tone="muted" style={{ flex: 1 }}>
+          {combined || totals.length === 1 ? 'Toplam bakiye' : currencyName(first.currency)}
+        </AppText>
+        {combined ? <Segmented label="Toplam bakiyenin para birimi" options={BALANCES} value={balance} onChange={setBalance} /> : null}
+      </View>
+      {combined && fx ? (
+        <>
+          <MainTotal total={combined} />
+          {converted ? (
+            <>
+              {totals.map((total) => (
+                <PartTotal key={total.currency} total={total} />
+              ))}
+              <RateNote fx={fx} unconverted={data.unconverted} />
+            </>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <MainTotal total={first} />
+          {others.map((total) => (
+            <PartTotal key={total.currency} total={total} />
+          ))}
+          {converted ? (
+            <AppText variant="caption" tone="muted">
+              TCMB kuru alınamadı; tutarlar kendi para biriminde gösteriliyor.
+            </AppText>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }
@@ -110,9 +180,7 @@ function Total({ total, main }: { total: PortfolioTotal; main: boolean }) {
 function Summary({ data }: { data: Portfolio }) {
   return (
     <View style={{ gap: space.md, paddingTop: space.sm, paddingBottom: space.md }}>
-      {data.totals.map((total, i) => (
-        <Total key={total.currency} total={total} main={i === 0} />
-      ))}
+      <Totals data={data} />
       <DisclaimerLine text={data.disclaimer} />
       {data.unpriced ? (
         <Notice
@@ -177,5 +245,7 @@ const styles = StyleSheet.create({
   row: { borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 76, paddingVertical: space.lg, gap: space.sm, justifyContent: 'center' },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  secondTotal: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.md },
+  totalHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
+  part: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.md },
+  partValues: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm },
 });
