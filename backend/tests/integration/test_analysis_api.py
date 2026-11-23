@@ -100,8 +100,9 @@ def test_cached_report_and_items_scored_once(
     with _client(fake_provider, fake_llm) as c:
         first = c.get("/api/v1/assets/BIST:THYAO/analysis").json()
         second = c.get("/api/v1/assets/BIST:THYAO/analysis").json()
-        assert first["generated_at"] == second["generated_at"]  # 30 min cache
-        c.app.state.analysis_service._cache.clear()  # type: ignore[attr-defined]
+        assert first["generated_at"] == second["generated_at"]  # stored for 30 min
+        # expire the stored report (restart/expiry behaviour: test_analysis_persistence.py)
+        c.app.state.analysis_service._clock = lambda: NOW + timedelta(minutes=31)  # type: ignore[attr-defined]
         c.get("/api/v1/assets/BIST:THYAO/analysis")
     assert fake_llm.count(SentimentBatchOut) == 1  # stored sentiment is reused
     assert fake_llm.count(NarrativeOut) == 2

@@ -1023,7 +1023,7 @@ export interface components {
         };
         /**
          * WatchlistAnalysisBrief
-         * @description Latest cached short-horizon analysis, if one was generated recently (never computed here).
+         * @description Latest stored short-horizon analysis, if still valid (never computed here).
          */
         WatchlistAnalysisBrief: {
             /**

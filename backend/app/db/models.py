@@ -1,8 +1,9 @@
 """ORM models. Schema changes require an Alembic migration (backend/alembic/versions)."""
 
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Boolean, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UTCDateTime
@@ -84,3 +85,29 @@ class WatchlistItemRow(Base):
     device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
     added_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class AnalysisReportRow(Base):
+    """Every generated AnalysisReport (append-only). `payload` is the full API response; the other
+    columns are copies used for lookup and for calibrating scenario probabilities later."""
+
+    __tablename__ = "analysis_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    symbol: Mapped[str] = mapped_column(String(32))
+    horizon: Mapped[str] = mapped_column(String(16))
+    generated_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    data_as_of: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dominant_scenario: Mapped[str] = mapped_column(String(16))
+    confidence: Mapped[str] = mapped_column(String(8))
+    mode: Mapped[str] = mapped_column(String(16))
+    fallback_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    llm_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    scoring_version: Mapped[str] = mapped_column(String(32))
+    disclaimer_version: Mapped[str] = mapped_column(String(32))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+    __table_args__ = (Index("ix_analysis_reports_lookup", "symbol", "horizon", "generated_at"),)

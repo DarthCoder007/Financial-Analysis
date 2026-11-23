@@ -39,7 +39,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 ├── .gitignore
 ├── .env.example              # Tüm ortam değişkenlerinin listesi (gerçek değer YOK)
 ├── docs/
-│   ├── adr/                  # Mimari karar kayıtları (0001-veri-saglayici.md ...)
+│   ├── adr/                  # Mimari karar kayıtları (0001-persistent-analysis-reports.md ...)
 │   └── openapi.json          # Backend'den üretilen sözleşme (CI ile güncel tutulur)
 ├── backend/
 │   ├── pyproject.toml        # uv ile yönetilir
@@ -74,7 +74,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v1)
 │   │   ├── sentiment/        # rules.py (deterministik ön filtre), service.py (Haiku ile toplu skorlama)
 │   │   ├── analysis/         # scoring.py (saf, versiyonlu), facts.py (TR olgu + şablon metin),
-│   │   │                     #   narrative.py (LLM anlatı + guard), service.py (AnalysisReport)
+│   │   │                     #   narrative.py (LLM anlatı + guard), service.py (AnalysisReport),
+│   │   │                     #   repository.py (analysis_reports tablosu)
 │   │   ├── watchlist.py      # WatchlistRepository + WatchlistService
 │   │   └── db/               # SQLAlchemy 2 async modelleri (base.py: UTCDateTime), session.py
 │   ├── alembic/              # Migration'lar (async env, render_as_batch); alembic.ini backend/ içinde
@@ -95,10 +96,11 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │   ├── (tabs)/news.tsx       # Haber & KAP akışı (sonsuz kaydırma)
         │   ├── asset/[symbol].tsx    # Detay: fiyat, grafik, "Analizi oluştur", katlanır bölümler
         │   └── settings.tsx          # Modal: tema + yükseliş/düşüş paleti
-        ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts, config.ts, device.ts
-        ├── components/       # ui.tsx, charts.tsx (Sparkline, PriceChart, RSI/MACD, ScenarioBar), Icon.tsx, Screen.tsx
+        ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts, baseUrl.ts, config.ts, device.ts
+        ├── components/       # ui.tsx, charts.tsx (Sparkline, ScenarioBar, ScoreBar), PriceChart.tsx (mum/çizgi),
+        │                     #   IndicatorPanels.tsx (RSI/MACD), ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma)
         ├── theme/            # tokens.ts (yüzeyler, paletler, spacing, tipografi), settings.tsx (AsyncStorage)
-        └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik Türkçe etiketler)
+        └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf)
 ```
 
 **Katman kuralları (backend):**
@@ -142,7 +144,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Sunucu durumu | `@tanstack/react-query` | Önbellek, yeniden deneme, pull-to-refresh |
 | İstemci durumu | React context + `@react-native-async-storage/async-storage` | Ayarlar, cihaz kimliği |
 | Tip üretimi | `openapi-typescript` (npx ile sabit 7.13.0) + `openapi-fetch` + `openapi-react-query` | TS 6 peer çakışması nedeniyle devDep değil |
-| Grafikler | `react-native-svg` (kendi bileşenleri) | Çizgi + dokunarak kaydırma (scrub); mum grafik henüz yok |
+| Grafikler | `react-native-svg` (kendi bileşenleri) | Mum/çizgi, scrub, iki parmakla yakınlaştırma (`react-native-gesture-handler` 3 hook API'si) |
 | Animasyon/jest | `react-native-reanimated`, `react-native-gesture-handler` | |
 | Tema | `useColorScheme` + kendi token sistemi | Light/Dark/Sistem |
 | i18n | `i18next` + `react-i18next`, `expo-localization` | Varsayılan `tr-TR` |
@@ -229,7 +231,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   `{"symbol": "BIST:THYAO"}` (fazladan alan → 422); eklemeden önce fiyat verisi doğrulanır (yoksa 404
   `SYMBOL_NOT_FOUND`); idempotent; en fazla `WATCHLIST_MAX_ITEMS` (aşılırsa 422). DELETE idempotent. Yanıt
   `Watchlist{items: WatchlistEntry[], max_items}`; her öğe `quote` (son fiyat, `change_1d` oran, para birimi,
-  `data_as_of`) veya `quote_error` (hata kodu) ve `analysis` (yalnızca önbellekte varsa kısa ufuklu analizin baskın
+  `data_as_of`) veya `quote_error` (hata kodu) ve `analysis` (yalnızca DB'de geçerli rapor varsa kısa ufuklu analizin baskın
   senaryosu — burada analiz **hesaplanmaz**) taşır. Eklenen semboller haber takibine alınır (açılışta DB'den yüklenir).
 - Kimlik doğrulama MVP'de yok (cihaz kimliği header'ı `X-Device-Id` ile watchlist); Faz 3'te JWT/Supabase Auth.
 
@@ -393,8 +395,12 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Analiz akışı:** sembolün haberleri tazelenir + yeni haberler skorlanır (`ANALYSIS_ON_DEMAND_TIMEOUT_SECONDS`
   bütçesiyle; aşılırsa eldeki veriyle devam), skorlar hesaplanır, anlatı LLM'den (Sonnet) istenir. Guard'lar ihlal
   bulursa **1 kez** düzeltme talimatıyla yeniden denenir; ikinci ihlalde şablon metne düşülür (`guard_rejected`).
-- **Önbellek:** fiyat 15 dk, sentiment haber başına kalıcı (DB), analiz `ANALYSIS_CACHE_TTL_SECONDS` (30 dk) /
-  sembol+horizon; geçici LLM hatasıyla üretilen fallback raporlar `ANALYSIS_FALLBACK_CACHE_TTL_SECONDS` (5 dk).
+- **Önbellek/kalıcılık:** fiyat 15 dk (bellek), sentiment haber başına kalıcı (DB). Her `AnalysisReport`
+  `analysis_reports` tablosuna eklenir (migration `0003`, ADR 0001; bellek içi analiz önbelleği yok). Geçerlilik
+  `expires_at`: `ANALYSIS_CACHE_TTL_SECONDS` (30 dk), geçici LLM hatasında `ANALYSIS_FALLBACK_CACHE_TTL_SECONDS`
+  (5 dk). Farklı `scoring_version`/`disclaimer_version` veya şemaya uymayan kayıt sunulmaz; `no_api_key` /
+  `llm_disabled` raporları LLM kullanılabilir olunca yenilenir; DB hatası analizi düşürmez. Eski kayıtlar
+  `ANALYSIS_RETENTION_DAYS` (365) sonra silinir (scheduler `analysis_prune`).
 - Haberler URL + başlık hash'i ile tekilleştirilir; aynı haberin sentiment'i tekrar hesaplanmaz.
 
 ### 5.2 Haber sentiment'i (uygulandı, `app/sentiment/`)
@@ -439,7 +445,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   `BIST_ALIASES` güncellenir ve `test_news_parsing.py::test_tagger`'a örnek eklenir. **Sponsor adları:** eşleşmenin
   hemen ardından `_SPONSORSHIP_NEXT` kelimesi (basketbol, arena, ligi…) gelirse kulüp hisseleri (`_CLUB_SYMBOLS`) dışında
   etiket atılmaz ("Türk Telekom Arena" → TTKOM değil).
-- **Tablolar**: `news_items`, `news_item_symbols` (news_id, symbol, match), `fetch_state`. Şema değişikliği = yeni
+- **Tablolar**: `news_items`, `news_item_symbols` (news_id, symbol, match), `fetch_state`, `watchlist_items`,
+  `analysis_reports`. Şema değişikliği = yeni
   Alembic migration (`uv run alembic revision --autogenerate -m "..."`); bir test migration'ların modellerle eşleştiğini
   doğrular.
 
@@ -485,6 +492,11 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   kelimelik rozet (Yükseliş/Dengeli/Düşüş). Detayda önce büyük fiyat, temiz grafik ve tek paragraf özet; senaryolar,
   skorlar, teknik görünüm (destek/direnç, RSI/MACD), riskler ve haberler katlanır bölümlerde. Haber kartında başlık,
   kaynak/zaman ve nokta + kelime; model gerekçesi dokununca açılır. Sayılar `fontVariant: tabular-nums`.
+- **Fiyat grafiği:** Çizgi (varsayılan) veya mum; tercih cihazda saklanır. Yükselen mum içi boş, düşen mum dolu
+  (yön yalnızca renge bağlı değil). Mumda 1Y/5Y haftalık bar kullanır; RSI/MACD aynı aralıktan hesaplanır ve
+  "haftalık" diye etiketlenir, başlıktaki yüzdeler hep günlüktür. TEFAS'ta mum yoktur (tek NAV). Yatay sürükleme
+  veya basılı tutma = scrub, iki parmak = yakınlaştırma/kaydırma, dikey sürükleme sayfayı kaydırır. RSI ve MACD
+  grafiğin altında katlanır panellerdir; kapalıyken istek atılmaz.
 - **Sayı formatı:** `tr-TR` (`1.234,56 ₺`, `%5,23`). Tüm formatlama `src/lib/format.ts` üzerinden.
 - **Ekranlar:** Takip listesi (sparkline + günlük değişim + baskın senaryo rozeti), Varlık detayı (zaman aralığı seçici,
   mum/çizgi grafik, indikatör alt panelleri, analiz kartı, haber listesi), Haber akışı (sentiment rozetli kartlar,
@@ -546,8 +558,9 @@ npm run gen:api                           # docs/openapi.json → src/api/schema
 npm run typecheck                         # tsc --noEmit
 ```
 
-API adresi (`src/api/config.ts`): `EXPO_PUBLIC_API_URL` varsa o; yoksa web'de `<sayfa host'u>:8000`, telefonda Metro'nun
-LAN IP'si `:8000`. Telefondan erişim için backend `--host 0.0.0.0` ile çalışır; web için `CORS_ORIGINS` `http://localhost:8081` içerir.
+API adresi (`src/api/baseUrl.ts` saf kural, `config.ts` bağlama): `EXPO_PUBLIC_API_URL` varsa o; yoksa web'de
+`<sayfa host'u>:8000`, telefonda Metro'nun LAN IP'si (`hostUri`) `:8000`. Telefonda env değeri `localhost`/`127.0.0.1` ise
+host otomatik olarak LAN IP'siyle değiştirilir. `--tunnel` modunda LAN IP'si yoktur: env değeri zorunludur. Telefondan erişim için backend `--host 0.0.0.0` ile çalışır; web için `CORS_ORIGINS` `http://localhost:8081` içerir.
 
 ---
 
@@ -574,11 +587,12 @@ SENTIMENT_ENABLED=true
 SENTIMENT_POLL_MINUTES=5
 ANALYSIS_LLM_ENABLED=true
 ANALYSIS_CACHE_TTL_SECONDS=1800
+ANALYSIS_RETENTION_DAYS=365
 WATCHLIST_MAX_ITEMS=50
 EODHD_API_KEY=
 # tam liste ve açıklamalar: .env.example
 # mobile
-EXPO_PUBLIC_API_URL=http://localhost:8000
+EXPO_PUBLIC_API_URL=             # boş: LAN IP'si otomatik; yalnızca uzak backend için (mobile/.env)
 ```
 
 ---
@@ -597,10 +611,8 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (checkpoint)
 
-- **Durum:** Faz 2 Adım A (`/assets/search`, sponsor etiketi düzeltmesi + test, `docs/openapi.json`) ve Adım B (Expo
-  uygulaması) tamamlandı; `tsc` temiz, backend 197 test geçiyor, web'de canlı backend ile uçtan uca doğrulandı.
-- **Hazır dosyalar:** `backend/app/search.py`, `backend/app/api/v1/search.py`, `backend/app/schemas/search.py`,
-  `backend/app/data/tefas_funds.json`, `backend/app/news/tagger.py`, `backend/tests/integration/test_search_api.py`;
-  `mobile/src/` altındaki tüm ekranlar (takip+arama, haberler, detay+analiz, ayarlar), `api/`, `theme/`, `components/`, `lib/`.
-- **Sonraki adım:** Expo Go ile fiziksel telefonda test (güvenlik duvarı 8000 portu); ardından mum grafik + kaydırma,
-  analiz önbelleğini kalıcı hale getirme (DB) ve şablondan kalan `mobile/LICENSE`/`README.md` temizliği.
+- **Durum:** Faz 2 Adım C tamamlandı: interaktif mum/çizgi grafik + katlanır RSI/MACD, kalıcı `analysis_reports`
+  (migration `0003`), telefonda otomatik LAN adresi, `mobile/` şablon dosyaları silindi. `tsc` temiz, backend 208 test
+  geçiyor; web'de (mobil görünüm, koyu + açık) canlı backend ile, iOS/Android paketleri derlenerek doğrulandı.
+- **Sonraki adım:** Expo Go ile **fiziksel telefonda** deneme (jestler gerçek cihazda henüz denenmedi); ardından
+  `/assets/{symbol}` uç noktası, i18n dosyaları ve mobil test altyapısı (`jest-expo`).

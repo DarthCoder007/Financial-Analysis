@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
-import { $api, fetchClient, type PriceRange, type Watchlist } from './client';
+import { $api, fetchClient, type PriceInterval, type PriceRange, type Watchlist } from './client';
 import { useDeviceId } from './device';
 
 const WATCHLIST_KEY = ['get', '/api/v1/watchlist'] as const;
@@ -69,25 +69,25 @@ export function useAssetSearch(query: string) {
   );
 }
 
-export function usePrices(symbol: string, range: PriceRange) {
+export function usePrices(symbol: string, range: PriceRange, interval: PriceInterval = '1d', enabled = true) {
   return $api.useQuery(
     'get',
     '/api/v1/assets/{symbol}/prices',
-    { params: { path: { symbol }, query: { interval: '1d', range } } },
-    { staleTime: 5 * 60_000, placeholderData: keepPreviousData },
-  );
-}
-
-export function useIndicators(symbol: string, range: PriceRange, enabled: boolean) {
-  return $api.useQuery(
-    'get',
-    '/api/v1/assets/{symbol}/indicators',
-    { params: { path: { symbol }, query: { interval: '1d', range, set: 'rsi14,macd' } } },
+    { params: { path: { symbol }, query: { interval, range } } },
     { enabled, staleTime: 5 * 60_000, placeholderData: keepPreviousData },
   );
 }
 
-/** Runs the live analysis (10–30 s on a cold cache, then cached 30 min server-side). */
+export function useIndicators(symbol: string, range: PriceRange, interval: PriceInterval, enabled: boolean) {
+  return $api.useQuery(
+    'get',
+    '/api/v1/assets/{symbol}/indicators',
+    { params: { path: { symbol }, query: { interval, range, set: 'rsi14,macd' } } },
+    { enabled, staleTime: 5 * 60_000, placeholderData: keepPreviousData },
+  );
+}
+
+/** Runs the live analysis (10–30 s on a cold cache, then stored and reused for 30 min server-side). */
 export function useAnalysis(symbol: string, enabled: boolean) {
   return $api.useQuery(
     'get',

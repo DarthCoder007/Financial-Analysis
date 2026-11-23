@@ -18,7 +18,7 @@ class WatchlistQuote(StrictModel):
 
 
 class WatchlistAnalysisBrief(StrictModel):
-    """Latest cached short-horizon analysis, if one was generated recently (never computed here)."""
+    """Latest stored short-horizon analysis, if still valid (never computed here)."""
 
     dominant_scenario: Literal["bullish", "base", "bearish"]
     probability: float

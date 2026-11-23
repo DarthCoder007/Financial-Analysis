@@ -4,11 +4,12 @@ composite -> scenario probabilities (code), then narrative (LLM, guarded) or tem
 
 import asyncio
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import structlog
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.analysis.facts import (
     FactInputs,
@@ -19,6 +20,7 @@ from app.analysis.facts import (
     template_narrative,
 )
 from app.analysis.narrative import GuardRejectedError, Headline, render_context, write_narrative
+from app.analysis.repository import AnalysisRepository
 from app.analysis.scoring import (
     SCENARIOS,
     SCORING_VERSION,
@@ -95,12 +97,6 @@ def display_decimals(price_kind: str, close: float | None, data_decimals: int) -
     return 4 if close is not None and abs(close) < 1 else 2
 
 
-@dataclass(slots=True)
-class _CacheEntry:
-    report: AnalysisReport
-    expires_at: datetime
-
-
 class AnalysisService:
     def __init__(
         self,
@@ -108,6 +104,7 @@ class AnalysisService:
         prices: PriceService,
         news: NewsService,
         news_repo: NewsRepository,
+        reports: AnalysisRepository,
         sentiment: SentimentService,
         llm: StructuredLLM | None,
         settings: Settings,
@@ -116,38 +113,68 @@ class AnalysisService:
         self._prices = prices
         self._news = news
         self._repo = news_repo
+        self._reports = reports
         self._sentiment = sentiment
         self._llm = llm
         self._settings = settings
         self._clock = clock
-        self._cache: dict[tuple[str, str], _CacheEntry] = {}
         self._locks: dict[tuple[str, str], asyncio.Lock] = {}
 
-    # ── cache ────────────────────────────────────────────
-    def peek(self, symbol: str, horizon: Horizon = Horizon.SHORT) -> AnalysisReport | None:
-        entry = self._cache.get((symbol, horizon.value))
-        if entry and entry.expires_at > self._clock():
-            return entry.report
-        return None
+    # ── stored reports ───────────────────────────────────
+    async def current_reports(
+        self, symbols: Sequence[str], horizon: Horizon = Horizon.SHORT
+    ) -> dict[str, AnalysisReport]:
+        """Still-valid stored reports by canonical symbol; never computes one."""
+        try:
+            reports = await self._reports.current(
+                symbols,
+                horizon,
+                now=self._clock(),
+                scoring_version=SCORING_VERSION,
+                disclaimer_version=DISCLAIMER_VERSION,
+            )
+        except SQLAlchemyError:
+            log.exception("analysis_load_failed")
+            return {}
+        if self._llm is not None and self._settings.analysis_llm_enabled:
+            # The LLM has been configured since: do not keep serving template text.
+            return {
+                s: r
+                for s, r in reports.items()
+                if r.fallback_reason not in ("no_api_key", "llm_disabled")
+            }
+        return reports
 
     async def get_report(self, symbol: Symbol, horizon: Horizon) -> AnalysisReport:
         key = (symbol.canonical, horizon.value)
-        if (hit := self.peek(symbol.canonical, horizon)) is not None:
+        if (hit := await self._stored(symbol, horizon)) is not None:
             return hit
         lock = self._locks.setdefault(key, asyncio.Lock())
         async with lock:
-            if (hit := self.peek(symbol.canonical, horizon)) is not None:
+            if (hit := await self._stored(symbol, horizon)) is not None:
                 return hit
             report = await self._build(symbol, horizon)
-            transient = report.fallback_reason in ("llm_error", "refusal", "guard_rejected")
-            ttl = (
-                self._settings.analysis_fallback_cache_ttl_seconds
-                if transient
-                else self._settings.analysis_cache_ttl_seconds
-            )
-            if ttl > 0:
-                self._cache[key] = _CacheEntry(report, self._clock() + timedelta(seconds=ttl))
+            await self._store(report)
             return report
+
+    async def prune(self) -> int:
+        days = self._settings.analysis_retention_days
+        return await self._reports.prune(self._clock() - timedelta(days=days))
+
+    async def _stored(self, symbol: Symbol, horizon: Horizon) -> AnalysisReport | None:
+        return (await self.current_reports([symbol.canonical], horizon)).get(symbol.canonical)
+
+    async def _store(self, report: AnalysisReport) -> None:
+        transient = report.fallback_reason in ("llm_error", "refusal", "guard_rejected")
+        ttl = (
+            self._settings.analysis_fallback_cache_ttl_seconds
+            if transient
+            else self._settings.analysis_cache_ttl_seconds
+        )
+        try:
+            await self._reports.add(report, expires_at=self._clock() + timedelta(seconds=ttl))
+        except SQLAlchemyError:  # the caller still gets the report
+            log.exception("analysis_store_failed", symbol=report.symbol)
 
     # ── build ────────────────────────────────────────────
     async def _build(self, symbol: Symbol, horizon: Horizon) -> AnalysisReport:

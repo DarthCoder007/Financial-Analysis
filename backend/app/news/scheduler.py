@@ -11,6 +11,7 @@ from typing import Any
 import structlog
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from app.analysis.service import AnalysisService
 from app.core.config import Settings
 from app.news.service import NewsService
 from app.sentiment.service import SentimentService
@@ -29,7 +30,10 @@ def _safe(name: str, fn: Callable[[], Awaitable[Any]]) -> Callable[[], Awaitable
 
 
 def build_scheduler(
-    service: NewsService, settings: Settings, sentiment: SentimentService | None = None
+    service: NewsService,
+    settings: Settings,
+    sentiment: SentimentService | None = None,
+    analysis: AnalysisService | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -71,5 +75,13 @@ def build_scheduler(
             minutes=settings.sentiment_poll_minutes,
             next_run_time=now + timedelta(seconds=60),
             id="news_sentiment",
+        )
+    if analysis is not None:
+        scheduler.add_job(
+            _safe("analysis_prune", analysis.prune),
+            "interval",
+            hours=24,
+            next_run_time=now + timedelta(minutes=3),
+            id="analysis_prune",
         )
     return scheduler

@@ -76,7 +76,10 @@ class Settings(BaseSettings):
     # ── Analysis ─────────────────────────────────────────
     analysis_cache_ttl_seconds: int = Field(default=1800, ge=0)
     analysis_fallback_cache_ttl_seconds: int = Field(
-        default=300, ge=0, description="Shorter TTL for reports produced without the LLM."
+        default=300, ge=0, description="Shorter TTL when the LLM failed temporarily."
+    )
+    analysis_retention_days: int = Field(
+        default=365, ge=7, description="Stored analysis reports older than this are deleted."
     )
     analysis_llm_enabled: bool = True
     analysis_on_demand_timeout_seconds: float = Field(

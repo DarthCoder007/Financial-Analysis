@@ -6,13 +6,15 @@ import { buildTheme, type PaletteName, type Theme, type ThemePreference } from '
 
 const STORAGE_KEY = 'finance.settings.v1';
 
-type Settings = { theme: ThemePreference; palette: PaletteName };
-const DEFAULTS: Settings = { theme: 'dark', palette: 'greenRed' };
+export type ChartPreference = 'line' | 'candle';
+type Settings = { theme: ThemePreference; palette: PaletteName; chart: ChartPreference };
+const DEFAULTS: Settings = { theme: 'dark', palette: 'greenRed', chart: 'line' };
 
 type SettingsContextValue = Settings & {
   ready: boolean;
   setTheme: (theme: ThemePreference) => void;
   setPalette: (palette: PaletteName) => void;
+  setChart: (chart: ChartPreference) => void;
 };
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -36,6 +38,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
             ? (parsed.theme as ThemePreference)
             : DEFAULTS.theme,
           palette: parsed.palette === 'blueOrange' ? 'blueOrange' : 'greenRed',
+          chart: parsed.chart === 'candle' ? 'candle' : DEFAULTS.chart,
         });
       })
       .catch(() => undefined) // corrupted or unavailable storage -> defaults
@@ -54,6 +57,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       ready,
       setTheme: (theme) => update({ theme }),
       setPalette: (palette) => update({ palette }),
+      setChart: (chart) => update({ chart }),
     };
   }, [settings, ready]);
 

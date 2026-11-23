@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { $api, type AnalysisReport, errorMessage, type PriceRange } from '@/api/client';
+import { $api, type AnalysisReport, errorMessage, type PriceInterval, type PriceRange } from '@/api/client';
 import {
   useAddToWatchlist,
   useAnalysis,
@@ -12,10 +12,13 @@ import {
   useRemoveFromWatchlist,
   useWatchlist,
 } from '@/api/hooks';
-import { MacdPanel, PriceChart, RsiPanel, ScenarioBar, ScoreBar } from '@/components/charts';
+import { ScenarioBar, ScoreBar } from '@/components/charts';
 import { Icon } from '@/components/Icon';
+import { MacdPanel, RsiPanel } from '@/components/IndicatorPanels';
+import { type ChartKind, PriceChart } from '@/components/PriceChart';
 import { Disclaimer, Screen } from '@/components/Screen';
 import { AppText, Card, Collapsible, Dot, IconButton, PrimaryButton, Segmented } from '@/components/ui';
+import { useChartView } from '@/components/useChartView';
 import { codeOf, displayName, marketOf, money, nf, pct, priceDecimals, shortDate, signed } from '@/lib/format';
 import {
   CONFIDENCE_WORD,
@@ -27,7 +30,7 @@ import {
   TREND_WORD,
   VOLATILITY_WORD,
 } from '@/lib/labels';
-import { useTheme } from '@/theme/settings';
+import { useSettings, useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
 const RANGES: { value: PriceRange; label: string }[] = [
@@ -38,7 +41,15 @@ const RANGES: { value: PriceRange; label: string }[] = [
   { value: '5y', label: '5Y' },
 ];
 
+/** Daily candles are unreadable beyond ~6 months on a phone, so longer ranges use weekly bars. */
+const WEEKLY_CANDLES: readonly PriceRange[] = ['1y', '5y'];
+const CHART_HEIGHT = 220;
+
 type Section = 'scenarios' | 'scores' | 'technical' | 'risks' | 'drivers';
+
+function rsiZone(v: number): string {
+  return v >= 70 ? 'aşırı alım bölgesi' : v <= 30 ? 'aşırı satım bölgesi' : 'nötr bölge';
+}
 
 function scenarioDirection(kind: 'bullish' | 'base' | 'bearish') {
   return kind === 'base' ? 'neutral' : kind;
@@ -194,6 +205,17 @@ function AnalysisBody({
   );
 }
 
+function PanelState({ state }: { state: string }) {
+  const t = useTheme();
+  return state === 'loading' ? (
+    <ActivityIndicator color={t.textSecondary} />
+  ) : (
+    <AppText variant="footnote" color={t.downText}>
+      {state}
+    </AppText>
+  );
+}
+
 export default function AssetScreen() {
   const t = useTheme();
   const { symbol: raw } = useLocalSearchParams<{ symbol: string }>();
@@ -202,7 +224,7 @@ export default function AssetScreen() {
   const code = codeOf(symbol);
 
   const [range, setRange] = useState<PriceRange>('3mo');
-  const [scrub, setScrub] = useState<number | null>(null);
+  const [panels, setPanels] = useState({ rsi: false, macd: false });
   const [open, setOpen] = useState<Section | null>(null);
   const [requested, setRequested] = useState(false);
 
@@ -214,8 +236,15 @@ export default function AssetScreen() {
   const invalidateWatchlist = useInvalidateWatchlist();
 
   const prices = usePrices(symbol, range);
-  const bars = useMemo(() => prices.data?.bars ?? [], [prices.data]);
-  const closes = useMemo(() => bars.map((b) => b.c), [bars]);
+  const isNav = prices.data?.provenance.price_kind === 'nav' || market === 'TEFAS';
+  const { chart, setChart } = useSettings();
+  const kind: ChartKind = isNav ? 'line' : chart; // a fund has one price per day: no candles
+  const interval: PriceInterval = kind === 'candle' && WEEKLY_CANDLES.includes(range) ? '1wk' : '1d';
+  const weekly = usePrices(symbol, range, '1wk', interval === '1wk');
+  const series = interval === '1wk' ? weekly : prices;
+  const bars = useMemo(() => series.data?.bars ?? [], [series.data]);
+  const view = useChartView(bars, `${symbol}|${range}|${interval}`);
+  const { scrub } = view.control;
 
   // A cached brief on the watchlist means the server already has the report: load it right away.
   const hasBrief = !!entry?.analysis;
@@ -227,41 +256,55 @@ export default function AssetScreen() {
   }, [analysis.isSuccess]);
 
   const disclaimer = $api.useQuery('get', '/api/v1/meta/disclaimer', { params: { query: { lang: 'tr' } } }, { staleTime: Infinity });
-  const indicators = useIndicators(symbol, range, open === 'technical');
+  const indicators = useIndicators(symbol, range, interval, panels.rsi || panels.macd);
 
-  const aligned = useMemo(() => {
+  const indicatorMaps = useMemo(() => {
     const rsi = new Map<string, number | null>();
     const macd = new Map<string, { macd: number | null; signal: number | null; hist: number | null }>();
     for (const s of indicators.data?.series ?? []) {
       if (s.kind === 'line' && s.key === 'rsi14') s.points.forEach((p) => rsi.set(p.t, p.value));
       if (s.kind === 'macd') s.points.forEach((p) => macd.set(p.t, p));
     }
+    return { rsi, macd };
+  }, [indicators.data]);
+  const aligned = useMemo(() => {
+    const { rsi, macd } = indicatorMaps;
     return {
-      rsi: bars.map((b) => rsi.get(b.t) ?? null),
-      macd: bars.map((b) => macd.get(b.t)?.macd ?? null),
-      signal: bars.map((b) => macd.get(b.t)?.signal ?? null),
-      hist: bars.map((b) => macd.get(b.t)?.hist ?? null),
+      rsi: view.bars.map((b) => rsi.get(b.t) ?? null),
+      macd: view.bars.map((b) => macd.get(b.t)?.macd ?? null),
+      signal: view.bars.map((b) => macd.get(b.t)?.signal ?? null),
+      hist: view.bars.map((b) => macd.get(b.t)?.hist ?? null),
     };
-  }, [indicators.data, bars]);
+  }, [indicatorMaps, view.bars]);
 
-  const last = bars[bars.length - 1];
-  const prev = bars[bars.length - 2];
-  const focus = scrub !== null ? bars[scrub] : last;
+  // The header always compares daily closes, whatever the candles show.
+  const daily = prices.data?.bars ?? [];
+  const last = daily[daily.length - 1];
+  const prev = daily[daily.length - 2];
+  const focus = scrub !== null ? (view.bars[scrub] ?? last) : last;
+  // Readouts follow the finger, otherwise the newest bar (even when it is zoomed out of view).
+  const candle = scrub !== null ? view.bars[scrub] : bars[bars.length - 1];
   const dayChange = last && prev ? last.c / prev.c - 1 : null;
-  const first = bars[0];
+  const first = daily[0];
   const rangeChange = first && focus ? focus.c / first.c - 1 : null;
   const currency = prices.data?.currency ?? null;
   const name = displayName(prices.data?.name ?? entry?.name, code);
-  const isNav = prices.data?.provenance.price_kind === 'nav';
   const [, dayColor] = directionColors(t, signDirection(scrub !== null ? rangeChange : dayChange));
 
-  const levels =
-    open === 'technical' && report
-      ? [
-          ...report.technical_summary.key_levels.support.map((value) => ({ value, kind: 'support' as const })),
-          ...report.technical_summary.key_levels.resistance.map((value) => ({ value, kind: 'resistance' as const })),
-        ]
-      : [];
+  const levels = useMemo(() => {
+    if (open !== 'technical' || !report) return [];
+    const { support, resistance } = report.technical_summary.key_levels;
+    return [
+      ...support.map((value) => ({ value, kind: 'support' as const })),
+      ...resistance.map((value) => ({ value, kind: 'resistance' as const })),
+    ];
+  }, [open, report]);
+  const weeklyLabel = interval === '1wk' ? ' · haftalık' : '';
+  const rsiNow = candle ? (indicatorMaps.rsi.get(candle.t) ?? null) : null;
+  const macdNow = candle ? indicatorMaps.macd.get(candle.t) : undefined;
+  const macdDecimals = isNav ? 5 : 2;
+  const panelState = indicators.error ? errorMessage(indicators.error) : indicators.isFetching && !indicators.data ? 'loading' : null;
+  const price = (v: number) => nf(v, priceDecimals(market, v));
 
   const technical = report ? (
     <View style={{ gap: space.md }}>
@@ -288,22 +331,8 @@ export default function AssetScreen() {
         </View>
       </View>
       <AppText variant="caption" tone="muted">
-        Seviyeler grafikte kesik çizgiyle gösterilir. Göstergeler fiyat grafiğiyle birlikte kaydırılır.
+        Seviyeler grafikte kesik çizgiyle gösterilir.
       </AppText>
-      {indicators.isPending ? (
-        <ActivityIndicator color={t.textSecondary} />
-      ) : (
-        <>
-          <AppText variant="footnote" tone="secondary" numeric>
-            RSI(14) {nf((scrub !== null ? aligned.rsi[scrub] : aligned.rsi[aligned.rsi.length - 1]) ?? null, 1)}
-          </AppText>
-          <RsiPanel values={aligned.rsi} scrub={scrub} onScrub={setScrub} />
-          <AppText variant="footnote" tone="secondary" numeric>
-            MACD {nf((scrub !== null ? aligned.macd[scrub] : aligned.macd[aligned.macd.length - 1]) ?? null, isNav ? 5 : 2)}
-          </AppText>
-          <MacdPanel macd={aligned.macd} signal={aligned.signal} hist={aligned.hist} scrub={scrub} onScrub={setScrub} />
-        </>
-      )}
     </View>
   ) : null;
 
@@ -325,7 +354,7 @@ export default function AssetScreen() {
         />
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxxl }} scrollEnabled={scrub === null}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.xxxl }} scrollEnabled={!view.interacting}>
         <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, gap: 4 }}>
           {prices.isPending ? (
             <ActivityIndicator style={{ alignSelf: 'flex-start', marginVertical: space.lg }} color={t.textSecondary} />
@@ -340,7 +369,7 @@ export default function AssetScreen() {
               </AppText>
               <AppText variant="callout" numeric color={dayColor}>
                 {scrub !== null && focus
-                  ? `${pct(rangeChange)} · ${shortDate(focus.t)}`
+                  ? `${pct(rangeChange)} · ${shortDate(focus.t)}${interval === '1wk' ? ' haftası' : ''}`
                   : `${pct(dayChange)} bugün · ${pct(rangeChange)} ${RANGES.find((r) => r.value === range)?.label}`}
               </AppText>
               <AppText variant="caption" tone="muted">
@@ -351,16 +380,112 @@ export default function AssetScreen() {
           )}
         </View>
 
-        <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl, gap: space.lg }}>
-          <PriceChart
-            closes={closes}
-            levels={levels}
-            scrub={scrub}
-            onScrub={setScrub}
-            accessibilityLabel={`${code} fiyat grafiği, ${RANGES.find((r) => r.value === range)?.label}`}
-          />
-          <View style={{ alignItems: 'center' }}>
-            <Segmented label="Zaman aralığı" options={RANGES} value={range} onChange={(v) => { setScrub(null); setRange(v); }} />
+        <View style={{ paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.md }}>
+          {kind === 'candle' ? (
+            <View
+              style={styles.ohlc}
+              accessible
+              accessibilityLabel={
+                candle
+                  ? `Açılış ${price(candle.o)}, en yüksek ${price(candle.h)}, en düşük ${price(candle.l)}, kapanış ${price(candle.c)}`
+                  : undefined
+              }>
+              {candle
+                ? ([['A', candle.o], ['Y', candle.h], ['D', candle.l], ['K', candle.c]] as const).map(([label, v]) => (
+                    <AppText key={label} variant="caption" tone="secondary" numeric>
+                      <AppText variant="caption" tone="muted">{`${label} `}</AppText>
+                      {price(v)}
+                    </AppText>
+                  ))
+                : null}
+            </View>
+          ) : null}
+          {view.bars.length ? (
+            <PriceChart
+              bars={view.bars}
+              kind={kind}
+              height={CHART_HEIGHT}
+              levels={levels}
+              control={view.control}
+              accessibilityLabel={`${code} ${kind === 'candle' ? 'mum' : 'çizgi'} grafiği, ${RANGES.find((r) => r.value === range)?.label}${weeklyLabel}`}
+            />
+          ) : (
+            <View style={styles.chartState}>
+              {series.error && !prices.error ? (
+                <AppText variant="footnote" color={t.downText}>
+                  {errorMessage(series.error)}
+                </AppText>
+              ) : series.isFetching ? (
+                <ActivityIndicator color={t.textSecondary} />
+              ) : null}
+            </View>
+          )}
+          <View style={styles.axis}>
+            <AppText variant="caption" tone="muted" numeric>
+              {view.bars[0] ? shortDate(view.bars[0].t) : ''}
+            </AppText>
+            {view.zoomed ? (
+              <Pressable onPress={view.reset} accessibilityRole="button" accessibilityLabel="Yakınlaştırmayı sıfırla" hitSlop={14}>
+                <AppText variant="caption" tone="secondary">
+                  Tümünü göster
+                </AppText>
+              </Pressable>
+            ) : weeklyLabel ? (
+              <AppText variant="caption" tone="muted">
+                Haftalık mum
+              </AppText>
+            ) : null}
+            <AppText variant="caption" tone="muted" numeric>
+              {view.bars.length ? shortDate(view.bars[view.bars.length - 1]?.t ?? '') : ''}
+            </AppText>
+          </View>
+          <View style={styles.controls}>
+            <Segmented label="Zaman aralığı" options={RANGES} value={range} onChange={setRange} />
+            {isNav ? null : (
+              <IconButton
+                icon={kind === 'candle' ? 'chart' : 'candles'}
+                label={kind === 'candle' ? 'Çizgi grafiğe geç' : 'Mum grafiğe geç'}
+                onPress={() => setChart(kind === 'candle' ? 'line' : 'candle')}
+              />
+            )}
+          </View>
+          <View>
+            <Collapsible
+              title="RSI"
+              hint={panels.rsi && rsiNow !== null ? `${nf(rsiNow, 1)} · ${rsiZone(rsiNow)}${weeklyLabel}` : `Aşırı alım / satım · 14${weeklyLabel}`}
+              open={panels.rsi}
+              onToggle={() => setPanels((p) => ({ ...p, rsi: !p.rsi }))}>
+              {panelState === null ? (
+                <>
+                  <RsiPanel values={aligned.rsi} control={view.control} />
+                  <AppText variant="caption" tone="muted">
+                    Kesikli çizgiler 70 (aşırı alım) ve 30 (aşırı satım)
+                  </AppText>
+                </>
+              ) : (
+                <PanelState state={panelState} />
+              )}
+            </Collapsible>
+            <Collapsible
+              title="MACD"
+              hint={
+                panels.macd && typeof macdNow?.macd === 'number'
+                  ? `${signed(macdNow.macd, macdDecimals)} · sinyal ${signed(macdNow.signal, macdDecimals)}${weeklyLabel}`
+                  : `Momentum · 12/26/9${weeklyLabel}`
+              }
+              open={panels.macd}
+              onToggle={() => setPanels((p) => ({ ...p, macd: !p.macd }))}>
+              {panelState === null ? (
+                <>
+                  <MacdPanel macd={aligned.macd} signal={aligned.signal} hist={aligned.hist} control={view.control} />
+                  <AppText variant="caption" tone="muted">
+                    Düz çizgi MACD · kesikli çizgi sinyal · çubuklar fark
+                  </AppText>
+                </>
+              ) : (
+                <PanelState state={panelState} />
+              )}
+            </Collapsible>
           </View>
         </View>
 
@@ -400,4 +525,8 @@ export default function AssetScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs, height: 56, gap: space.xs },
+  ohlc: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, minHeight: 16 },
+  chartState: { height: CHART_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  axis: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  controls: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.sm },
 });

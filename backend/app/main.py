@@ -9,6 +9,7 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.analysis.repository import AnalysisRepository
 from app.analysis.service import AnalysisService
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
@@ -89,6 +90,7 @@ def create_app(
         prices=price_service,
         news=news_service,
         news_repo=news_repo,
+        reports=AnalysisRepository(sessionmaker),
         sentiment=sentiment_service,
         llm=llm_client,
         settings=settings,
@@ -112,7 +114,7 @@ def create_app(
                 news_service.track(parse_symbol(raw))
         scheduler = None
         if settings.scheduler_enabled:
-            scheduler = build_scheduler(news_service, settings, sentiment_service)
+            scheduler = build_scheduler(news_service, settings, sentiment_service, analysis_service)
             scheduler.start()
             app.state.scheduler = scheduler
             log.info("scheduler_started", jobs=[j.id for j in scheduler.get_jobs()])

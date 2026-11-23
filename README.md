@@ -1,7 +1,7 @@
 # finance-app
 
 AI-assisted stock (BIST, US) and fund (TEFAS) analysis: market data, technical indicators,
-news sentiment and structured BUY/HOLD/SELL scenarios.
+news sentiment and structured bullish/base/bearish scenarios.
 
 > Analytical outputs are algorithmic scenarios, **not investment advice**.
 
@@ -29,4 +29,9 @@ GET /api/v1/assets/NASDAQ:AAPL/indicators?interval=1d&range=6mo&set=rsi14,macd,b
 
 ## Mobile
 
-Coming in Faz 2 (Expo + TypeScript).
+```bash
+cd backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000   # reachable from a phone
+cd mobile && npm install && npx expo start --lan                       # scan the QR code with Expo Go
+```
+
+The phone must be on the same Wi-Fi; the API address is derived from Metro's LAN IP.

@@ -1,4 +1,4 @@
-"""Per-device watchlist (table watchlist_items) with quote and cached-analysis enrichment."""
+"""Per-device watchlist (table watchlist_items) with quote and stored-analysis enrichment."""
 
 import asyncio
 import math
@@ -14,7 +14,6 @@ from app.db.models import WatchlistItemRow
 from app.domain.symbols import Symbol, parse_symbol
 from app.news.service import NewsService
 from app.providers.base import PriceFrame
-from app.schemas.analysis import Horizon
 from app.schemas.common import Interval
 from app.schemas.watchlist import (
     Watchlist,
@@ -87,13 +86,14 @@ class WatchlistService:
 
     async def get(self, device_id: str) -> Watchlist:
         rows = await self._repo.list_items(device_id)
+        reports = await self._analysis.current_reports([r.symbol for r in rows])
         sem = asyncio.Semaphore(QUOTE_CONCURRENCY)
 
         async def entry(row: WatchlistItemRow) -> WatchlistEntry:
             symbol = parse_symbol(row.symbol)
             async with sem:
                 name, quote, error = await self._quote(symbol)
-            report = self._analysis.peek(symbol.canonical, Horizon.SHORT)
+            report = reports.get(symbol.canonical)
             brief = None
             if report is not None:
                 top = max(report.scenarios, key=lambda s: s.probability)
