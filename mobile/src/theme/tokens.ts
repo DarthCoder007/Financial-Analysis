@@ -24,6 +24,8 @@ type Surface = {
   warnText: string;
   skeleton: string;
   shadow: string;
+  /** Parts of a whole, largest first: one hue, so that no part looks good or bad. */
+  shares: readonly string[];
 };
 
 type Direction = { up: string; down: string; upText: string; downText: string };
@@ -44,6 +46,7 @@ const SURFACES: Record<ColorMode, Surface> = {
     warnText: '#F0C274',
     skeleton: '#2C323D',
     shadow: 'rgba(0,0,0,0.4)',
+    shares: ['#D5DEED', '#AFBFD9', '#889CC0', '#6880A8', '#50678D'],
   },
   light: {
     bg: '#F6F7F9',
@@ -60,6 +63,7 @@ const SURFACES: Record<ColorMode, Surface> = {
     warnText: '#855800',
     skeleton: '#E4E7EC',
     shadow: 'rgba(16,19,24,0.16)',
+    shares: ['#1B355C', '#3A5785', '#5C7BAB', '#7D99C4', '#9BB1D4'],
   },
 };
 

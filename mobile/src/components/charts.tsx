@@ -21,8 +21,8 @@ export function Sparkline({ values, width = 64, height = 28 }: { values: number[
   );
 }
 
-/** Scenario distribution: three segments with 2px gaps, widths = probabilities (sum 100%). */
-export function ScenarioBar({ parts }: { parts: { key: string; value: number; color: string }[] }) {
+/** Parts of a whole (scenarios, fund allocation): segments with 2px gaps, widths = shares. */
+export function ShareBar({ parts }: { parts: { key: string; value: number; color: string }[] }) {
   return (
     <View style={{ flexDirection: 'row', gap: 2, height: 10 }} aria-hidden>
       {parts.map((p, i) => (

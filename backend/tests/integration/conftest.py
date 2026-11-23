@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +14,7 @@ from app.news.collectors.kap import COMPANIES_URL, DISCLOSURES_URL
 from app.news.sources import GENERAL_FEEDS
 from app.providers.isyatirim import MIN_COMPANIES, PAGE_URL
 from app.providers.tcmb import RATES_URL
-from app.providers.tefas_provider import PRICE_URL
+from app.providers.tefas_provider import FUND_PAGE_URL, PRICE_URL
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 NOW = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -45,6 +45,27 @@ def isyatirim_page() -> str:
     return page
 
 
+def fund_page() -> str:
+    """TEFAS' page of AFT, reduced to the parts that carry its data."""
+    return (FIXTURES / "tefas_aft_page.html").read_text(encoding="utf-8")
+
+
+ARCHIVE_REGEX = r"https://www\.tcmb\.gov\.tr/kurlar/\d{6}/\d{8}\.xml"
+
+
+def tcmb_xml(day: date, rate: float) -> bytes:
+    xml = (FIXTURES / "tcmb_today.xml").read_bytes()
+    xml = xml.replace(b'Tarih="20.11.2026"', f'Tarih="{day:%d.%m.%Y}"'.encode())
+    return xml.replace(b"50.4028", str(rate).encode())
+
+
+def tcmb_archive(request: httpx.Request) -> httpx.Response:
+    """USD/TRY 51 in November, 50 in the months before."""
+    name = request.url.path.rsplit("/", 1)[1]
+    day = date(int(name[4:8]), int(name[2:4]), int(name[:2]))
+    return httpx.Response(200, content=tcmb_xml(day, 51.0 if day.month == 11 else 50.0))
+
+
 @pytest.fixture
 def mocked() -> Iterator[respx.MockRouter]:
     with respx.mock(assert_all_called=False) as router:
@@ -71,5 +92,7 @@ def mocked() -> Iterator[respx.MockRouter]:
         router.get(RATES_URL).mock(
             return_value=httpx.Response(200, content=(FIXTURES / "tcmb_today.xml").read_bytes())
         )
+        router.get(url__regex=ARCHIVE_REGEX).mock(side_effect=tcmb_archive)
+        router.get(FUND_PAGE_URL + "AFT").mock(return_value=httpx.Response(200, text=fund_page()))
         router.get(PAGE_URL).mock(return_value=httpx.Response(200, text=isyatirim_page()))
         yield router

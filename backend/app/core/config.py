@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     fundamentals_cache_ttl_seconds: int = Field(
         default=6 * 3600, ge=600, description="Key figures of BIST companies (previous close)."
     )
+    fund_profile_cache_ttl_seconds: int = Field(
+        default=6 * 3600, ge=600, description="TEFAS fund pages (allocation, size, risk value)."
+    )
 
     # ── Outbound HTTP (TEFAS, KAP, RSS, TCMB, İş Yatırım) ─
     http_user_agent: str = "Mozilla/5.0 (compatible; finance-app/0.2; +research)"

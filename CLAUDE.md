@@ -52,7 +52,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   ├── app/
 │   │   ├── main.py           # FastAPI app factory, router kayıtları
 │   │   ├── core/             # config (pydantic-settings), logging, errors, disclaimer, cache, rate_limit
-│   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, radar, portfolio, alerts, price_alerts, digest, backup, fundamentals, health, meta
+│   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, radar, portfolio, alerts, price_alerts, digest, backup, fundamentals, funds, health, meta
 │   │   ├── schemas/          # Pydantic v2 modelleri — API SÖZLEŞMESİ (bkz. §4)
 │   │   ├── domain/           # Saf iş mantığı, I/O yok
 │   │   │   ├── indicators/   # rsi.py, macd.py, bollinger.py, moving_averages.py, atr.py
@@ -64,8 +64,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   ├── registry.py   # piyasa+interval → sağlayıcı seçimi (config ile), ProviderChain (yedeğe düşme)
 │   │   │   ├── http.py       # paylaşılan httpx istemcisi, request_with_retry, Pacer (oran sınırı)
 │   │   │   ├── yfinance_provider.py  # BIST (.IS), NASDAQ, NYSE
-│   │   │   ├── tefas_provider.py     # TEFAS fon birim fiyatı (NAV)
-│   │   │   ├── tcmb.py               # USD/TRY (döviz alış)
+│   │   │   ├── tefas_provider.py     # TEFAS fon birim fiyatı (NAV) + fon sayfası (künye, varlık dağılımı)
+│   │   │   ├── tcmb.py               # USD/TRY (döviz alış; günlük + arşiv)
 │   │   │   ├── isyatirim.py          # BIST F/K, PD/DD, piyasa değeri; yedeği yfinance_fundamentals.py
 │   │   │   ├── twelve_data.py        # ABD, gerçek zamanlı (anahtar gerekir)
 │   │   │   ├── eodhd.py              # ABD, 15–20 dk gecikmeli (anahtar gerekir); haber de aynı istemciyi kullanır
@@ -80,7 +80,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   ├── repository.py # Kaydet (dedup), keyset sayfalama, kaynak durumu
 │   │   │   ├── service.py    # NewsService: toplama, okuma sırasında yenileme, takip listesi
 │   │   │   └── scheduler.py  # APScheduler görevleri
-│   │   ├── services/         # Orkestrasyon: price_service, indicator_service, fx_service, fundamentals_service, quotes (QuoteBoard)
+│   │   ├── services/         # Orkestrasyon: price_service, indicator_service, fx_service, fundamentals_service, fund_service, quotes (QuoteBoard)
 │   │   ├── llm/              # client.py (StructuredLLM Protocol + Anthropic), guards.py, templates.py,
 │   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v1, radar.v1, digest.v1)
 │   │   ├── sentiment/        # rules.py (deterministik ön filtre), service.py (Haiku ile toplu skorlama)
@@ -127,8 +127,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts,
         │                     #   errors.ts (hata → sade Türkçe), baseUrl.ts, config.ts, server.ts (kayıtlı adres,
         │                     #   bağlantı testi), notifications.ts (bildirim hook'ları), device.ts
-        ├── components/       # ui.tsx, charts.tsx (Sparkline, ScenarioBar, ScoreBar), PriceChart.tsx (mum/çizgi),
-        │                     #   IndicatorPanels.tsx (RSI/MACD), FundamentalsPanel.tsx, ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma),
+        ├── components/       # ui.tsx, charts.tsx (Sparkline, ShareBar, ScoreBar), PriceChart.tsx (mum/çizgi),
+        │                     #   IndicatorPanels.tsx (RSI/MACD), FundamentalsPanel.tsx, FundProfilePanel.tsx, BenchmarkCard.tsx, ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma),
         │                     #   Skeleton.tsx, AnalysisProgress.tsx (aşamalı analiz bekleme), WatchlistView.tsx,
         │                     #   PortfolioView.tsx, RadarCard.tsx, RadarBanner.tsx (uygulama içi uyarı bandı),
         │                     #   NotificationsHost.tsx (bildirim denetimi + dokunma; web'de boş)
@@ -161,7 +161,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Fiyat (MVP) | `yfinance` | BIST için `.IS` son eki |
 | Kur | TCMB `today.xml` (anahtarsız) | Yalnızca USD/TRY; XML standart kütüphaneyle okunur (ADR 0007) |
 | Temel göstergeler | İş Yatırım sayfası → `yfinance` | Yalnızca BIST, anahtarsız (ADR 0007) |
-| Fon | TEFAS uç noktasına `httpx` | Günlük birim fiyat (bkz. §3 TEFAS) |
+| Fon | TEFAS uç noktasına `httpx` | Günlük birim fiyat (bkz. §3 TEFAS); künye ve dağılım fonun sayfasından (ADR 0009) |
 | KAP | `httpx` (JSON API) | Bildirim listesi + şirket dizini; `Pacer` ile ≥1 sn aralık |
 | Haber | `feedparser`, `httpx` | RSS kaynak listesi `app/news/sources.py` |
 | Lisanslı veri (ops.) | Twelve Data, EODHD (`httpx`) | Bkz. §3 Sağlayıcı zinciri; ADR 0004 |
@@ -217,7 +217,7 @@ Yeni bir bağımlılık eklemeden önce: (1) bu tabloda karşılığı var mı b
   aralık olmadığından ATR yalnızca kapanıştan kapanışa farktır (≥ 0, sıfıra bölme yok).
   Uç nokta (resmi olmayan, 2026-11 doğrulandı): `POST https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir`,
   gövde `{"fonKodu":"AFT","dil":"TR","periyod":N}`, `N ∈ {1,3,6,12,36,60}` ay (başka değer → "Sistem Hatası");
-  bilinmeyen fon → boş `resultList` → `SYMBOL_NOT_FOUND`.
+  bilinmeyen fon → boş `resultList` → `SYMBOL_NOT_FOUND`. D tarihli fiyat, bir **önceki iş gününün** değerlemesidir (§5.10).
 - **Sağlayıcı zinciri (ADR 0004):** `PRIMARY_MARKET_PROVIDER` = `auto` | `twelve_data` | `eodhd` | `yfinance`. `auto`:
   anahtarı varsa Twelve Data, yoksa anahtarı varsa EODHD. Zincir her zaman birincil → `yfinance`; birincinin hatası
   (kota, anahtar, ağ, bulunamayan sembol, bozuk veri) kullanıcıya yansımaz. Veri **eksikse** de yedeğe düşülür: istenen
@@ -268,6 +268,8 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | POST | `/watchlist/{symbol}/kap-seen` | `{ "scored_until": "..." }` — "Yeni KAP" rozetini temizle | 204 |
 | GET | `/radar?setup=&direction=&min_priority=&market=&symbol=&mine=&limit=` | Şu an kurala uyan varlıklar | `RadarPage` |
 | GET | `/assets/{symbol}/fundamentals` | BIST: F/K, PD/DD, piyasa değeri (diğer piyasa → 422) | `Fundamentals` |
+| GET | `/assets/{symbol}/fund-profile` | TEFAS: kurucu, kategori, risk değeri, büyüklük, yatırımcı, varlık dağılımı (diğer piyasa → 422) | `FundProfile` |
+| GET | `/assets/{symbol}/fund-benchmark` | TEFAS: 1A/3A/6A/1Y getirisi, USD/TRY ve BIST 100 ile (diğer piyasa → 422) | `FundBenchmark` |
 | GET | `/portfolio` | Pozisyonlar, kâr/zarar, rozetler, toplamlar (ayrı + tek bakiye) | `Portfolio` |
 | PUT | `/portfolio/{symbol}` | `{ "quantity": 120, "average_cost": 310.2 }` ekle/güncelle | `Portfolio` |
 | DELETE | `/portfolio/{symbol}` | Çıkar | `Portfolio` |
@@ -292,7 +294,8 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 - ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`,
   `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE,
   `kap-seen`), `/assets/search`, `/radar`, `/portfolio`, `/alerts`,
-  `/assets/{symbol}/fundamentals`, `/price-alerts`, `/digest`, `/backup`.
+  `/assets/{symbol}/fundamentals`, `/assets/{symbol}/fund-profile`, `/assets/{symbol}/fund-benchmark`, `/price-alerts`,
+  `/digest`, `/backup`.
   `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son deneme/başarı/hata, `items_seen`/
   `items_new`) döner. Henüz yok: `/assets/{symbol}`.
 - **Arama** (`app/search.py`): `q` 1–64 karakter, `market` = `ALL|BIST|TEFAS|GLOBAL`, `limit` 1–50. Türkçe karaktere
@@ -617,6 +620,17 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - JSON `finance-app-backup` v1: takip sembolleri + pozisyonlar (alarmlar hariç). Geri yükleme birleştirir, hiçbir şey silmez;
   aynı pozisyon yedekle değişir; tek hata tüm yedeği reddeder. Yedek şifresizdir, arayüz bunu söyler.
 
+### 5.10 Fon künyesi ve kıyaslama (uygulandı, `services/fund_service.py`, ADR 0009)
+
+- Künye: fonun herkese açık TEFAS sayfası (6 sa önbellek, kesintide en çok 3 gün). robots.txt'nin yasakladığı `/api/` bunun için
+  kullanılmaz. Her alan ayrı doğrulanır; eksik/anlamsız olan `null` olur. Sayfa okunamazsa 503; fiyat ve göstergeler etkilenmez.
+- Kurucu ayrı yayımlanmaz, fon unvanının başından alınır; arayüz bunu söyler. Varlık türleri `domain/fund_allocation.py`'de
+  gruplanır (en çok 5 satır); toplam %95–105 dışındaysa dağılım gösterilmez.
+- Kıyaslama grafikle aynı pencereleri kullanır. Dolar (TCMB arşivi, döviz alış) ve `BIST:XU100` (temettüsüz) fiyat tarihinde değil
+  **değerleme gününde** okunur: fiyat tarihinden önceki son BIST seansı. Bulunamayan kıyas yalnızca kendi sütununu boşaltır;
+  fonun fiyatının olmadığı dönem listede yer almaz.
+- Fonlar sıralanmaz, yargı yazılmaz; dağılım ve risk ölçeği tek nötr tondadır (`tokens.ts` `shares`).
+
 ---
 
 ## 6. LLM Kullanım Kuralları
@@ -765,6 +779,7 @@ EODHD_API_KEY=                   # boşsa kullanılmaz (fiyat + haber)
 PRICE_REFRESH_MINUTES=10
 FX_CACHE_TTL_SECONDS=3600        # TCMB USD/TRY
 FUNDAMENTALS_CACHE_TTL_SECONDS=21600
+FUND_PROFILE_CACHE_TTL_SECONDS=21600
 FUND_PROVIDER=tefas
 DATABASE_URL=sqlite+aiosqlite:///./dev.db
 DB_INIT=alembic                  # alembic | create_all | off
@@ -826,5 +841,7 @@ Bir iş "bitti" sayılmadan önce:
   tamam (ADR 0007).
 - **Alarmlar, sabah bülteni, yedekleme:** tamam (migration `0006`, ADR 0008). Bülten gerçek Haiku çağrısıyla, alarmlar gerçek
   fiyatla denendi; cihaz bildirimleri telefonda **henüz denenmedi**. Varsayılan sunucu adresi `192.168.1.103:8000`.
+- **Fon künyesi ve kıyaslama:** tamam (ADR 0009). Canlı testte getiriler TEFAS'ın kendi değerleriyle uyuştu; mobil değişiklik
+  henüz bir APK'da değil.
 - **Sonraki adım:** APK'yı cihazda doğrulama; kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
   test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.

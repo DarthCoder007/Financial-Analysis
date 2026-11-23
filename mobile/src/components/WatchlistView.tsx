@@ -305,7 +305,7 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
                   </View>
                 ) : null}
                 <AppText variant="caption" tone="muted">
-                  Hisse fiyatları 15 dk gecikmeli; fonlarda günlük birim pay değeri gösterilir.
+                  BIST 15 dk gecikmeli · ABD anlık · TEFAS günlük
                 </AppText>
               </View>
             ) : undefined

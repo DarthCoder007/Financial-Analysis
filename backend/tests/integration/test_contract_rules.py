@@ -22,6 +22,8 @@ ANALYTICAL_FIELDS = {
     "pe",
     "bullets",
     "triggered_value",
+    "risk",
+    "bist100",
 }
 
 
@@ -54,9 +56,9 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
                 checked.append((method, path))
                 model = components[schema["$ref"].rsplit("/", 1)[-1]]
                 assert "disclaimer" in model["required"], (method, path)
-    # analysis, fundamentals, radar, alerts, digest, two news, three each of watchlist, portfolio
-    # and price alerts
-    assert len(checked) >= 16
+    # analysis, fundamentals, fund profile and benchmark, radar, alerts, digest, two news, three
+    # each of watchlist, portfolio and price alerts
+    assert len(checked) >= 18
 
 
 @pytest.mark.parametrize(
@@ -71,6 +73,7 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
         "/api/v1/price-alerts",
         "/api/v1/digest",
         "/api/v1/assets/BIST:THYAO/fundamentals",
+        "/api/v1/assets/TEFAS:AFT/fund-profile",
     ],
 )
 def test_disclaimer_is_served(mocked: respx.MockRouter, client: TestClient, url: str) -> None:

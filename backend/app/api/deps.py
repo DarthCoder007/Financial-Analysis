@@ -18,6 +18,7 @@ from app.price_alerts import PriceAlertService
 from app.providers.registry import ProviderRegistry
 from app.radar.service import RadarService
 from app.search import AssetSearchService
+from app.services.fund_service import FundBenchmarkService, FundProfileService
 from app.services.fundamentals_service import FundamentalsService
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import PriceService
@@ -41,6 +42,16 @@ def get_price_service(request: Request) -> PriceService:
 
 def get_indicator_service(request: Request) -> IndicatorService:
     service: IndicatorService = request.app.state.indicator_service
+    return service
+
+
+def get_fund_profile_service(request: Request) -> FundProfileService:
+    service: FundProfileService = request.app.state.fund_profile_service
+    return service
+
+
+def get_fund_benchmark_service(request: Request) -> FundBenchmarkService:
+    service: FundBenchmarkService = request.app.state.fund_benchmark_service
     return service
 
 
@@ -134,6 +145,8 @@ SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 RegistryDep = Annotated[ProviderRegistry, Depends(get_registry)]
 PriceServiceDep = Annotated[PriceService, Depends(get_price_service)]
 IndicatorServiceDep = Annotated[IndicatorService, Depends(get_indicator_service)]
+FundProfileServiceDep = Annotated[FundProfileService, Depends(get_fund_profile_service)]
+FundBenchmarkServiceDep = Annotated[FundBenchmarkService, Depends(get_fund_benchmark_service)]
 FundamentalsServiceDep = Annotated[FundamentalsService, Depends(get_fundamentals_service)]
 NewsServiceDep = Annotated[NewsService, Depends(get_news_service)]
 NewsRepositoryDep = Annotated[NewsRepository, Depends(get_news_repository)]

@@ -323,6 +323,26 @@ export function useFundamentals(symbol: string) {
   );
 }
 
+/** TEFAS only: founder, risk value, size and asset allocation. */
+export function useFundProfile(symbol: string) {
+  return $api.useQuery(
+    'get',
+    '/api/v1/assets/{symbol}/fund-profile',
+    { params: { path: { symbol } } },
+    { staleTime: 60 * 60_000 },
+  );
+}
+
+/** TEFAS only: returns next to USD/TRY and BIST 100. The server already waits for slow sources. */
+export function useFundBenchmark(symbol: string) {
+  return $api.useQuery(
+    'get',
+    '/api/v1/assets/{symbol}/fund-benchmark',
+    { params: { path: { symbol } } },
+    { staleTime: 60 * 60_000 },
+  );
+}
+
 /** Runs the live analysis (10–30 s on a cold cache, then stored and reused for 30 min server-side). */
 export function useAnalysis(symbol: string, enabled: boolean) {
   return $api.useQuery(

@@ -109,6 +109,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{symbol}/fund-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Founder, category, risk value, size and asset allocation of a TEFAS fund */
+        get: operations["get_fund_profile_api_v1_assets__symbol__fund_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{symbol}/fund-benchmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns of a TEFAS fund next to USD/TRY and BIST 100 */
+        get: operations["get_fund_benchmark_api_v1_assets__symbol__fund_benchmark_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{symbol}/news": {
         parameters: {
             query?: never;
@@ -521,6 +555,11 @@ export interface components {
             /** Disclaimer Version */
             disclaimer_version: string;
         };
+        /**
+         * AssetKind
+         * @enum {string}
+         */
+        AssetKind: "equity" | "foreign_equity" | "government_debt" | "corporate_debt" | "foreign_debt" | "lease_certificate" | "money_market" | "deposit" | "precious_metal" | "fund" | "real_asset" | "derivative" | "other";
         /** AssetSearchItem */
         AssetSearchItem: {
             /**
@@ -650,6 +689,47 @@ export interface components {
             placement: "overlay" | "pane";
             /** Points */
             points: components["schemas"]["BandsPoint"][];
+        };
+        /**
+         * BenchmarkPeriod
+         * @description Returns over one period as ratios (0.05 = 5%).
+         */
+        BenchmarkPeriod: {
+            range: components["schemas"]["Range"];
+            /**
+             * Price From
+             * Format: date
+             * @description Dates of the fund prices that are compared.
+             */
+            price_from: string;
+            /**
+             * Price To
+             * Format: date
+             */
+            price_to: string;
+            /**
+             * Valued From
+             * Format: date
+             * @description Working days those prices value the fund on (a TEFAS price is that of the previous close); USD/TRY and BIST 100 are read on these days.
+             */
+            valued_from: string;
+            /**
+             * Valued To
+             * Format: date
+             */
+            valued_to: string;
+            /** Fund */
+            fund: number;
+            /**
+             * Usd Try
+             * @description Change of TCMB's buying rate; null when unknown.
+             */
+            usd_try: number | null;
+            /**
+             * Bist100
+             * @description Change of the BIST 100 price index (without dividends); null when unknown.
+             */
+            bist100: number | null;
         };
         /** BollingerParams */
         BollingerParams: {
@@ -789,6 +869,104 @@ export interface components {
         /** ErrorResponse */
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /** FundBenchmark */
+        FundBenchmark: {
+            /**
+             * Symbol
+             * @example TEFAS:AFT
+             */
+            symbol: string;
+            /**
+             * Periods
+             * @description 1mo, 3mo, 6mo and 1y; a period the fund has no prices for is left out.
+             */
+            periods: components["schemas"]["BenchmarkPeriod"][];
+            /**
+             * Sources
+             * @example [
+             *       "TEFAS",
+             *       "TCMB",
+             *       "Yahoo Finance"
+             *     ]
+             */
+            sources: string[];
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /**
+         * FundProfile
+         * @description What TEFAS publishes about a fund; null when it does not publish a value.
+         */
+        FundProfile: {
+            /**
+             * Symbol
+             * @example TEFAS:AFT
+             */
+            symbol: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Founder
+             * @description Founding company, taken from the beginning of the fund's title.
+             */
+            founder: string | null;
+            /**
+             * Category
+             * @example Hisse Senedi Fonu
+             */
+            category: string | null;
+            /**
+             * Risk
+             * @description Risk value as published (1 low, 7 high).
+             */
+            risk: number | null;
+            /**
+             * Investors
+             * @description Number of investors.
+             */
+            investors: number | null;
+            /**
+             * Size
+             * @description Total value of the fund in `currency`.
+             */
+            size: number | null;
+            /**
+             * Currency
+             * @example TRY
+             */
+            currency: string;
+            /**
+             * Allocation
+             * @description Asset types, grouped, at most five, largest first; null when unknown.
+             */
+            allocation: components["schemas"]["FundShare"][] | null;
+            /**
+             * Source
+             * @example TEFAS
+             */
+            source: string;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /** FundShare */
+        FundShare: {
+            kind: components["schemas"]["AssetKind"];
+            /**
+             * Label
+             * @example Yabancı hisse
+             */
+            label: string;
+            /**
+             * Weight
+             * @description Share of the fund (0.25 = 25%); negative for borrowed money (repo).
+             */
+            weight: number;
         };
         /**
          * Fundamentals
@@ -2295,6 +2473,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Fundamentals"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_fund_profile_api_v1_assets__symbol__fund_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FundProfile"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_fund_benchmark_api_v1_assets__symbol__fund_benchmark_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FundBenchmark"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */

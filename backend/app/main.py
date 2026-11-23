@@ -38,6 +38,7 @@ from app.providers.http import build_http_client
 from app.providers.isyatirim import IsYatirimClient
 from app.providers.registry import ProviderRegistry, build_eodhd_client, build_registry
 from app.providers.tcmb import TcmbClient
+from app.providers.tefas_provider import TefasFundPages
 from app.providers.yfinance_fundamentals import YFinanceFundamentals
 from app.radar.repository import RadarRepository
 from app.radar.scanner import RadarScanner
@@ -45,6 +46,7 @@ from app.radar.service import RadarService
 from app.radar.universe import DEFAULT_UNIVERSE
 from app.search import AssetSearchService
 from app.sentiment.service import SentimentService
+from app.services.fund_service import FundBenchmarkService, FundProfileService
 from app.services.fundamentals_service import FundamentalsService
 from app.services.fx_service import FxService
 from app.services.indicator_service import IndicatorService
@@ -260,6 +262,16 @@ def create_app(
         ttl_seconds=settings.fundamentals_cache_ttl_seconds,
         clock=clock,
     )
+    app.state.fund_profile_service = FundProfileService(
+        TefasFundPages(
+            http,
+            attempts=settings.http_retry_attempts,
+            backoff_seconds=settings.http_backoff_seconds,
+        ),
+        ttl_seconds=settings.fund_profile_cache_ttl_seconds,
+        clock=clock,
+    )
+    app.state.fund_benchmark_service = FundBenchmarkService(price_service, tcmb)
     app.state.news_repository = news_repo
     app.state.news_service = news_service
     app.state.sentiment_service = sentiment_service

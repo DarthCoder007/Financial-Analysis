@@ -9,9 +9,20 @@ Endpoint (undocumented, verified 2026-11-22):
 `periyod` only accepts 1, 3, 6, 12, 36 or 60 months (anything else -> "Sistem Hatası!!"), so the
 lookback is snapped up to the next allowed value and filtered client-side. History is capped at
 5 years. Funds publish one unit price per business day; see PriceFrame(price_kind="nav").
+
+Profile (`TefasFundPages`, verified 2026-11-23): the public page of a fund,
+    GET https://www.tefas.gov.tr/tr/fon-detayli-analiz/AFT      (404: unknown fund)
+carries its data as JSON inside the Next.js stream (`self.__next_f.push([1, "..."])`):
+    "profilData":{"fonKodu","riskDegeri":"6",...}
+    "bilgiData":{"fonKodu","fonUnvan","portBuyukluk","fonKategori","yatirimciSayi",...}
+    "varlikData":[{"fonKodu","kiymetTip":"Ters-Repo","portfoyOrani":0.03}, ...]
+robots.txt allows the page (unlike the JSON services below /api/, which are not used for it).
 """
 
+import json
 import math
+import re
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
@@ -34,6 +45,7 @@ from app.schemas.common import Interval, Market
 log = structlog.get_logger(__name__)
 
 PRICE_URL = "https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir"
+FUND_PAGE_URL = "https://www.tefas.gov.tr/tr/fon-detayli-analiz/"
 VALID_PERIODS_MONTHS = (1, 3, 6, 12, 36, 60)
 MAX_LOOKBACK_MONTHS = VALID_PERIODS_MONTHS[-1]
 _TZ = ZoneInfo("Europe/Istanbul")
@@ -196,3 +208,143 @@ def _first_str(rows: list[dict[str, Any]], key: str) -> str | None:
         if isinstance(value, str) and value.strip():
             return value.strip()
     return None
+
+
+# ── Profile page ────────────────────────────────────────────────────────
+
+_CHUNK = re.compile(r"<script>self\.__next_f\.push\((\[.*?\])\)</script>", re.DOTALL)
+_FOUNDER = re.compile(r".{2,60}?(?:\bPORTFÖY(?=\s)(?: YÖNETİMİ(?=\s))?|\bA\.Ş\.)")
+_decoder = json.JSONDecoder()
+
+
+@dataclass(frozen=True, slots=True)
+class FundPage:
+    """Every field is None when the page does not carry a usable value."""
+
+    name: str | None
+    founder: str | None
+    category: str | None
+    risk: int | None
+    investors: int | None
+    size: float | None  # TRY
+    allocation: list[tuple[str, float]] | None  # published type, share of the fund
+
+
+def parse_fund_page(html: str, code: str) -> FundPage:
+    """Raises ValueError when the page does not hold the fund's data."""
+    stream = "".join(_texts(html))
+    profile = _of_fund(_value(stream, "profilData", "{"), code)
+    info = _of_fund(_value(stream, "bilgiData", "{"), code)
+    if not profile and not info:
+        raise ValueError("no data of the fund")
+    name = _text(info.get("fonUnvan")) or _text(profile.get("fonUnvan"))
+    risk = _number(profile.get("riskDegeri"))
+    investors = _number(info.get("yatirimciSayi"))
+    size = _number(info.get("portBuyukluk"))
+    return FundPage(
+        name=name,
+        founder=founder_of(name) if name else None,
+        category=_text(info.get("fonKategori")),
+        risk=int(risk) if risk is not None and risk in range(1, 8) else None,
+        investors=int(investors) if investors is not None and investors >= 0 else None,
+        size=size if size is not None and size > 0 else None,
+        allocation=_allocation(_value(stream, "varlikData", "["), code),
+    )
+
+
+def founder_of(title: str) -> str | None:
+    """ "AK PORTFÖY YENİ TEKNOLOJİLER ... FONU" -> "AK PORTFÖY"."""
+    found = _FOUNDER.match(title)
+    return found.group(0) if found else None
+
+
+def _texts(html: str) -> list[str]:
+    found = []
+    for raw in _CHUNK.findall(html):
+        try:
+            chunk = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(chunk, list) and len(chunk) > 1 and isinstance(chunk[1], str):
+            found.append(chunk[1])
+    return found
+
+
+def _value(stream: str, key: str, opening: str) -> Any:
+    """First JSON value of `key`; elsewhere the stream only refers to it by a string."""
+    marker = f'"{key}":{opening}'
+    at = stream.find(marker)
+    if at < 0:
+        return None
+    try:
+        return _decoder.raw_decode(stream, at + len(marker) - 1)[0]
+    except (ValueError, RecursionError):
+        return None
+
+
+def _of_fund(value: Any, code: str) -> dict[str, Any]:
+    return value if isinstance(value, dict) and value.get("fonKodu") == code else {}
+
+
+def _allocation(rows: Any, code: str) -> list[tuple[str, float]] | None:
+    if not isinstance(rows, list):
+        return None
+    found = []
+    for row in rows:
+        row = _of_fund(row, code)
+        kind, percent = _text(row.get("kiymetTip")), _number(row.get("portfoyOrani"))
+        if kind is None or percent is None:
+            return None  # a missing part would make the others look larger
+        found.append((kind, percent / 100))
+    return found
+
+
+def _text(value: Any) -> str | None:
+    return value.strip() or None if isinstance(value, str) and value[:1] != "$" else None
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    return number if math.isfinite(number) else None
+
+
+class TefasFundPages:
+    def __init__(
+        self, client: httpx.AsyncClient, *, attempts: int = 3, backoff_seconds: float = 0.5
+    ) -> None:
+        self._client = client
+        self._attempts = attempts
+        self._backoff = backoff_seconds
+
+    async def fetch(self, symbol: Symbol) -> FundPage:
+        details = {"provider": "tefas"}
+        try:
+            response = await request_with_retry(
+                self._client,
+                "GET",
+                FUND_PAGE_URL + symbol.code,
+                provider="tefas",
+                attempts=self._attempts,
+                backoff_seconds=self._backoff,
+            )
+        except httpx.HTTPError as exc:  # undecodable body, redirect loop
+            log.warning("http_failed", provider="tefas", error=repr(exc))
+            raise ProviderUnavailableError("TEFAS request failed", details=details) from None
+        if response.status_code == 404:
+            raise SymbolNotFoundError(f"{symbol} not found on TEFAS")
+        if response.status_code != 200:
+            raise ProviderUnavailableError(
+                f"TEFAS returned HTTP {response.status_code}", details=details
+            )
+        try:
+            return parse_fund_page(response.content.decode("utf-8", "replace"), symbol.code)
+        except ValueError as exc:
+            log.warning("tefas_page_unreadable", code=symbol.code, error=str(exc))
+            raise ProviderUnavailableError(
+                "TEFAS sent an unreadable page", details=details
+            ) from None

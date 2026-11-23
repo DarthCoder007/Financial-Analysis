@@ -20,8 +20,10 @@ import {
   useWatchlist,
 } from '@/api/hooks';
 import { AnalysisProgress } from '@/components/AnalysisProgress';
-import { ScenarioBar, ScoreBar } from '@/components/charts';
+import { BenchmarkCard } from '@/components/BenchmarkCard';
+import { ScoreBar, ShareBar } from '@/components/charts';
 import { FundamentalsPanel } from '@/components/FundamentalsPanel';
+import { FundProfilePanel } from '@/components/FundProfilePanel';
 import { Icon } from '@/components/Icon';
 import { MacdPanel, RsiPanel } from '@/components/IndicatorPanels';
 import { type ChartKind, PriceChart } from '@/components/PriceChart';
@@ -123,7 +125,7 @@ function AnalysisBody({
         </AppText>
       </View>
       <View style={{ gap: space.sm }}>
-        <ScenarioBar parts={parts} />
+        <ShareBar parts={parts} />
         <View
           style={{ flexDirection: 'row', justifyContent: 'space-between' }}
           accessible
@@ -321,7 +323,7 @@ export default function AssetScreen() {
   const code = codeOf(symbol);
 
   const [range, setRange] = useState<PriceRange>('3mo');
-  const [panels, setPanels] = useState({ rsi: false, macd: false, fundamentals: false });
+  const [panels, setPanels] = useState({ rsi: false, macd: false, fundamentals: false, fund: false });
   const [open, setOpen] = useState<Section | null>(null);
   const [requested, setRequested] = useState(false);
 
@@ -630,10 +632,20 @@ export default function AssetScreen() {
                 <FundamentalsPanel symbol={symbol} />
               </Collapsible>
             ) : null}
+            {market === 'TEFAS' ? (
+              <Collapsible
+                title="Varlık dağılımı ve fon künyesi"
+                hint="Dağılım · risk değeri · kurucu"
+                open={panels.fund}
+                onToggle={() => setPanels((p) => ({ ...p, fund: !p.fund }))}>
+                <FundProfilePanel symbol={symbol} />
+              </Collapsible>
+            ) : null}
           </View>
         </View>
 
         <View style={{ paddingHorizontal: space.xl, paddingTop: space.xxl, gap: space.lg }}>
+          {market === 'TEFAS' ? <BenchmarkCard symbol={symbol} /> : null}
           {position ? (
             <PositionCard position={position} />
           ) : portfolio.data ? (

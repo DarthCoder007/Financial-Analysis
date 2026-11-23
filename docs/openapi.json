@@ -458,6 +458,162 @@
         }
       }
     },
+    "/api/v1/assets/{symbol}/fund-profile": {
+      "get": {
+        "tags": [
+          "market-data"
+        ],
+        "summary": "Founder, category, risk value, size and asset allocation of a TEFAS fund",
+        "operationId": "get_fund_profile_api_v1_assets__symbol__fund_profile_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)",
+              "examples": [
+                "BIST:THYAO"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundProfile"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED | TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{symbol}/fund-benchmark": {
+      "get": {
+        "tags": [
+          "market-data"
+        ],
+        "summary": "Returns of a TEFAS fund next to USD/TRY and BIST 100",
+        "operationId": "get_fund_benchmark_api_v1_assets__symbol__fund_benchmark_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)",
+              "examples": [
+                "BIST:THYAO"
+              ],
+              "title": "Symbol"
+            },
+            "description": "Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FundBenchmark"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED | TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/{symbol}/news": {
       "get": {
         "tags": [
@@ -2609,6 +2765,25 @@
         ],
         "title": "AnalysisReport"
       },
+      "AssetKind": {
+        "type": "string",
+        "enum": [
+          "equity",
+          "foreign_equity",
+          "government_debt",
+          "corporate_debt",
+          "foreign_debt",
+          "lease_certificate",
+          "money_market",
+          "deposit",
+          "precious_metal",
+          "fund",
+          "real_asset",
+          "derivative",
+          "other"
+        ],
+        "title": "AssetKind"
+      },
       "AssetSearchItem": {
         "properties": {
           "symbol": {
@@ -2903,6 +3078,77 @@
         ],
         "title": "BandsSeries"
       },
+      "BenchmarkPeriod": {
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/Range"
+          },
+          "price_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Price From",
+            "description": "Dates of the fund prices that are compared."
+          },
+          "price_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Price To"
+          },
+          "valued_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Valued From",
+            "description": "Working days those prices value the fund on (a TEFAS price is that of the previous close); USD/TRY and BIST 100 are read on these days."
+          },
+          "valued_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Valued To"
+          },
+          "fund": {
+            "type": "number",
+            "title": "Fund"
+          },
+          "usd_try": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd Try",
+            "description": "Change of TCMB's buying rate; null when unknown."
+          },
+          "bist100": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bist100",
+            "description": "Change of the BIST 100 price index (without dividends); null when unknown."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "range",
+          "price_from",
+          "price_to",
+          "valued_from",
+          "valued_to",
+          "fund",
+          "usd_try",
+          "bist100"
+        ],
+        "title": "BenchmarkPeriod",
+        "description": "Returns over one period as ratios (0.05 = 5%)."
+      },
       "BollingerParams": {
         "properties": {
           "period": {
@@ -3187,6 +3433,223 @@
           "error"
         ],
         "title": "ErrorResponse"
+      },
+      "FundBenchmark": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "TEFAS:AFT"
+            ]
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkPeriod"
+            },
+            "type": "array",
+            "title": "Periods",
+            "description": "1mo, 3mo, 6mo and 1y; a period the fund has no prices for is left out."
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "examples": [
+              [
+                "TEFAS",
+                "TCMB",
+                "Yahoo Finance"
+              ]
+            ]
+          },
+          "disclaimer": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "periods",
+          "sources",
+          "disclaimer"
+        ],
+        "title": "FundBenchmark"
+      },
+      "FundProfile": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "TEFAS:AFT"
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "founder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founder",
+            "description": "Founding company, taken from the beginning of the fund's title."
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "examples": [
+              "Hisse Senedi Fonu"
+            ]
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 7.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "Risk value as published (1 low, 7 high)."
+          },
+          "investors": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investors",
+            "description": "Number of investors."
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size",
+            "description": "Total value of the fund in `currency`."
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "examples": [
+              "TRY"
+            ]
+          },
+          "allocation": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FundShare"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocation",
+            "description": "Asset types, grouped, at most five, largest first; null when unknown."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "examples": [
+              "TEFAS"
+            ]
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          },
+          "disclaimer": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "founder",
+          "category",
+          "risk",
+          "investors",
+          "size",
+          "currency",
+          "allocation",
+          "source",
+          "fetched_at",
+          "disclaimer"
+        ],
+        "title": "FundProfile",
+        "description": "What TEFAS publishes about a fund; null when it does not publish a value."
+      },
+      "FundShare": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AssetKind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "examples": [
+              "Yabancı hisse"
+            ]
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight",
+            "description": "Share of the fund (0.25 = 25%); negative for borrowed money (repo)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "weight"
+        ],
+        "title": "FundShare"
       },
       "Fundamentals": {
         "properties": {
