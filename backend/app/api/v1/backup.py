@@ -10,7 +10,7 @@ router = APIRouter(prefix="/backup", tags=["backup"])
 @router.get(
     "",
     response_model=Backup,
-    summary="Watchlist and positions of the device as a portable document",
+    summary="Watchlist, positions and transaction log of the device as a portable document",
     responses=DATA_ERRORS,
 )
 async def export_backup(device_id: DeviceId, service: BackupServiceDep) -> Backup:

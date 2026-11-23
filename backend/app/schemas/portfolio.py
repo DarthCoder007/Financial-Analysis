@@ -10,6 +10,7 @@ from app.schemas.radar import RadarBrief
 from app.schemas.watchlist import WatchlistQuote
 
 MAX_QUANTITY = 1e12
+MAX_TRANSACTIONS = 5000  # per device
 
 
 class PositionInput(StrictModel):

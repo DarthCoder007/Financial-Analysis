@@ -126,7 +126,7 @@ function BackupSettings() {
       {Platform.OS === 'web' ? null : (
         <ActionRow
           label="Dışa aktar"
-          hint={share.error ? describeError(share.error).message : 'Takip listesi ve portföyü JSON olarak paylaşın'}
+          hint={share.error ? describeError(share.error).message : 'Takip listesi, portföy ve işlemleri JSON olarak paylaşın'}
           disabled={share.isPending}
           onPress={() => share.mutate()}
         />
@@ -137,7 +137,7 @@ function BackupSettings() {
           copy.error
             ? describeError(copy.error).message
             : copied
-              ? `Takip listesinde ${copied.watchlist.length}, portföyde ${copied.positions.length} varlık`
+              ? `Takip listesinde ${copied.watchlist.length}, portföyde ${copied.positions.length} varlık${copied.transactions?.length ? `, ${copied.transactions.length} işlem` : ''}`
               : 'Yedeği JSON metni olarak kopyalayın'
         }
         disabled={copy.isPending}
@@ -145,7 +145,7 @@ function BackupSettings() {
       />
       <ActionRow label="Yedekten geri yükle" hint="Kopyaladığınız yedeği yapıştırın" onPress={() => router.push('/restore')} />
       <AppText variant="caption" tone="muted" style={styles.groupNote}>
-        Yedek, adet ve maliyetlerinizi şifresiz içerir; yalnızca güvendiğiniz yerlere kaydedin.
+        Yedek; adet, maliyet ve işlemlerinizi şifresiz içerir; yalnızca güvendiğiniz yerlere kaydedin.
       </AppText>
     </View>
   );

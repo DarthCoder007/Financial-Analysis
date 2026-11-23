@@ -101,7 +101,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   ├── alerts.py         # AlertService: bildirime konu olaylar (GET /alerts)
 │   │   ├── price_alerts.py   # PriceAlertRepository + PriceAlertService (fiyat/RSI alarmları)
 │   │   ├── digest/           # Sabah bülteni: facts.py, text.py (Haiku + guard + şablon), repository.py, service.py
-│   │   ├── backup.py         # Takip + portföy dışa aktarma / geri yükleme
+│   │   ├── backup.py         # Takip + portföy + işlem günlüğü dışa aktarma / geri yükleme
 │   │   ├── scripts/          # export_openapi.py, backtest.py
 │   │   └── db/               # SQLAlchemy 2 async modelleri (base.py: UTCDateTime), session.py
 │   ├── alembic/              # Migration'lar (async env, render_as_batch); alembic.ini backend/ içinde
@@ -294,7 +294,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | POST | `/price-alerts` | `{ "symbol", "kind": "price_above\|price_below\|rsi_above\|rsi_below", "threshold" }` | `PriceAlertList` |
 | DELETE | `/price-alerts/{alert_id}` | Sil | `PriceAlertList` |
 | GET | `/digest` | Son sabah bülteni (en çok 7 gün) | `DigestPage` |
-| GET | `/backup` | Takip listesi + pozisyonlar | `Backup` |
+| GET | `/backup` | Takip listesi + pozisyonlar + işlem günlüğü | `Backup` |
 | POST | `/backup/restore` | Yedeği birleştirir (ya hep ya hiç) | `RestoreResult` |
 | GET | `/meta/disclaimer?lang=tr` | Yasal uyarı metni | `Disclaimer` |
 
@@ -678,8 +678,10 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 
 ### 5.9 Yedekleme (uygulandı, `app/backup.py`, ADR 0008)
 
-- JSON `finance-app-backup` v1: takip sembolleri + pozisyonlar (alarmlar ve işlem günlüğü hariç). Geri yükleme birleştirir, hiçbir şey silmez;
+- JSON `finance-app-backup` v1: takip sembolleri + pozisyonlar + işlem günlüğü (alarmlar hariç). Geri yükleme birleştirir, hiçbir şey silmez;
   aynı pozisyon yedekle değişir; tek hata tüm yedeği reddeder. Yedek şifresizdir, arayüz bunu söyler.
+- `transactions` isteğe bağlıdır (eski dosyalarda yok). Kayıt, girilen değerleri ve önceki pozisyonu taşır; tutar ve kâr/zarar yeniden
+  hesaplanır. Pozisyonu değiştirmez. Aynı dosya ikinci kez yüklenince kayıt eklenmez (ADR 0014 eki).
 
 ### 5.10 Fon künyesi ve kıyaslama (uygulandı, `services/fund_service.py`, ADR 0009)
 
@@ -923,10 +925,12 @@ Güncelleme: 2026-11-24. Kararların gerekçesi `docs/adr/` (0001–0014) altın
   alarmları, hafta içi 09:30 AI sabah bülteni, JSON yedekleme.
 - **Yeni (2026-11-24):** 1G gün içi grafik + yakın dönem satırı (ADR 0012), Sinyal Karnesi `audit.v1` (ADR 0013; ilk sonuçlar en erken
   2026-11-27 kapanışından sonra), portföy işlem günlüğü + temettü (ADR 0014). 5Y sekmesi arayüzden kalktı, sunucu destekler.
-- **Doğrulama:** 896 test, ruff, mypy --strict, tsc ve expo-doctor (20/20) temiz; web'de 320/390 px ve üç tema kontrol edildi.
+- **Doğrulama:** 916 test, ruff, mypy --strict, tsc ve expo-doctor (20/20) temiz; web'de 320/390 px ve üç tema kontrol edildi.
   Migration başı `0009`.
 - **Ağ:** backend bilgisayarda `192.168.1.101:8000` (DHCP, değişebilir). APK varsayılanı `.103`; Ayarlar → Sunucu Bağlantısı'ndan
   değiştirilir ya da modemde `.103` sabitlenir.
-- **Sıradaki adımlar (henüz yapılmadı):** (1) 7/24 bulut sunucu: VPS + HTTPS + kimlik doğrulama + günlük LLM bütçesi; (2) yeni APK
+- **Sıradaki adımlar (henüz yapılmadı):** (0) özel GitHub deposu; (1) 7/24 bulut sunucu: VPS + HTTPS + kimlik doğrulama + günlük LLM bütçesi; (2) yeni APK
   derlemesi ve fiziksel telefonda test (bildirim ve arka plan görevi dahil).
-- **Küçük borçlar:** işlem günlüğü yedekte yok, `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.
+- **Yedek:** JSON yedek işlem günlüğünü içerir. Veritabanı yedekleri `backups/` altındadır (git ve EAS dışında). Git'te izlenen sır veya
+  veritabanı yoktur (2026-11-24 denetimi, geçmiş dahil); uzak depo henüz tanımlı değil.
+- **Küçük borçlar:** `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.

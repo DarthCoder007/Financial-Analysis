@@ -1,4 +1,4 @@
-import type { Backup } from '@/api/client';
+import type { Backup, BackupTransaction, TransactionKind } from '@/api/client';
 
 const FORMAT = 'finance-app-backup';
 const VERSION = 1;
@@ -9,6 +9,36 @@ const bad = (message: string): Parsed => ({ ok: false, message });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const KINDS: readonly string[] = ['buy', 'sell', 'dividend'];
+const isText = (v: unknown): v is string => typeof v === 'string';
+const isNumberOrMissing = (v: unknown): v is number | null | undefined => v == null || typeof v === 'number';
+
+function readTransaction(v: unknown): BackupTransaction | null {
+  if (!isRecord(v)) return null;
+  const { symbol, kind, executed_on, currency, created_at, quantity, price, amount, quantity_before, average_cost_before } = v;
+  if (!isText(symbol) || !isText(kind) || !KINDS.includes(kind)) return null;
+  if (!isText(executed_on) || !isText(currency) || !isText(created_at)) return null;
+  if (!isNumberOrMissing(quantity) || !isNumberOrMissing(price) || !isNumberOrMissing(amount)) return null;
+  if (!isNumberOrMissing(quantity_before) || !isNumberOrMissing(average_cost_before)) return null;
+  return {
+    symbol,
+    kind: kind as TransactionKind,
+    executed_on,
+    currency,
+    created_at,
+    quantity,
+    price,
+    amount,
+    quantity_before,
+    average_cost_before,
+  };
+}
+
+/** Export text. Empty fields are left out: share sheet and clipboard have a size limit. */
+export function writeBackup(backup: Backup): string {
+  return JSON.stringify(backup, (_, value: unknown) => (value === null ? undefined : value));
 }
 
 /**
@@ -27,8 +57,9 @@ export function parseBackup(text: string): Parsed {
   }
   if (!isRecord(data) || data.format !== FORMAT) return bad('Bu metin bu uygulamanın yedeği değil.');
   if (data.version !== VERSION) return bad('Bu yedek, uygulamanın başka bir sürümüyle oluşturulmuş.');
-  const { exported_at, watchlist, positions } = data;
-  if (typeof exported_at !== 'string' || !Array.isArray(watchlist) || !Array.isArray(positions)) {
+  // Backups of older versions have no transactions.
+  const { exported_at, watchlist, positions, transactions: log = [] } = data;
+  if (typeof exported_at !== 'string' || !Array.isArray(watchlist) || !Array.isArray(positions) || !Array.isArray(log)) {
     return bad('Yedek eksik görünüyor.');
   }
   const rows: Backup['positions'] = [];
@@ -43,8 +74,14 @@ export function parseBackup(text: string): Parsed {
     }
     rows.push({ symbol: p.symbol, quantity: p.quantity, average_cost: p.average_cost });
   }
+  const transactions: BackupTransaction[] = [];
+  for (const entry of log as unknown[]) {
+    const read = readTransaction(entry);
+    if (!read) return bad('Yedekteki işlem kayıtları okunamadı.');
+    transactions.push(read);
+  }
   if (!watchlist.every((s): s is string => typeof s === 'string')) {
     return bad('Yedekteki takip listesi okunamadı.');
   }
-  return { ok: true, backup: { format: FORMAT, version: VERSION, exported_at, watchlist, positions: rows } };
+  return { ok: true, backup: { format: FORMAT, version: VERSION, exported_at, watchlist, positions: rows, transactions } };
 }

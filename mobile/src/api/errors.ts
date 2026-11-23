@@ -60,6 +60,7 @@ const BY_REASON: Record<string, Problem> = {
   not_latest: { title: 'Geri alınamadı', message: 'Yalnızca son alış veya satış geri alınabilir.' },
   position_changed: { title: 'Geri alınamadı', message: 'Pozisyon bu işlemden sonra elle düzenlenmiş.' },
   log_full: { title: 'İşlem günlüğü dolu', message: 'Yeni işlem eklenemiyor.' },
+  invalid_transaction: { title: 'Yedek geçersiz', message: 'İşlem kayıtlarından biri tutarsız. Hiçbir kayıt değiştirilmedi.' },
   quantity_limit: { title: 'Adet çok büyük', message: 'Toplam adet izin verilen sınırı aşıyor.' },
 };
 
@@ -79,6 +80,7 @@ export function describeError(error: unknown): Problem {
     const max = details?.max_items;
     if (typeof max === 'number') {
       if (details?.list === 'price_alerts') return { title: 'Alarm sınırı', message: `En fazla ${max} alarm bekleyebilir. Birini silip tekrar deneyin.` };
+      if (details?.list === 'transactions') return { title: 'İşlem günlüğü sınırı', message: `Günlükte en fazla ${max} işlem olabilir. Hiçbir kayıt değiştirilmedi.` };
       return details?.list === 'portfolio'
         ? { title: 'Portföy dolu', message: `Portföye en fazla ${max} varlık eklenebilir.` }
         : { title: 'Liste dolu', message: `Takip listesine en fazla ${max} varlık eklenebilir.` };

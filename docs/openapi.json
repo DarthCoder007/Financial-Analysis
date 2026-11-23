@@ -2592,7 +2592,7 @@
         "tags": [
           "backup"
         ],
-        "summary": "Watchlist and positions of the device as a portable document",
+        "summary": "Watchlist, positions and transaction log of the device as a portable document",
         "operationId": "export_backup_api_v1_backup_get",
         "parameters": [
           {
@@ -3394,6 +3394,16 @@
             "maxItems": 500,
             "title": "Positions",
             "description": "Newest first."
+          },
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/BackupTransaction"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Transactions",
+            "description": "Newest first. Missing in files of older versions.",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -3444,6 +3454,123 @@
           "symbol"
         ],
         "title": "BackupPosition"
+      },
+      "BackupTransaction": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Symbol",
+            "examples": [
+              "BIST:THYAO"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TransactionKind"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "minimum": 1e-08
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "examples": [
+              50
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000.0,
+                "minimum": 1e-06
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Per unit, in the currency of the asset.",
+            "examples": [
+              321.5
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000000.0,
+                "minimum": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Dividend received."
+          },
+          "executed_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Executed On"
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 8,
+            "minLength": 1,
+            "title": "Currency"
+          },
+          "quantity_before": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Before",
+            "description": "Null: no position."
+          },
+          "average_cost_before": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Cost Before"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Time of the entry; part of its identity."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "kind",
+          "executed_on",
+          "currency",
+          "created_at"
+        ],
+        "title": "BackupTransaction",
+        "description": "What was entered and the position it started from; the rest is computed again."
       },
       "BandsPoint": {
         "properties": {
@@ -7008,6 +7135,15 @@
           "positions_replaced": {
             "type": "integer",
             "title": "Positions Replaced"
+          },
+          "transactions_added": {
+            "type": "integer",
+            "title": "Transactions Added"
+          },
+          "transactions_kept": {
+            "type": "integer",
+            "title": "Transactions Kept",
+            "description": "Were in the log already."
           }
         },
         "additionalProperties": false,
@@ -7016,7 +7152,9 @@
           "watchlist_added",
           "watchlist_kept",
           "positions_added",
-          "positions_replaced"
+          "positions_replaced",
+          "transactions_added",
+          "transactions_kept"
         ],
         "title": "RestoreResult",
         "description": "Nothing is deleted: other items stay, positions of the same asset are replaced."

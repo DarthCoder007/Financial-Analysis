@@ -43,6 +43,7 @@ export type PriceAlertKind = PriceAlert['kind'];
 export type PriceAlertList = Schemas['PriceAlertList'];
 export type MorningDigest = Schemas['MorningDigest'];
 export type Backup = Schemas['Backup'];
+export type BackupTransaction = Schemas['BackupTransaction'];
 export type RestoreResult = Schemas['RestoreResult'];
 export type RadarDirection = RadarSignal['direction'];
 export type PriceRange = Schemas['Range'];

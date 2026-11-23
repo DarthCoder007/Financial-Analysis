@@ -452,7 +452,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Watchlist and positions of the device as a portable document */
+        /** Watchlist, positions and transaction log of the device as a portable document */
         get: operations["export_backup_api_v1_backup_get"];
         put?: never;
         post?: never;
@@ -747,6 +747,12 @@ export interface components {
              * @description Newest first.
              */
             positions: components["schemas"]["BackupPosition"][];
+            /**
+             * Transactions
+             * @description Newest first. Missing in files of older versions.
+             * @default []
+             */
+            transactions: components["schemas"]["BackupTransaction"][];
         };
         /** BackupPosition */
         BackupPosition: {
@@ -763,6 +769,54 @@ export interface components {
             average_cost: number;
             /** Symbol */
             symbol: string;
+        };
+        /**
+         * BackupTransaction
+         * @description What was entered and the position it started from; the rest is computed again.
+         */
+        BackupTransaction: {
+            /**
+             * Symbol
+             * @example BIST:THYAO
+             */
+            symbol: string;
+            kind: components["schemas"]["TransactionKind"];
+            /**
+             * Quantity
+             * @example 50
+             */
+            quantity?: number | null;
+            /**
+             * Price
+             * @description Per unit, in the currency of the asset.
+             * @example 321.5
+             */
+            price?: number | null;
+            /**
+             * Amount
+             * @description Dividend received.
+             */
+            amount?: number | null;
+            /**
+             * Executed On
+             * Format: date
+             */
+            executed_on: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Quantity Before
+             * @description Null: no position.
+             */
+            quantity_before?: number | null;
+            /** Average Cost Before */
+            average_cost_before?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             * @description Time of the entry; part of its identity.
+             */
+            created_at: string;
         };
         /** BandsPoint */
         BandsPoint: {
@@ -2335,6 +2389,13 @@ export interface components {
             positions_added: number;
             /** Positions Replaced */
             positions_replaced: number;
+            /** Transactions Added */
+            transactions_added: number;
+            /**
+             * Transactions Kept
+             * @description Were in the log already.
+             */
+            transactions_kept: number;
         };
         /** Scenario */
         Scenario: {

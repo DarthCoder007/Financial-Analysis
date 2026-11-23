@@ -7,7 +7,8 @@ position as it is then.
 
 import asyncio
 import math
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -22,8 +23,10 @@ from app.domain import ledger
 from app.domain.ledger import Holding, InsufficientQuantityError
 from app.domain.symbols import Symbol, parse_symbol
 from app.portfolio.service import PortfolioService
+from app.schemas.backup import BackupTransaction
 from app.schemas.portfolio import (
     MAX_QUANTITY,
+    MAX_TRANSACTIONS,
     Transaction,
     TransactionInput,
     TransactionKind,
@@ -32,8 +35,13 @@ from app.schemas.portfolio import (
 )
 
 TZ_TR = ZoneInfo("Europe/Istanbul")
-MAX_PER_DEVICE = 5000
 RATIO_DECIMALS = 6
+# Not by id alone: a restored backup adds older entries after newer ones.
+NEWEST_FIRST = (
+    PortfolioTransactionRow.executed_on.desc(),
+    PortfolioTransactionRow.created_at.desc(),
+    PortfolioTransactionRow.id.desc(),
+)
 
 
 class TransactionNotFoundError(AppError):
@@ -69,7 +77,7 @@ class TransactionRepository:
         if symbol is not None:
             stmt = stmt.where(row.symbol == symbol)
         async with self._sessionmaker() as session:
-            rows = await session.scalars(stmt.order_by(row.executed_on.desc(), row.id.desc()))
+            rows = await session.scalars(stmt.order_by(*NEWEST_FIRST))
             return list(rows.all())
 
     async def positions(self, device_id: str) -> dict[str, Holding]:
@@ -85,53 +93,27 @@ class TransactionRepository:
             before = _holding(position)
             last = await _last_trade(session, entry.device_id, entry.symbol)
             body = entry.body
-            realized = None
             if body.kind is TransactionKind.DIVIDEND:
                 if before is None and last is None:
                     raise _rejected("no_position", "The asset is not in the portfolio")
-                after, amount = before, body.amount or 0.0
-            else:
-                quantity, price = body.quantity or 0.0, body.price or 0.0
-                amount = ledger.amount(quantity, price)
-                if last is not None and entry.executed_on < last.executed_on:
-                    raise _rejected(
-                        "out_of_order",
-                        "Buys and sells must be entered in date order",
-                        last_date=last.executed_on.isoformat(),
-                    )
-                if body.kind is TransactionKind.BUY:
-                    after = ledger.buy(before, quantity, price)
-                    if after.quantity > MAX_QUANTITY:
-                        raise _rejected("quantity_limit", "The position would be too large")
-                else:
-                    try:
-                        sale = ledger.sell(before, quantity, price)
-                    except InsufficientQuantityError:
-                        raise _rejected(
-                            "insufficient_quantity",
-                            "More is sold than is held",
-                            available=before.quantity if before else 0,
-                        ) from None
-                    after, realized = sale.remaining, sale.realized
-                await _apply(session, entry, position, after)
-            session.add(
-                PortfolioTransactionRow(
-                    device_id=entry.device_id,
-                    symbol=entry.symbol,
-                    kind=body.kind.value,
-                    executed_on=entry.executed_on,
-                    currency=entry.currency,
-                    quantity=body.quantity,
-                    price=body.price,
-                    amount=amount,
-                    realized_pnl=realized,
-                    quantity_before=before.quantity if before else None,
-                    average_cost_before=before.average_cost if before else None,
-                    quantity_after=after.quantity if after else None,
-                    average_cost_after=after.average_cost if after else None,
-                    created_at=entry.at,
+            elif last is not None and entry.executed_on < last.executed_on:
+                raise _rejected(
+                    "out_of_order",
+                    "Buys and sells must be entered in date order",
+                    last_date=last.executed_on.isoformat(),
                 )
+            row = _row(
+                entry.device_id,
+                entry.symbol,
+                body,
+                before,
+                executed_on=entry.executed_on,
+                currency=entry.currency,
+                at=entry.at,
             )
+            if body.kind is not TransactionKind.DIVIDEND:
+                await _apply(session, entry, position, _after(row))
+            session.add(row)
 
     async def undo(
         self, device_id: str, transaction_id: int, *, max_positions: int, at: datetime
@@ -165,6 +147,117 @@ class _Undo:
     at: datetime
 
 
+def _row(
+    device_id: str,
+    symbol: str,
+    body: TransactionInput,
+    before: Holding | None,
+    *,
+    executed_on: date,
+    currency: str,
+    at: datetime,
+) -> PortfolioTransactionRow:
+    """The log entry with everything that follows from the position it starts from."""
+    quantity, price = body.quantity or 0.0, body.price or 0.0
+    after, realized = before, None
+    if body.kind is TransactionKind.BUY:
+        after = ledger.buy(before, quantity, price)
+        if after.quantity > MAX_QUANTITY:
+            raise _rejected("quantity_limit", "The position would be too large")
+    elif body.kind is TransactionKind.SELL:
+        try:
+            sale = ledger.sell(before, quantity, price)
+        except InsufficientQuantityError:
+            raise _rejected(
+                "insufficient_quantity",
+                "More is sold than is held",
+                available=before.quantity if before else 0,
+            ) from None
+        after, realized = sale.remaining, sale.realized
+    return PortfolioTransactionRow(
+        device_id=device_id,
+        symbol=symbol,
+        kind=body.kind.value,
+        executed_on=executed_on,
+        currency=currency,
+        quantity=body.quantity,
+        price=body.price,
+        amount=ledger.amount(quantity, price) if body.amount is None else body.amount,
+        realized_pnl=realized,
+        quantity_before=before.quantity if before else None,
+        average_cost_before=before.average_cost if before else None,
+        quantity_after=after.quantity if after else None,
+        average_cost_after=after.average_cost if after else None,
+        created_at=at,
+    )
+
+
+# ── backup ───────────────────────────────────────────
+def to_backup(row: PortfolioTransactionRow) -> BackupTransaction:
+    dividend = row.kind == TransactionKind.DIVIDEND
+    return BackupTransaction(
+        symbol=row.symbol,
+        kind=TransactionKind(row.kind),
+        quantity=row.quantity,
+        price=row.price,
+        amount=row.amount if dividend else None,
+        executed_on=row.executed_on,
+        currency=row.currency,
+        quantity_before=row.quantity_before,
+        average_cost_before=row.average_cost_before,
+        created_at=row.created_at,
+    )
+
+
+def missing_rows(
+    device_id: str,
+    entries: Iterable[tuple[str, BackupTransaction]],
+    known: Iterable[PortfolioTransactionRow],
+    *,
+    today: date,
+) -> list[PortfolioTransactionRow]:
+    """Entries (canonical symbol, newest first) of a backup that the log does not have, oldest
+    first. Equal entries are counted, so that a file never adds what is there already."""
+    left = Counter(_identity(r) for r in known)
+    rows: list[PortfolioTransactionRow] = []
+    for symbol, entry in entries:
+        if entry.executed_on > today:
+            raise _rejected("invalid_transaction", "The backup contains a future transaction")
+        before = _pair(entry.quantity_before, entry.average_cost_before)
+        try:
+            row = _row(
+                device_id,
+                symbol,
+                entry,
+                before,
+                executed_on=entry.executed_on,
+                currency=entry.currency,
+                at=entry.created_at,
+            )
+        except ValidationAppError:
+            raise _rejected(
+                "invalid_transaction", "The backup contains an impossible transaction"
+            ) from None
+        key = _identity(row)
+        if left[key] > 0:
+            left[key] -= 1
+        else:
+            rows.append(row)
+    return rows[::-1]
+
+
+def _identity(row: PortfolioTransactionRow) -> tuple[object, ...]:
+    return (
+        row.symbol,
+        row.kind,
+        row.executed_on,
+        row.quantity,
+        row.price,
+        row.amount,
+        row.created_at,
+    )
+
+
 async def _position(
     session: AsyncSession, device_id: str, symbol: str
 ) -> PortfolioPositionRow | None:
@@ -182,7 +275,7 @@ async def _last_trade(
             row.symbol == symbol,
             row.kind != TransactionKind.DIVIDEND.value,
         )
-        .order_by(row.id.desc())
+        .order_by(*NEWEST_FIRST)
         .limit(1)
     )
     found: PortfolioTransactionRow | None = await session.scalar(stmt)
@@ -195,8 +288,8 @@ async def _check_room(session: AsyncSession, device_id: str) -> None:
         .select_from(PortfolioTransactionRow)
         .where(PortfolioTransactionRow.device_id == device_id)
     )
-    if int(count or 0) >= MAX_PER_DEVICE:
-        raise _rejected("log_full", "The transaction log is full", max_items=MAX_PER_DEVICE)
+    if int(count or 0) >= MAX_TRANSACTIONS:
+        raise _rejected("log_full", "The transaction log is full", max_items=MAX_TRANSACTIONS)
 
 
 async def _apply(
@@ -260,12 +353,13 @@ class TransactionService:
         portfolio: PortfolioService,
         max_positions: int,
         clock: Callable[[], datetime],
+        lock: asyncio.Lock,
     ) -> None:
         self._repo = repo
         self._portfolio = portfolio
         self._max_positions = max_positions
         self._clock = clock
-        self._lock = asyncio.Lock()  # read-modify-write of a position
+        self._lock = lock  # read-modify-write of a position; shared with the restore of a backup
 
     async def log(
         self, device_id: str, symbol: Symbol | None = None, *, limit: int = 200
@@ -320,10 +414,9 @@ def _removable(rows: Sequence[PortfolioTransactionRow], positions: dict[str, Hol
     the one it left behind."""
     found = {r.id for r in rows if r.kind == TransactionKind.DIVIDEND}
     latest: dict[str, PortfolioTransactionRow] = {}
-    for r in rows:
-        known = latest.get(r.symbol)
-        if r.kind != TransactionKind.DIVIDEND and (known is None or r.id > known.id):
-            latest[r.symbol] = r
+    for r in rows:  # newest first
+        if r.kind != TransactionKind.DIVIDEND:
+            latest.setdefault(r.symbol, r)
     found |= {r.id for r in latest.values() if _same(positions.get(r.symbol), _after(r))}
     return found
 

@@ -38,6 +38,9 @@ coverage.xml
 *.sqlite3
 *.sqlite3-journal
 
+# ── Local backups (personal data) ─────────────────────
+backups/
+
 # ── Node / Expo / React Native ────────────────────────
 node_modules/
 .expo/

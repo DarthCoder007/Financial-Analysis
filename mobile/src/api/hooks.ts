@@ -1,6 +1,8 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
+import { writeBackup } from '@/lib/backup';
+
 import {
   $api,
   type Backup,
@@ -286,7 +288,7 @@ export function useExportBackup(use: (text: string) => Promise<unknown>) {
         params: { header: { 'X-Device-Id': deviceId ?? '' } },
       });
       if (error || !data) throw error ?? new Error('empty response');
-      await use(JSON.stringify(data, null, 2));
+      await use(writeBackup(data));
       return data;
     },
   });
@@ -297,7 +299,7 @@ export function useRestoreBackup() {
   const qc = useQueryClient();
   const m = $api.useMutation('post', '/api/v1/backup/restore', {
     onSuccess: () =>
-      Promise.all([WATCHLIST_KEY, PORTFOLIO_KEY, RADAR_KEY].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+      Promise.all([WATCHLIST_KEY, PORTFOLIO_KEY, TRANSACTIONS_KEY, RADAR_KEY].map((queryKey) => qc.invalidateQueries({ queryKey }))),
   });
   return {
     ...m,

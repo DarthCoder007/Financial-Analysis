@@ -26,6 +26,9 @@ function Done({ result }: { result: RestoreResult }) {
     `Takip listesi: ${result.watchlist_added} varlık eklendi${result.watchlist_kept ? `, ${result.watchlist_kept} zaten vardı` : ''}`,
     `Portföy: ${result.positions_added} varlık eklendi${result.positions_replaced ? `, ${result.positions_replaced} güncellendi` : ''}`,
   ];
+  if (result.transactions_added || result.transactions_kept) {
+    lines.push(`İşlem günlüğü: ${result.transactions_added} kayıt eklendi${result.transactions_kept ? `, ${result.transactions_kept} zaten vardı` : ''}`);
+  }
   return (
     <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.done, { backgroundColor: t.surfaceAlt }]}>
       <Icon name="check" size={18} strokeWidth={2.4} color={t.text} />
@@ -69,7 +72,7 @@ export default function RestoreScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
         <AppText variant="footnote" tone="secondary">
           Dışa aktardığınız metni kopyalayıp buraya yapıştırın. Mevcut kayıtlarınız silinmez; portföyde aynı varlık varsa yedekteki adet
-          ve maliyet geçerli olur.
+          ve maliyet geçerli olur. Günlükte zaten bulunan işlemler yeniden eklenmez.
         </AppText>
         <Pressable
           onPress={() => paste.mutate()}
@@ -110,7 +113,7 @@ export default function RestoreScreen() {
             </AppText>
           ) : backup ? (
             <AppText variant="footnote" tone="secondary" numeric>
-              {`${shortDate(backup.exported_at)} tarihli yedek: takip listesinde ${backup.watchlist.length}, portföyde ${backup.positions.length} varlık.`}
+              {`${shortDate(backup.exported_at)} tarihli yedek: takip listesinde ${backup.watchlist.length}, portföyde ${backup.positions.length} varlık${backup.transactions.length ? `, ${backup.transactions.length} işlem` : ''}.`}
             </AppText>
           ) : null}
         </View>

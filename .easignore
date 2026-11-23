@@ -1,6 +1,7 @@
 # Replaces .gitignore for EAS uploads: only what the app build needs leaves this machine.
 /backend/
 /docs/
+/backups/
 /.claude/
 /.github/
 *.md

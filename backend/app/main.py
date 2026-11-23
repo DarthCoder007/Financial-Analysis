@@ -1,5 +1,6 @@
 """FastAPI application factory and lifespan (HTTP client, DB, scheduler)."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -226,11 +227,13 @@ def create_app(
         max_items=settings.portfolio_max_items,
         clock=clock,
     )
+    ledger_lock = asyncio.Lock()
     transaction_service = TransactionService(
         TransactionRepository(sessionmaker),
         portfolio=portfolio_service,
         max_positions=settings.portfolio_max_items,
         clock=clock,
+        lock=ledger_lock,
     )
 
     price_alert_service = PriceAlertService(
@@ -334,6 +337,7 @@ def create_app(
         watchlist_max_items=settings.watchlist_max_items,
         portfolio_max_items=settings.portfolio_max_items,
         clock=clock,
+        lock=ledger_lock,
     )
     app.state.search_service = AssetSearchService(news_service, price_service)
     app.state.scheduler = None
