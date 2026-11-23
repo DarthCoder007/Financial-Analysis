@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    alerts,
     analysis,
     health,
     indicators,
@@ -24,3 +25,4 @@ api_router.include_router(analysis.router)
 api_router.include_router(watchlist.router)
 api_router.include_router(portfolio.router)
 api_router.include_router(radar.router)
+api_router.include_router(alerts.router)

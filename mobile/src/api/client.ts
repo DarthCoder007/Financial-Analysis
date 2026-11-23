@@ -2,9 +2,9 @@ import { QueryClient } from '@tanstack/react-query';
 import createFetchClient from 'openapi-fetch';
 import createClient from 'openapi-react-query';
 
-import { API_BASE_URL } from './config';
 import { NetworkError, TimeoutError } from './errors';
 import type { components, paths } from './schema';
+import { serverUrl } from './server';
 
 /** Generated from docs/openapi.json (`npm run gen:api`). Never edit schema.d.ts by hand. */
 export type Schemas = components['schemas'];
@@ -23,6 +23,7 @@ export type PortfolioTotal = Schemas['PortfolioTotal'];
 export type RadarSignal = Schemas['RadarSignal'];
 export type RadarSetup = Schemas['RadarSetup'];
 export type RadarTrigger = Schemas['RadarTrigger'];
+export type Alert = Schemas['Alert'];
 export type RadarDirection = RadarSignal['direction'];
 export type PriceRange = Schemas['Range'];
 export type PriceInterval = Schemas['Interval'];
@@ -60,7 +61,24 @@ async function fetchWithTimeout(request: Request): Promise<Response> {
   }
 }
 
-export const fetchClient = createFetchClient<paths>({ baseUrl: API_BASE_URL, fetch: fetchWithTimeout });
+type ApiClient = ReturnType<typeof createFetchClient<paths>>;
+const clients = new Map<string, ApiClient>();
+
+function currentClient(): ApiClient {
+  const baseUrl = serverUrl();
+  let client = clients.get(baseUrl);
+  if (!client) {
+    client = createFetchClient<paths>({ baseUrl, fetch: fetchWithTimeout });
+    clients.set(baseUrl, client);
+  }
+  return client;
+}
+
+/** openapi-fetch fixes its base URL when created, but the user can change the server: every call
+ *  looks up the client of the current address. */
+export const fetchClient: ApiClient = new Proxy({} as ApiClient, {
+  get: (_, method) => Reflect.get(currentClient(), method),
+});
 export const $api = createClient(fetchClient);
 
 export const queryClient = new QueryClient({

@@ -1,0 +1,37 @@
+# Replaces .gitignore for EAS uploads: only what the app build needs leaves this machine.
+/backend/
+/docs/
+/.claude/
+/.github/
+*.md
+
+# Secrets and local data
+.env
+.env.*
+*.pem
+*.p8
+*.p12
+*.key
+*.jks
+*.keystore
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+credentials*.json
+*.db
+*.db-*
+*.sqlite3*
+
+# Generated
+node_modules/
+.expo/
+dist/
+web-build/
+coverage/
+logs/
+*.log
+*.tsbuildinfo
+__pycache__/
+.venv/
+/mobile/android/
+/mobile/ios/

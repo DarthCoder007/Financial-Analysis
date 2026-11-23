@@ -1,0 +1,181 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+
+import { hostOf, isLoopback, parseServerUrl } from '@/api/baseUrl';
+import { DEFAULT_SERVER_URL } from '@/api/config';
+import { checkServer, saveServer, type ServerCheck, useServer } from '@/api/server';
+import { Icon } from '@/components/Icon';
+import { Screen } from '@/components/Screen';
+import { AppText, IconButton, PrimaryButton } from '@/components/ui';
+import { useTheme } from '@/theme/settings';
+import { radius, space } from '@/theme/tokens';
+
+const FAILURE: Record<Extract<ServerCheck, { ok: false }>['reason'], string> = {
+  unreachable: 'Sunucuya ulaşılamadı. Telefon ve bilgisayar aynı Wi-Fi ağında mı, sunucu açık mı?',
+  timeout: 'Sunucu yanıt vermedi. Bilgisayarın adresi değişmiş, telefon başka bir ağda ya da güvenlik duvarı engelliyor olabilir.',
+  not_backend: 'Bu adreste başka bir hizmet yanıt veriyor. Adresi ve portu kontrol edin.',
+  server_error: 'Sunucu bulundu ama şu an hata veriyor.',
+};
+
+function close() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+function Result({ check }: { check: ServerCheck }) {
+  const t = useTheme();
+  const color = check.ok ? t.text : t.warnText;
+  return (
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={[styles.result, { backgroundColor: check.ok ? t.surfaceAlt : t.warnSoft }]}>
+      <Icon name={check.ok ? 'check' : 'alert'} size={18} strokeWidth={2.4} color={check.ok ? t.text : t.warn} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="callout" color={color} style={{ fontWeight: '600' }}>
+          {check.ok ? 'Bağlantı başarılı' : 'Bağlantı kurulamadı'}
+        </AppText>
+        <AppText variant="footnote" tone="secondary" numeric>
+          {check.ok ? `Sürüm ${check.version} · ${check.ms} ms` : FAILURE[check.reason]}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+/** Address of the backend, kept on the device. */
+export default function ServerScreen() {
+  const t = useTheme();
+  const server = useServer();
+  const qc = useQueryClient();
+  const [text, setText] = useState(server.url);
+  const url = parseServerUrl(text);
+  const changed = url !== server.url;
+
+  const test = useMutation({ mutationFn: checkServer });
+  const save = useMutation({
+    mutationFn: async (next: string | null) => {
+      await saveServer(next);
+      // Nothing of the old server may stay on screen. Not awaited: an unreachable one takes long.
+      void qc.resetQueries();
+    },
+  });
+  const tested = test.data && test.variables === url ? test.data : null;
+  const localhost = Platform.OS !== 'web' && url !== null && isLoopback(hostOf(url));
+
+  return (
+    <Screen>
+      <View style={styles.header}>
+        <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
+          Sunucu Bağlantısı
+        </AppText>
+        <IconButton icon="close" label="Kapat" color={t.text} onPress={close} />
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <AppText variant="footnote" tone="secondary">
+          Uygulamanın veri aldığı bilgisayarın adresi; bu cihazda saklanır. Bilgisayarda ipconfig komutu Wi-Fi
+          bölümündeki IPv4 adresini gösterir.
+        </AppText>
+        <View style={{ gap: space.sm }}>
+          <AppText variant="footnote" tone="secondary">
+            Sunucu adresi
+          </AppText>
+          <View style={[styles.field, { backgroundColor: t.surface, borderColor: t.border }]}>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder={DEFAULT_SERVER_URL}
+              placeholderTextColor={t.textMuted}
+              accessibilityLabel="Sunucu adresi"
+              keyboardType="url"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              maxLength={200}
+              returnKeyType="done"
+              onSubmitEditing={() => url && test.mutate(url)}
+              style={[styles.input, { color: t.text }]}
+            />
+            {text ? <IconButton icon="close" size={16} label="Adresi temizle" onPress={() => setText('')} /> : null}
+          </View>
+          <View accessibilityLiveRegion="polite">
+            {url === null ? (
+              <AppText variant="footnote" color={t.warnText}>
+                Geçerli bir adres girin, örneğin 192.168.1.20:8000
+              </AppText>
+            ) : localhost ? (
+              <AppText variant="footnote" color={t.warnText}>
+                localhost telefonun kendisidir. Bilgisayarın Wi-Fi adresini yazın.
+              </AppText>
+            ) : url !== text.trim() ? (
+              <AppText variant="footnote" tone="muted">
+                {url}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+
+        {tested && !test.isPending ? <Result check={tested} /> : null}
+
+        <View style={{ gap: space.md }}>
+          <PrimaryButton
+            label={test.isPending ? 'Test ediliyor…' : 'Bağlantıyı Test Et'}
+            busy={test.isPending}
+            disabled={url === null}
+            onPress={() => url && test.mutate(url)}
+          />
+          <Pressable
+            onPress={() => url && save.mutate(url === DEFAULT_SERVER_URL ? null : url, { onSuccess: close })}
+            disabled={url === null || !changed || save.isPending}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: url === null || !changed || save.isPending }}
+            style={({ pressed }) => [
+              styles.secondary,
+              { borderColor: t.border, opacity: url === null || !changed ? 0.4 : pressed ? 0.6 : 1 },
+            ]}>
+            <AppText variant="headline">{changed ? 'Kaydet' : 'Kayıtlı adres'}</AppText>
+          </Pressable>
+          {server.custom ? (
+            <Pressable
+              onPress={() => {
+                setText(DEFAULT_SERVER_URL);
+                save.mutate(null);
+              }}
+              disabled={save.isPending}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.reset, pressed && { opacity: 0.6 }]}>
+              <AppText variant="callout" tone="secondary" style={{ textAlign: 'center' }}>
+                Varsayılana dön ({DEFAULT_SERVER_URL})
+              </AppText>
+            </Pressable>
+          ) : null}
+          {save.error ? (
+            <AppText variant="footnote" color={t.warnText}>
+              Adres kaydedilemedi. Tekrar deneyin.
+            </AppText>
+          ) : null}
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.xl, paddingRight: space.xs, height: 56 },
+  body: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.xxxl, gap: space.xl },
+  field: {
+    minHeight: 50,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: space.lg,
+  },
+  input: { flex: 1, minWidth: 0, height: 50, fontSize: 16 },
+  result: { flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.lg },
+  secondary: { height: 50, borderRadius: radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  reset: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+});

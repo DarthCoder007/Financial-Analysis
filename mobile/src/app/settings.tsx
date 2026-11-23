@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { API_BASE_URL } from '@/api/config';
+import { useNotificationState, useTestNotification, useToggleNotifications } from '@/api/notifications';
+import { useServer } from '@/api/server';
 import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
 import { AppText, Dot, IconButton } from '@/components/ui';
+import { supported as notificationsSupported } from '@/lib/notifications';
 import { useSettings, useTheme } from '@/theme/settings';
 import { buildTheme, type PaletteName, radius, space, type ThemePreference } from '@/theme/tokens';
 
@@ -48,6 +50,66 @@ function Option({
   );
 }
 
+function ActionRow({ label, hint, onPress, disabled }: { label: string; hint?: string; onPress: () => void; disabled?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.option, { borderBottomColor: t.border, opacity: pressed || disabled ? 0.6 : 1 }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="callout">{label}</AppText>
+        {hint ? (
+          <AppText variant="caption" tone="muted">
+            {hint}
+          </AppText>
+        ) : null}
+      </View>
+      <View style={{ transform: [{ rotate: '-90deg' }] }}>
+        <Icon name="chevronDown" size={18} color={t.textMuted} />
+      </View>
+    </Pressable>
+  );
+}
+
+function NotificationSettings() {
+  const state = useNotificationState().data;
+  const toggle = useToggleNotifications();
+  const test = useTestNotification();
+  const t = useTheme();
+  const on = state?.choice === true && state.permission === 'granted';
+  const blocked = state?.permission === 'denied';
+  return (
+    <View style={[styles.group, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <AppText variant="caption" tone="muted" style={styles.groupTitle}>
+        BİLDİRİMLER
+      </AppText>
+      <Option
+        label="Açık"
+        hint="Takip ve portföyünüzdeki yüksek öncelikli radar sinyalleri ve olumsuz KAP bildirimleri"
+        selected={on}
+        onPress={() => (blocked ? void Linking.openSettings() : toggle.mutate(true))}
+      />
+      <Option label="Kapalı" selected={!on} onPress={() => toggle.mutate(false)} />
+      {on ? (
+        <ActionRow
+          label={test.isSuccess ? 'Deneme bildirimi gönderildi' : 'Deneme bildirimi gönder'}
+          hint={test.error ? 'Bildirim gösterilemedi' : undefined}
+          disabled={test.isPending}
+          onPress={() => test.mutate()}
+        />
+      ) : blocked ? (
+        <ActionRow label="Bildirim izni kapalı" hint="Telefon ayarlarından izin verin" onPress={() => void Linking.openSettings()} />
+      ) : null}
+      <AppText variant="caption" tone="muted" style={styles.groupNote}>
+        Uygulama kapalıyken yaklaşık 15 dakikada bir kontrol edilir; telefonun sunucuya ulaşabilmesi gerekir. Sistem, pil
+        tasarrufu için bunu geciktirebilir.
+      </AppText>
+    </View>
+  );
+}
+
 const THEMES: { value: ThemePreference; label: string; hint?: string }[] = [
   { value: 'dark', label: 'Koyu', hint: 'Varsayılan' },
   { value: 'light', label: 'Açık' },
@@ -62,6 +124,7 @@ const PALETTES: { value: PaletteName; label: string; hint: string }[] = [
 export default function SettingsScreen() {
   const t = useTheme();
   const settings = useSettings();
+  const server = useServer();
   return (
     <Screen>
       <View style={styles.header}>
@@ -97,9 +160,13 @@ export default function SettingsScreen() {
             );
           })}
         </View>
-        <AppText variant="caption" tone="muted">
-          Sunucu: {API_BASE_URL}
-        </AppText>
+        {notificationsSupported ? <NotificationSettings /> : null}
+        <View style={[styles.group, { backgroundColor: t.surface, borderColor: t.border }]}>
+          <AppText variant="caption" tone="muted" style={styles.groupTitle}>
+            SUNUCU
+          </AppText>
+          <ActionRow label="Sunucu Bağlantısı" hint={server.url} onPress={() => router.push('/server')} />
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -108,6 +175,14 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.xl, paddingRight: space.xs, height: 56 },
   group: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingTop: space.md },
+  groupNote: { paddingVertical: space.md },
   groupTitle: { letterSpacing: 0.6, marginBottom: space.xs },
-  option: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  option: {
+    minHeight: 56,
+    paddingVertical: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
 });

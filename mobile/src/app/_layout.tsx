@@ -8,13 +8,18 @@ import { AppState, Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { queryClient } from '@/api/client';
+import { loadServer, useServer } from '@/api/server';
+import { NotificationsHost } from '@/components/NotificationsHost';
 import { SettingsProvider, useSettings, useTheme } from '@/theme/settings';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+void loadServer();
 
 function ThemedStack() {
   const t = useTheme();
-  const { ready } = useSettings();
+  const settings = useSettings();
+  const server = useServer();
+  const ready = settings.ready && server.ready;
 
   useEffect(() => {
     // Root view colour behind every screen: no white flash between transitions in dark mode.
@@ -33,6 +38,7 @@ function ThemedStack() {
     };
   }, [t]);
 
+  if (!server.ready) return null; // the first requests must already go to the saved server
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
@@ -41,7 +47,9 @@ function ThemedStack() {
         <Stack.Screen name="asset/[symbol]" />
         <Stack.Screen name="position" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="server" options={{ presentation: 'modal' }} />
       </Stack>
+      <NotificationsHost />
     </ThemeProvider>
   );
 }

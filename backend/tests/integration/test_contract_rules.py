@@ -18,6 +18,7 @@ ANALYTICAL_FIELDS = {
     "technical_status",
     "setups",
     "new_radar",
+    "triggers",
 }
 
 
@@ -50,7 +51,7 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
                 checked.append((method, path))
                 model = components[schema["$ref"].rsplit("/", 1)[-1]]
                 assert "disclaimer" in model["required"], (method, path)
-    assert len(checked) >= 10  # analysis, radar, two news, three watchlist, three portfolio
+    assert len(checked) >= 11  # analysis, radar, alerts, two news, three watchlist, three portfolio
 
 
 @pytest.mark.parametrize(
@@ -61,6 +62,7 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
         "/api/v1/watchlist",
         "/api/v1/portfolio",
         "/api/v1/radar",
+        "/api/v1/alerts",
     ],
 )
 def test_disclaimer_is_served(mocked: respx.MockRouter, client: TestClient, url: str) -> None:

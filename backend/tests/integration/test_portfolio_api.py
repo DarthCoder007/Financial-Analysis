@@ -171,6 +171,7 @@ def _disclosure(
     label: str = "bearish",
     kind: str = "kap_disclosure",
     material: bool = True,
+    others: tuple[str, ...] = (),
 ) -> None:
     repo = _state(client).news_repository
     item = RawNewsItem(
@@ -185,7 +186,7 @@ def _disclosure(
         fetched_at=at,
         external_id=str(number),
         importance="medium",
-        symbols={"BIST:THYAO": "source"},
+        symbols=dict.fromkeys(("BIST:THYAO", *others), "source"),
     )
     score = SentimentUpdate(
         news_id=f"kap-{number}",
@@ -267,6 +268,62 @@ def test_radar_badge(
     _disclosure(client, 9, at=clock.now)  # now it agrees with the news: high priority
     client.portal.call(scanner.run)
     assert get(client)["positions"][0]["new_radar"]["priority"] == "high"
+
+
+def test_alerts(client: TestClient, clock: MutableClock, monkeypatch: pytest.MonkeyPatch) -> None:
+    def alerts(headers: dict[str, str] = DEV) -> Any:
+        r = client.get("/api/v1/alerts", headers=headers)
+        assert r.status_code == 200, r.text
+        assert r.json()["disclaimer"] == get_disclaimer()
+        return r.json()["items"]
+
+    assert client.get("/api/v1/alerts").status_code == 422
+    assert alerts() == []
+    _disclosure(client, 1, at=clock.now)
+    clock.advance(minutes=1)
+    client.post("/api/v1/watchlist", json={"symbol": "BIST:THYAO"}, headers=DEV)
+    clock.advance(minutes=1)
+    put(client, "BIST:GARAN")
+    put(client, "BIST:THYAO")
+    assert alerts() == []  # published before the asset was followed
+    _disclosure(client, 2, at=clock.now, label="bullish")
+    _disclosure(client, 3, at=clock.now, material=False)
+    _disclosure(client, 4, at=clock.now, others=("BIST:AKBNK", "BIST:ISCTR"))
+    _disclosure(client, 5, at=clock.now, kind="news")
+    _disclosure(client, 6, at=clock.now)
+    (kap,) = alerts()
+    assert (kap["id"], kap["kind"], kap["title"]) == (
+        "kap-6-BIST:THYAO",
+        "negative_kap",
+        "Bildirim 6",
+    )
+    assert (kap["in_watchlist"], kap["in_portfolio"]) == (True, True)
+
+    cross = TechnicalEvent(RadarTrigger.MACD_CROSS, "bearish", date(2026, 11, 20))
+
+    def fake(bars: pd.DataFrame, *, now: datetime) -> TechnicalView:
+        followed = bars.attrs["symbol"] in ("BIST:THYAO", "BIST:GARAN")
+        return TechnicalView(-0.5, (cross,) if followed else (), NOW)
+
+    monkeypatch.setattr("app.radar.scanner.technical_view", fake)
+    clock.advance(minutes=1)
+    assert client.portal is not None
+    scanner = _state(client).radar_scanner
+    client.portal.call(scanner.run)
+    radar, second = alerts()
+    assert (radar["kind"], radar["symbol"], radar["direction"]) == (
+        "radar",
+        "BIST:THYAO",  # GARAN only has a low-priority chart signal
+        "bearish",
+    )
+    assert radar["triggers"] == ["technical_strength", "macd_cross", "kap"]
+    assert (radar["title"], second["id"]) == (None, kap["id"])
+    clock.advance(minutes=15)
+    client.portal.call(scanner.run)
+    assert [a["id"] for a in alerts()] == [radar["id"], kap["id"]]  # ids are stable
+    assert alerts(OTHER) == []
+    clock.advance(hours=24)
+    assert alerts() == []
 
 
 def test_portfolio_symbols_are_refreshed_and_tracked(client: TestClient) -> None:

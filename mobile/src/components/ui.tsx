@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -11,7 +12,7 @@ import {
 } from 'react-native';
 
 import type { Provenance, TechnicalStatus } from '@/api/client';
-import { describeError } from '@/api/errors';
+import { describeError, NetworkError, TimeoutError } from '@/api/errors';
 import { clockTime } from '@/lib/format';
 import { feedInfo } from '@/lib/freshness';
 import { STATUS_WORD, statusStyle } from '@/lib/labels';
@@ -259,11 +260,14 @@ export function Notice({
   message,
   onRetry,
   busy,
+  serverLink,
 }: {
   title: string;
   message: string;
   onRetry?: () => void;
   busy?: boolean;
+  /** Offers the server address screen (connection problems). */
+  serverLink?: boolean;
 }) {
   const t = useTheme();
   return (
@@ -279,15 +283,27 @@ export function Notice({
           {message}
         </AppText>
         {onRetry ? (
-          <Pressable
-            onPress={onRetry}
-            disabled={busy}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.noticeAction, (pressed || busy) && { opacity: 0.6 }]}>
-            <AppText variant="callout" style={{ fontWeight: '600' }}>
-              {busy ? 'Deneniyor…' : 'Tekrar dene'}
-            </AppText>
-          </Pressable>
+          <View style={styles.noticeActions}>
+            <Pressable
+              onPress={onRetry}
+              disabled={busy}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.noticeAction, (pressed || busy) && { opacity: 0.6 }]}>
+              <AppText variant="callout" style={{ fontWeight: '600' }}>
+                {busy ? 'Deneniyor…' : 'Tekrar dene'}
+              </AppText>
+            </Pressable>
+            {serverLink ? (
+              <Pressable
+                onPress={() => router.push('/server')}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.noticeAction, pressed && { opacity: 0.6 }]}>
+                <AppText variant="callout" style={{ fontWeight: '600' }}>
+                  Sunucu ayarı
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
       </View>
     </View>
@@ -303,7 +319,13 @@ export function QueryNotice({
   const { title, message } = describeError(query.error);
   const stale = query.data ? `Son alınan veriler gösteriliyor (${clockTime(query.dataUpdatedAt)}). ` : '';
   return (
-    <Notice title={title} message={stale + message} onRetry={() => void query.refetch()} busy={query.isFetching} />
+    <Notice
+      title={title}
+      message={stale + message}
+      onRetry={() => void query.refetch()}
+      busy={query.isFetching}
+      serverLink={query.error instanceof NetworkError || query.error instanceof TimeoutError}
+    />
   );
 }
 
@@ -363,6 +385,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   notice: { flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.lg },
-  noticeAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: -space.md },
+  noticeActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, marginBottom: -space.md },
+  noticeAction: { minHeight: 44, justifyContent: 'center' },
   center: { padding: space.xxxl, alignItems: 'center', justifyContent: 'center', gap: space.md },
 });

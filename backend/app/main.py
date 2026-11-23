@@ -10,6 +10,7 @@ import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.alerts import AlertService
 from app.analysis.repository import AnalysisRepository
 from app.analysis.service import AnalysisService
 from app.api.v1.router import api_router
@@ -221,6 +222,13 @@ def create_app(
     app.state.portfolio_service = portfolio_service
     app.state.radar_scanner = radar_scanner
     app.state.radar_service = radar_service
+    app.state.alert_service = AlertService(
+        watchlist=watchlist_repo,
+        portfolio=portfolio_repo,
+        radar=radar_service,
+        news=news_repo,
+        clock=clock,
+    )
     app.state.search_service = AssetSearchService(news_service, price_service)
     app.state.scheduler = None
     app.state.analysis_limiter = RateLimiter(settings.rate_limit_analysis_per_minute)

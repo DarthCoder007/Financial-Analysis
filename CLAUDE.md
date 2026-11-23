@@ -15,6 +15,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 3. **Birleşik analiz:** Haber duygu skoru + teknik skor → yapılandırılmış **AL / TUT / SAT olasılık senaryoları** ve gerekçeli özet.
 4. **Sinyal radarı:** Arka planda taranan evrende kurala uyan kurulumlar ve "neden radara girdi?" özeti (§5.3).
 5. **Portföy:** Cihaz bazlı pozisyonlar, kâr/zarar ve uyarı rozetleri (§5.4).
+6. **Bildirimler:** Takip ve portföydeki varlıklar için yerel bildirimler (§5.5).
 
 ### Yasal çerçeve (ZORUNLU)
 - Uygulama **yatırım danışmanlığı yapmaz**. Türkiye'de yatırım danışmanlığı SPK lisansına tabidir.
@@ -39,6 +40,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 ├── CLAUDE.md                 # Bu dosya
 ├── README.md
 ├── .gitignore
+├── .easignore                # EAS yüklemesi (.gitignore yerine geçer): sırlar, backend/, docs/ dışarıda
 ├── .env.example              # Tüm ortam değişkenlerinin listesi (gerçek değer YOK)
 ├── docs/
 │   ├── adr/                  # Mimari karar kayıtları (0001-persistent-analysis-reports.md ...)
@@ -50,7 +52,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   ├── app/
 │   │   ├── main.py           # FastAPI app factory, router kayıtları
 │   │   ├── core/             # config (pydantic-settings), logging, errors, disclaimer, cache, rate_limit
-│   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, radar, portfolio, health, meta
+│   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, radar, portfolio, alerts, health, meta
 │   │   ├── schemas/          # Pydantic v2 modelleri — API SÖZLEŞMESİ (bkz. §4)
 │   │   ├── domain/           # Saf iş mantığı, I/O yok
 │   │   │   ├── indicators/   # rsi.py, macd.py, bollinger.py, moving_averages.py, atr.py
@@ -88,6 +90,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   ├── radar/            # universe.py (BIST30 + US), rules.py (saf kurallar), facts.py (TR olgu + şablon),
 │   │   │                     #   summaries.py (Haiku + guard), repository.py (tekilleştirme), scanner.py, service.py
 │   │   ├── portfolio/        # repository.py, service.py (kâr/zarar, toplamlar, rozetler)
+│   │   ├── alerts.py         # AlertService: bildirime konu olaylar (GET /alerts)
 │   │   ├── scripts/          # export_openapi.py, backtest.py
 │   │   └── db/               # SQLAlchemy 2 async modelleri (base.py: UTCDateTime), session.py
 │   ├── alembic/              # Migration'lar (async env, render_as_batch); alembic.ini backend/ içinde
@@ -98,7 +101,9 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │       └── fixtures/         # Sabit OHLCV CSV'leri, örnek haber JSON'ları
 └── mobile/                    # Expo SDK 58 + expo-router (src/app), TypeScript strict
     ├── package.json          # scripts: gen:api, typecheck, web, android, ios
-    ├── app.json              # koyu splash/arka plan #0F1115, scheme financeapp
+    ├── app.json              # com.financeapp.radar, koyu splash/ikon #0F1115, cleartext, bildirim izni
+    ├── eas.json              # preview → kurulabilir .apk, production → app-bundle
+    ├── index.ts              # giriş: önce arka plan görevi, sonra expo-router
     ├── tsconfig.json         # strict + noUncheckedIndexedAccess, alias @/* → src/*
     └── src/
         ├── app/                  # expo-router dosya tabanlı rotalar
@@ -109,16 +114,19 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │   ├── (tabs)/news.tsx       # Haber & KAP akışı (sonsuz kaydırma)
         │   ├── asset/[symbol].tsx    # Detay: fiyat, grafik, "Analizi oluştur", katlanır bölümler
         │   ├── position.tsx          # Modal: portföye ekle / pozisyonu düzenle
-        │   └── settings.tsx          # Modal: tema + yükseliş/düşüş paleti
+        │   ├── server.tsx            # Modal: Sunucu Bağlantısı (adres, bağlantı testi)
+        │   └── settings.tsx          # Modal: tema, palet, bildirimler, sunucu
         ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts,
-        │                     #   errors.ts (hata → sade Türkçe), baseUrl.ts, config.ts, device.ts
+        │                     #   errors.ts (hata → sade Türkçe), baseUrl.ts, config.ts, server.ts (kayıtlı adres,
+        │                     #   bağlantı testi), notifications.ts (bildirim hook'ları), device.ts
         ├── components/       # ui.tsx, charts.tsx (Sparkline, ScenarioBar, ScoreBar), PriceChart.tsx (mum/çizgi),
         │                     #   IndicatorPanels.tsx (RSI/MACD), ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma),
         │                     #   Skeleton.tsx, AnalysisProgress.tsx (aşamalı analiz bekleme), WatchlistView.tsx,
-        │                     #   PortfolioView.tsx, RadarCard.tsx, RadarBanner.tsx (uygulama içi uyarı bandı)
+        │                     #   PortfolioView.tsx, RadarCard.tsx, RadarBanner.tsx (uygulama içi uyarı bandı),
+        │                     #   NotificationsHost.tsx (bildirim denetimi + dokunma; web'de boş)
         ├── theme/            # tokens.ts (yüzeyler, paletler, spacing, tipografi), settings.tsx (AsyncStorage)
         └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf),
-                              #   freshness.ts (gecikmiş veri uyarısı)
+                              #   freshness.ts (gecikmiş veri uyarısı), notifications.ts (+ .web.ts), backgroundTask.ts
 ```
 
 **Katman kuralları (backend):**
@@ -166,7 +174,9 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Animasyon/jest | `react-native-reanimated`, `react-native-gesture-handler` | |
 | Tema | `useColorScheme` + kendi token sistemi | Light/Dark/Sistem |
 | i18n | `i18next` + `react-i18next`, `expo-localization` | Varsayılan `tr-TR` |
-| Bildirim (Faz 3) | `expo-notifications` | |
+| Bildirim | `expo-notifications` | Yalnızca yerel bildirim; push yok (ADR 0006) |
+| Arka plan | `expo-background-task` + `expo-task-manager` | ~15 dk, Expo Go'da çalışmaz |
+| Derleme | `expo-build-properties`; `eas-cli` (global araç, proje bağımlılığı değil) | |
 | Test | `jest-expo`, `@testing-library/react-native`; E2E: Maestro | |
 | Kalite | ESLint (`eslint-config-expo`), Prettier | |
 
@@ -246,6 +256,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | PUT | `/portfolio/{symbol}` | `{ "quantity": 120, "average_cost": 310.2 }` ekle/güncelle | `Portfolio` |
 | DELETE | `/portfolio/{symbol}` | Çıkar | `Portfolio` |
 | POST | `/portfolio/{symbol}/alerts-seen` | `{ "until": "..." }` — rozetleri temizle | 204 |
+| GET | `/alerts` | Takip/portföy için son 24 saatin bildirimlik olayları (`X-Device-Id`) | `AlertPage` |
 | GET | `/meta/disclaimer?lang=tr` | Yasal uyarı metni | `Disclaimer` |
 
 - `interval`: `1h` | `1d` | `1wk`. `range`: `1mo` | `3mo` | `6mo` | `1y` | `5y`.
@@ -258,7 +269,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   zorunlu (`schemas/common.py::Instant`; istemciden gelen her tarih bu tiple alınır).
 - ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`,
   `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE,
-  `kap-seen`), `/assets/search`, `/radar`, `/portfolio`.
+  `kap-seen`), `/assets/search`, `/radar`, `/portfolio`, `/alerts`.
   `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son deneme/başarı/hata, `items_seen`/
   `items_new`) döner. Henüz yok: `/assets/{symbol}`.
 - **Arama** (`app/search.py`): `q` 1–64 karakter, `market` = `ALL|BIST|TEFAS|GLOBAL`, `limit` 1–50. Türkçe karaktere
@@ -543,6 +554,16 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   (`negative_kap`). Detay açılınca gösterilen `alerts_until` değeri `alerts-seen`'e gönderilir.
 - Portföydeki semboller haber takibine ve arka plan fiyat yenilemesine girer.
 
+### 5.5 Bildirimler (uygulandı, `app/alerts.py`, mobil `lib/notifications.ts`, ADR 0006)
+
+- Konu olan olaylar: takip/portföydeki varlıkta **yüksek öncelikli** radar sinyali veya **olumsuz, materyal** KAP bildirimi
+  (en çok 2 şirkete etiketli, takipten sonra yayımlanmış). Sunucu teslim durumu tutmaz; `id` kalıcıdır, gösterilen son 300
+  id cihazda saklanır.
+- Denetim: açıkken 5 dk + odak; kapalıyken WorkManager ile ~15 dk (kesin değil, sunucuya erişim şart).
+- Metinler betimleyicidir ve kısa uyarı içerir; kilit ekranında içerik gizlidir. 3'ten fazla yeni olay tek özettir.
+- İzin, kullanıcı en az bir varlık ekledikten sonra bir kez istenir. Arka plan görevi `index.ts` içinde, router'dan **önce**
+  tanımlanır. Expo Go'da arka plan görevi yoktur; yerel bildirim yalnızca uygulama açıkken gelir.
+
 ---
 
 ## 6. LLM Kullanım Kuralları
@@ -662,10 +683,16 @@ npm install
 npx expo start                            # Expo Go (QR) / emülatör; `w` → web (http://localhost:8081)
 npm run gen:api                           # docs/openapi.json → src/api/schema.d.ts
 npm run typecheck                         # tsc --noEmit
+
+# Android .apk (EAS bulut derlemesi; hesap gerekir)
+eas login
+eas build -p android --profile preview
 ```
 
-API adresi (`src/api/baseUrl.ts` saf kural, `config.ts` bağlama): `EXPO_PUBLIC_API_URL` varsa o; yoksa web'de
-`<sayfa host'u>:8000`, telefonda Metro'nun LAN IP'si (`hostUri`) `:8000`. Telefonda env değeri `localhost`/`127.0.0.1` ise
+API adresi: cihazda kayıtlı adres (`src/api/server.ts`, Sunucu Bağlantısı ekranı) her şeyin önündedir. Varsayılan
+(`src/api/baseUrl.ts` saf kural, `config.ts` bağlama): `EXPO_PUBLIC_API_URL` varsa o; yoksa web'de `<sayfa host'u>:8000`,
+telefonda Metro'nun LAN IP'si (`hostUri`) `:8000`, bağımsız APK'da `app.json` → `extra.defaultApiUrl`. Düz HTTP
+(`usesCleartextTraffic`) yalnızca LAN içindir; genel yayından önce HTTPS'e geçilir ve kapatılır. Telefonda env değeri `localhost`/`127.0.0.1` ise
 host otomatik olarak LAN IP'siyle değiştirilir. `--tunnel` modunda LAN IP'si yoktur: env değeri zorunludur. Telefondan erişim için backend `--host 0.0.0.0` ile çalışır; web için `CORS_ORIGINS` `http://localhost:8081` içerir.
 
 ---
@@ -732,6 +759,8 @@ Bir iş "bitti" sayılmadan önce:
 - **Faz 4A:** Twelve Data + EODHD sağlayıcıları, yfinance'e otomatik düşme, `provider_source`/`is_realtime` ve detay
   ekranındaki kaynak etiketi (`FeedTag`) tamam.
 - **Faz 4B:** sinyal radarı, portföy, üç sekmeli arayüz ve uygulama içi uyarı bandı tamam (migration `0005`, ADR 0005).
-  Sırada 4C (EAS APK; gerçek bildirimler için development build gerekir).
-- **Sonraki adım:** kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
+- **Faz 4C:** sunucu adresi ayarı, yerel bildirimler (`/alerts` + arka plan görevi), APK yapılandırması (`eas.json`
+  `preview`) tamam (ADR 0006). Üretilen Android manifest'i `expo prebuild` ile doğrulandı; bildirimler ve arka plan görevi
+  **gerçek cihazda henüz denenmedi** (EAS girişi kullanıcıda).
+- **Sonraki adım:** APK'yı cihazda doğrulama; kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
   test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.

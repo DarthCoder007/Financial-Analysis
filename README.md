@@ -35,3 +35,15 @@ cd mobile && npm install && npx expo start --lan                       # scan th
 ```
 
 The phone must be on the same Wi-Fi; the API address is derived from Metro's LAN IP.
+
+### Android APK
+
+```bash
+npm install -g eas-cli
+cd mobile
+eas login
+eas build -p android --profile preview     # cloud build; prints an install link / QR code
+```
+
+In the installed app open Settings → Sunucu Bağlantısı and enter the computer's current Wi-Fi address (`ipconfig`). The
+backend must run with `--host 0.0.0.0`. Plain HTTP is allowed for this LAN setup only.

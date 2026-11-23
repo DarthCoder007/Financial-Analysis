@@ -4,15 +4,19 @@ import { Platform } from 'react-native';
 import { resolveBaseUrl } from './baseUrl';
 
 /**
- * Backend base URL.
+ * Default backend address; the user can replace it on the device (server.ts).
  * 1. EXPO_PUBLIC_API_URL (mobile/.env) wins, except a loopback value on a phone (see 3).
  * 2. Web: same host as the page, port 8000 (http://localhost:8000 in dev).
  * 3. Native (Expo Go / dev build): the dev machine's LAN IP taken from Metro's hostUri, port 8000,
  *    so a physical phone on the same Wi-Fi reaches the backend without configuration.
+ * 4. Standalone app: `extra.defaultApiUrl` of app.json.
  */
-export const API_BASE_URL = resolveBaseUrl({
+const builtIn: unknown = Constants.expoConfig?.extra?.defaultApiUrl;
+
+export const DEFAULT_SERVER_URL = resolveBaseUrl({
   platform: Platform.OS,
   envUrl: process.env.EXPO_PUBLIC_API_URL,
   page: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location : undefined,
   hostUri: Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost,
+  builtIn: typeof builtIn === 'string' ? builtIn : undefined,
 });

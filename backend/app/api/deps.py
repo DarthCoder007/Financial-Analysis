@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Path, Request
 
+from app.alerts import AlertService
 from app.analysis.service import AnalysisService
 from app.core.config import Settings
 from app.core.rate_limit import enforce
@@ -69,6 +70,11 @@ def get_radar_service(request: Request) -> RadarService:
     return service
 
 
+def get_alert_service(request: Request) -> AlertService:
+    service: AlertService = request.app.state.alert_service
+    return service
+
+
 def get_search_service(request: Request) -> AssetSearchService:
     service: AssetSearchService = request.app.state.search_service
     return service
@@ -110,4 +116,5 @@ AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)]
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 RadarServiceDep = Annotated[RadarService, Depends(get_radar_service)]
+AlertServiceDep = Annotated[AlertService, Depends(get_alert_service)]
 SearchServiceDep = Annotated[AssetSearchService, Depends(get_search_service)]
