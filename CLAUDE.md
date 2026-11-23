@@ -912,25 +912,19 @@ Bir iş "bitti" sayılmadan önce:
 
 Güncelleme: 2026-11-24. Kararların gerekçesi `docs/adr/` (0001–0014) altındadır.
 
-- **Marka & mobil:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Eski
-  `com.financeapp.radar` ayrı uygulamadır; veri yedekle taşınır.
-- **Son sürüm:** `feat: add 1D intraday chart with smooth transitions, self-audit scorecard and portfolio transaction log`
-  (`main`). **APK'sı henüz derlenmedi** (bilerek); telefondaki son EAS `preview` APK'sı `b195cbd`'dir (build `8384f351`, bağlantı **2026-12-07**'ye kadar):
-  https://expo.dev/artifacts/eas/YLaVwYEHH2LVkcGEeFQ7QJNSIJug1ImPzxJwEhT--PY.apk
-- **Veri:** Twelve Data (ABD anlık; isteğe bağlı EODHD), yfinance (BIST ve yedek, gecikmeli), İş Yatırım (F/K, PD/DD), TCMB kuru,
-  TEFAS (fiyat, künye, kıyaslama), KAP (bildirim + gövde analizi), RSS haberleri.
-- **Analiz:** `composite.v3` (piyasa rejimi, göreceli güç, hacim onayı, değerleme, ATR geçersiz kılma eşiği), `radar.v2`, `kap.v1`.
-  Backtest'te v3 v2'den iyi değildir; katmanlar bağlamdır (ADR 0011).
-- **Özellikler:** takip listesi, TCMB kurlu portföy, 15 dk'lık otonom radar (takip/portföy kartlarında KAP etki özeti), fiyat/RSI
-  alarmları, hafta içi 09:30 AI sabah bülteni, JSON yedekleme.
-- **Yeni (2026-11-24):** 1G gün içi grafik + yakın dönem satırı (ADR 0012), Sinyal Karnesi `audit.v1` (ADR 0013; ilk sonuçlar en erken
-  2026-11-27 kapanışından sonra), portföy işlem günlüğü + temettü (ADR 0014). 5Y sekmesi arayüzden kalktı, sunucu destekler.
-- **Doğrulama:** 916 test, ruff, mypy --strict, tsc ve expo-doctor (20/20) temiz; web'de 320/390 px ve üç tema kontrol edildi.
-  Migration başı `0009`.
-- **Ağ:** backend bilgisayarda `192.168.1.101:8000` (DHCP, değişebilir). APK varsayılanı `.103`; Ayarlar → Sunucu Bağlantısı'ndan
-  değiştirilir ya da modemde `.103` sabitlenir.
-- **Sıradaki adımlar (henüz yapılmadı):** (0) özel GitHub deposu; (1) 7/24 bulut sunucu: VPS + HTTPS + kimlik doğrulama + günlük LLM bütçesi; (2) yeni APK
-  derlemesi ve fiziksel telefonda test (bildirim ve arka plan görevi dahil).
-- **Yedek:** JSON yedek işlem günlüğünü içerir. Veritabanı yedekleri `backups/` altındadır (git ve EAS dışında). Git'te izlenen sır veya
-  veritabanı yoktur (2026-11-24 denetimi, geçmiş dahil); uzak depo henüz tanımlı değil.
+- **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Özel GitHub deposu:
+  `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
+- **Durum:** çekirdek yazılım tamam. Son kod commit'i `23093ba`: 916 test, ruff, mypy --strict ve tsc temiz; migration başı `0009`.
+- **Veri & analiz:** Twelve Data (ABD anlık), yfinance (BIST/yedek), İş Yatırım (F/K, PD/DD), TCMB kuru + tek bakiye, TEFAS künye ve
+  Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v3`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği;
+  backtest'te v2'den iyi değildir, bağlamdır (ADR 0011).
+- **Son eklenenler:** `1G` gün içi grafik (`5m`/`15m`, önceki kapanış, VWAP) ve akıcı geçişler (`1G`–`1Y`); Sinyal Karnesi `audit.v1` (her gün
+  01:15; ilk sonuçlar 2026-11-27 kapanışından sonra); portföy işlem günlüğü (alış, satış, gerçekleşen kâr/zarar, temettü); günlüğü de
+  kapsayan JSON yedek (ADR 0012–0014).
+- **Yedek & güvenlik:** `backups/dev.before-0008.db` yerelde (git ve EAS dışında). `.env` ve `*.db` izlenmez; Git geçmişi temiz.
+- **Ağ & mobil:** backend `192.168.1.101:8000` (DHCP, değişebilir; APK varsayılanı `.103`, uygulamada Sunucu Bağlantısı'ndan değişir).
+  Telefondaki APK (`b195cbd`) `1G`, Sinyal Karnesi ve İşlem Günlüğünü içermez.
+- **Sıradaki 1 — 7/24 Türkiye VDS + Caddy HTTPS:** Ubuntu 24.04, backend `systemd` servisi (tek worker), otomatik SSL, günlük SQLite yedeği.
+- **Sıradaki 2 — final APK:** sabit HTTPS adresi varsayılan olacak, sonra `eas build -p android --profile preview`; fiziksel telefonda test.
+- **Sıradaki 3 — genel yayın öncesi:** kullanıcı girişi (Auth), günlük LLM bütçe sınırı, lisanslı piyasa verisi.
 - **Küçük borçlar:** `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.
