@@ -45,6 +45,16 @@ class Market(StrEnum):
     TEFAS = "TEFAS"
 
 
+class TechnicalStatus(StrEnum):
+    """Describes the current chart; it is not a forecast."""
+
+    UPTREND = "uptrend"
+    DOWNTREND = "downtrend"
+    SIDEWAYS = "sideways"
+    OVERBOUGHT = "overbought"
+    OVERSOLD = "oversold"
+
+
 class AssetType(StrEnum):
     STOCK = "stock"
     FUND = "fund"

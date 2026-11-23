@@ -55,7 +55,7 @@ export function WatchlistSkeleton() {
             <Bone width="70%" height={12} />
           </View>
           <Bone width={64} height={24} />
-          <View style={{ width: 112, alignItems: 'flex-end', gap: space.sm }}>
+          <View style={{ width: 124, alignItems: 'flex-end', gap: space.sm }}>
             <Bone width={84} height={16} />
             <Bone width={52} height={12} />
           </View>

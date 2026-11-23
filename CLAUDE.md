@@ -243,13 +243,19 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   `data_as_of`) veya `quote_error` (hata kodu) ve `analysis` (yalnızca DB'de geçerli rapor varsa kısa ufuklu analizin baskın
   senaryosu — burada analiz **hesaplanmaz**) taşır. Eklenen semboller haber takibine alınır (açılışta DB'den yüklenir).
   Fiyatlar için toplam 12 sn bütçe vardır; yetişmeyen satır `quote_error = PROVIDER_UNAVAILABLE` olur.
+- **Teknik durum:** `WatchlistEntry.technical_status` (`analysis/status.py`, LLM'siz; son 6 ay günlük veri) mevcut görünümü
+  **betimler, tahmin etmez**. Öncelik sırası: RSI14 ≥ 70 `overbought` (Aşırı alım) · ≤ 30 `oversold` (Aşırı satım) ·
+  kapanış SMA20 **ve** SMA50 üstünde + momentum pozitif `uptrend` (Yükselen trend) · altında + negatif `downtrend`
+  (Düşen trend) · diğer `sideways` (Yatay). Momentum formülü ve eşiği analiz raporuyla aynıdır (trend tanımı EMA200
+  içermez, rapordakinden farklı olabilir). Geçmiş kısaysa veya son fiyat 12 günden eskiyse `null`. Listede senaryo rozeti
+  **gösterilmez** (ADR 0002: hep "Dengeli"); senaryolar yalnızca detaydaki analiz kartındadır.
 - **"Yeni KAP" rozeti:** `WatchlistEntry.new_kap` = cihazın henüz açmadığı, `importance = high` **ve**
   `is_financially_material = true` KAP bildirimi (takibe eklendikten sonra yayımlanmış, en fazla 7 günlük). Bildirim
   **skorlandığı anda** yeni sayılır; LLM kapalıysa materyallik bilinmediği için rozet çıkmaz. Detay açılınca istemci
   gösterdiği `scored_until` değerini `kap-seen`'e gönderir (`watchlist_items.kap_seen_at`, migration `0004`); bu arada
   gelen yeni bildirim okunmuş sayılmaz.
-- **Arka plan yenileme** (`watchlist_refresh`, `PRICE_REFRESH_MINUTES`): takip edilen tüm sembollerin son 1 ay günlük
-  verisi (liste fiyatı ve sparkline aynı önbellek kaydını kullanır) seans açıkken her çalışmada, kapanıştan sonra bir
+- **Arka plan yenileme** (`watchlist_refresh`, `PRICE_REFRESH_MINUTES`): takip edilen tüm sembollerin son 6 ay günlük
+  verisi (liste, sparkline ve 1A/3A/6A günlük grafikler aynı önbellek kaydından kesilir) seans açıkken her çalışmada, kapanıştan sonra bir
   kez, sonra 6 saatte bir yenilenir. 429 veren sağlayıcı o çalışmada bırakılır; hata eski fiyatı silmez. Takip edilen
   semboller haber görevlerinde LRU sınırına (200) takılmaz.
 - **İstek sınırı** (ADR 0003): istemci adresi başına `RATE_LIMIT_PER_MINUTE`, `/analysis` için ayrıca
@@ -514,10 +520,11 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 
 - **Tema:** Tüm renkler `src/theme/tokens.ts` içinde; bileşenlerde sabit renk kodu (`#xxxxxx`) **yasak**.
   Varsayılan koyu (`bg #0F1115`, `surface #171A21`, ince `border`); Açık/Sistem ayarlardan. Yükseliş/düşüş renkleri
-  `up`/`down` tokenları; palet `greenRed` (varsayılan, yumuşak) veya `blueOrange` (erişilebilirlik). Yön her zaman
+  `up`/`down` tokenları; palet `greenRed` (varsayılan, yumuşak) veya `blueOrange` (erişilebilirlik). Aşırı alım/satım
+  etiketi renkle değil biçimle ayrılır (çerçeve + uyarı ikonu; amber, turuncuyla karışır). Yön her zaman
   işaret (+/−) veya kelimeyle de belirtilir. Sekme çubuğu ve üst butonlar zemine karışır (beyaz yüzey yok).
-- **Sade görünüm (progressive disclosure):** Liste satırı = kod + kısa ad, 30 günlük sparkline, fiyat, günlük %, tek
-  kelimelik rozet (Yükseliş/Dengeli/Düşüş). Detayda önce büyük fiyat, temiz grafik ve tek paragraf özet; senaryolar,
+- **Sade görünüm (progressive disclosure):** Liste satırı = kod + kısa ad, 30 günlük sparkline, fiyat, günlük %, teknik
+  durum etiketi. Detayda önce büyük fiyat, temiz grafik ve tek paragraf özet; senaryolar,
   skorlar, teknik görünüm (destek/direnç, RSI/MACD), riskler ve haberler katlanır bölümlerde. Haber kartında başlık,
   kaynak/zaman ve nokta + kelime; model gerekçesi dokununca açılır. Sayılar `fontVariant: tabular-nums`.
 - **Fiyat grafiği:** Çizgi (varsayılan) veya mum; tercih cihazda saklanır. Yükselen mum içi boş, düşen mum dolu
@@ -526,7 +533,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   veya basılı tutma = scrub, iki parmak = yakınlaştırma/kaydırma, dikey sürükleme sayfayı kaydırır. RSI ve MACD
   grafiğin altında katlanır panellerdir; kapalıyken istek atılmaz.
 - **Sayı formatı:** `tr-TR` (`1.234,56 ₺`, `%5,23`). Tüm formatlama `src/lib/format.ts` üzerinden.
-- **Ekranlar:** Takip listesi (sparkline + günlük değişim + baskın senaryo rozeti), Varlık detayı (zaman aralığı seçici,
+- **Ekranlar:** Takip listesi (sparkline + günlük değişim + teknik durum etiketi), Varlık detayı (zaman aralığı seçici,
   mum/çizgi grafik, indikatör alt panelleri, analiz kartı, haber listesi), Haber akışı (sentiment rozetli kartlar,
   KAP filtresi), Arama, Ayarlar.
 - **Analiz kartı:** Baskın senaryo rozeti (yükseliş/baz/düşüş — "AL/SAT" ifadesi kullanılmaz) + 3 senaryo olasılık
@@ -652,7 +659,6 @@ Bir iş "bitti" sayılmadan önce:
 - **Durum:** Faz 3 sağlamlaştırma tamamlandı: `composite.v2` (backtest ile kalibre), arka plan yenileme + "Yeni KAP"
   rozeti (migration `0004`), skeleton/aşamalı bekleme/uyarı kartları, istek sınırı, sözleşme testleri (disclaimer, hatalı
   girdi). Web'de (mobil görünüm, koyu + açık) canlı backend ile doğrulandı.
-- **Karar bekleyen:** kalibrasyondan sonra baskın senaryo hep "Dengeli" olduğundan liste rozeti ayırt edici değil; yerine
-  betimleyici trend etiketi düşünülebilir.
+- **Karar (2026-11-23):** listedeki senaryo rozeti yerine betimleyici teknik durum etiketi (`technical_status`).
 - **Sonraki adım:** kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
   test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.

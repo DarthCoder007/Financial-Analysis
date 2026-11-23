@@ -981,6 +981,12 @@ export interface components {
             /** Mean Reversion */
             mean_reversion: number | null;
         };
+        /**
+         * TechnicalStatus
+         * @description Describes the current chart; it is not a forecast.
+         * @enum {string}
+         */
+        TechnicalStatus: "uptrend" | "downtrend" | "sideways" | "overbought" | "oversold";
         /** TechnicalSummary */
         TechnicalSummary: {
             /**
@@ -1093,6 +1099,8 @@ export interface components {
              * @description Error code when the quote could not be loaded.
              */
             quote_error: string | null;
+            /** @description Current daily chart in one word (not a forecast); null without recent data. */
+            technical_status: components["schemas"]["TechnicalStatus"] | null;
             analysis: components["schemas"]["WatchlistAnalysisBrief"] | null;
             /** @description Set until the device marks it seen. */
             new_kap: components["schemas"]["WatchlistKapAlert"] | null;

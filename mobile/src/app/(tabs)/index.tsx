@@ -9,12 +9,14 @@ import { Sparkline } from '@/components/charts';
 import { Icon } from '@/components/Icon';
 import { DisclaimerLine, LargeHeader, Screen } from '@/components/Screen';
 import { SearchSkeleton, WatchlistSkeleton } from '@/components/Skeleton';
-import { AppText, CenterState, Chip, IconButton, Notice, Pill, QueryNotice } from '@/components/ui';
+import { AppText, CenterState, Chip, IconButton, Notice, Pill, QueryNotice, StatusPill } from '@/components/ui';
 import { codeOf, displayName, money, pct } from '@/lib/format';
 import { watchlistNotice } from '@/lib/freshness';
-import { directionColors, SCENARIO_WORD, signDirection } from '@/lib/labels';
+import { directionColors, signDirection, STATUS_WORD } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
+
+const ROW_RIGHT_WIDTH = 124; // fits the longest status, "Yükselen trend"
 
 type MarketFilter = 'ALL' | 'BIST' | 'TEFAS' | 'GLOBAL';
 const FILTERS: { value: MarketFilter; label: string }[] = [
@@ -47,8 +49,7 @@ function WatchRow({ entry, editing, onRemove }: { entry: WatchlistEntry; editing
   const q = entry.quote;
   const change = q?.change_1d ?? null;
   const [, changeColor] = directionColors(t, signDirection(change));
-  const brief = entry.analysis;
-  const badge = brief ? directionColors(t, brief.dominant_scenario === 'base' ? 'neutral' : brief.dominant_scenario) : null;
+  const status = entry.technical_status;
   const code = codeOf(entry.symbol);
   const name = displayName(entry.name, code);
 
@@ -61,7 +62,7 @@ function WatchRow({ entry, editing, onRemove }: { entry: WatchlistEntry; editing
         onPress={() => openAsset(entry.symbol)}
         disabled={editing}
         accessibilityRole="button"
-        accessibilityLabel={`${code}, ${name}, ${money(q?.last_price, q?.currency ?? null, entry.market)}, günlük ${pct(change)}${brief ? `, ${SCENARIO_WORD[brief.dominant_scenario]}` : ''}${entry.new_kap ? ', yeni KAP bildirimi' : ''}`}
+        accessibilityLabel={`${code}, ${name}, ${money(q?.last_price, q?.currency ?? null, entry.market)}, günlük ${pct(change)}${status ? `, ${STATUS_WORD[status]}` : ''}${entry.new_kap ? ', yeni KAP bildirimi' : ''}`}
         style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.6 }]}>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -73,7 +74,7 @@ function WatchRow({ entry, editing, onRemove }: { entry: WatchlistEntry; editing
           </AppText>
         </View>
         {!editing ? <Sparkline values={closes} /> : null}
-        <View style={{ width: 112, alignItems: 'flex-end', gap: 4 }}>
+        <View style={{ width: ROW_RIGHT_WIDTH, alignItems: 'flex-end', gap: 4 }}>
           {q ? (
             <>
               <AppText variant="headline" numeric numberOfLines={1}>
@@ -90,9 +91,7 @@ function WatchRow({ entry, editing, onRemove }: { entry: WatchlistEntry; editing
               {entry.quote_error === 'SYMBOL_NOT_FOUND' ? 'Veri yok' : 'Fiyat alınamadı'}
             </AppText>
           )}
-          {brief && badge ? (
-            <Pill label={SCENARIO_WORD[brief.dominant_scenario]} color={badge[1]} background={badge[2]} />
-          ) : null}
+          {status ? <StatusPill status={status} /> : null}
         </View>
       </Pressable>
     </View>

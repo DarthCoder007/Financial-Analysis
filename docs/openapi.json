@@ -3106,6 +3106,18 @@
         ],
         "title": "TechnicalComponents"
       },
+      "TechnicalStatus": {
+        "type": "string",
+        "enum": [
+          "uptrend",
+          "downtrend",
+          "sideways",
+          "overbought",
+          "oversold"
+        ],
+        "title": "TechnicalStatus",
+        "description": "Describes the current chart; it is not a forecast."
+      },
       "TechnicalSummary": {
         "properties": {
           "interval": {
@@ -3370,6 +3382,17 @@
             "title": "Quote Error",
             "description": "Error code when the quote could not be loaded."
           },
+          "technical_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TechnicalStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current daily chart in one word (not a forecast); null without recent data."
+          },
           "analysis": {
             "anyOf": [
               {
@@ -3401,6 +3424,7 @@
           "added_at",
           "quote",
           "quote_error",
+          "technical_status",
           "analysis",
           "new_kap"
         ],

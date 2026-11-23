@@ -10,7 +10,13 @@ from fastapi.testclient import TestClient
 from app.core.disclaimer import get_disclaimer
 
 # A response that carries any of these fields shows model output to the user.
-ANALYTICAL_FIELDS = {"dominant_scenario", "scenarios", "sentiment", "sentiment_summary"}
+ANALYTICAL_FIELDS = {
+    "dominant_scenario",
+    "scenarios",
+    "sentiment",
+    "sentiment_summary",
+    "technical_status",
+}
 
 
 def _fields(schema: Any, components: dict[str, Any], seen: set[str]) -> set[str]:

@@ -3,18 +3,21 @@
 import asyncio
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.analysis.service import AnalysisService
+from app.analysis.status import technical_status
 from app.core.disclaimer import get_disclaimer
 from app.core.errors import AppError, ErrorCode, ProviderUnavailableError, ValidationAppError
 from app.db.models import NewsItemRow, WatchlistItemRow
 from app.domain.symbols import Symbol, parse_symbol
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
+from app.schemas.common import TechnicalStatus
 from app.schemas.watchlist import (
     Watchlist,
     WatchlistAnalysisBrief,
@@ -29,6 +32,7 @@ QUOTE_CONCURRENCY = 8
 QUOTE_BUDGET_SECONDS = 12.0
 ADD_BUDGET_SECONDS = 20.0
 KAP_ALERT_WINDOW = timedelta(days=7)
+STATUS_MAX_AGE = timedelta(days=12)  # longer than any holiday: a halted asset has no trend
 
 
 class WatchlistRepository:
@@ -82,6 +86,14 @@ class WatchlistRepository:
             return [parse_symbol(raw) for raw in sorted(rows.all())]
 
 
+@dataclass(frozen=True, slots=True)
+class _MarketView:
+    name: str | None = None
+    quote: WatchlistQuote | None = None
+    status: TechnicalStatus | None = None
+    error: str | None = None
+
+
 class WatchlistService:
     def __init__(
         self,
@@ -114,9 +126,10 @@ class WatchlistService:
             symbol = parse_symbol(row.symbol)
             try:
                 async with asyncio.timeout_at(deadline), sem:
-                    name, quote, error = await self._quote(symbol)
+                    market = await self._market_view(symbol)
             except TimeoutError:
-                name, quote, error = None, None, ErrorCode.PROVIDER_UNAVAILABLE.value
+                market = _MarketView(error=ErrorCode.PROVIDER_UNAVAILABLE.value)
+            name = market.name
             report = reports.get(symbol.canonical)
             brief = None
             if report is not None:
@@ -133,8 +146,9 @@ class WatchlistService:
                 market=symbol.market,
                 name=name,
                 added_at=row.added_at,
-                quote=quote,
-                quote_error=error,
+                quote=market.quote,
+                quote_error=market.error,
+                technical_status=market.status,
                 analysis=brief,
                 new_kap=alerts.get(row.symbol),
             )
@@ -186,27 +200,30 @@ class WatchlistService:
                 fresh.setdefault(symbol, []).append((scored, item))
         return {symbol: _kap_alert(found) for symbol, found in fresh.items()}
 
-    async def _quote(self, symbol: Symbol) -> tuple[str | None, WatchlistQuote | None, str | None]:
+    async def _market_view(self, symbol: Symbol) -> _MarketView:
         try:
             frame = await self._prices.get_recent(symbol)
         except AppError as exc:
-            return None, None, exc.code.value
-        close = frame.bars["close"].dropna()
-        if close.empty:
-            return frame.name, None, "NO_DATA"
+            return _MarketView(error=exc.code.value)
+        bars = frame.bars.dropna(subset=["close"])
+        if bars.empty:
+            return _MarketView(name=frame.name, error="NO_DATA")
+        close = bars["close"]
         d = price_decimals(frame)
         last = float(close.iloc[-1])
         prev = float(close.iloc[-2]) if len(close) > 1 else math.nan
         change = last / prev - 1 if math.isfinite(prev) and prev else None
-        return (
-            frame.name,
-            WatchlistQuote(
+        data_as_of = close.index[-1].to_pydatetime()
+        fresh = self._clock() - data_as_of <= STATUS_MAX_AGE
+        return _MarketView(
+            name=frame.name,
+            quote=WatchlistQuote(
                 last_price=round(last, d),
                 change_1d=None if change is None else round(change, 6),
                 currency=frame.currency,
-                data_as_of=close.index[-1].to_pydatetime(),
+                data_as_of=data_as_of,
             ),
-            None,
+            status=technical_status(bars) if fresh else None,
         )
 
 

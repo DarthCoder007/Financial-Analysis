@@ -104,6 +104,15 @@ def _atr_pct_ratio(frame: pd.DataFrame, atr_pct: float | None) -> float | None:
     return atr_pct / median
 
 
+def momentum_component(
+    *, rsi14: float | None, macd_hist: float | None, atr14: float | None, close: float | None
+) -> float | None:
+    m_rsi = None if rsi14 is None else _clip((rsi14 - 50.0) / RSI_MOMENTUM_SPAN)
+    scale = (atr14 if atr14 else (close or 0) * 0.01) * MACD_ATR_SCALE
+    m_macd = None if macd_hist is None or scale <= 0 else math.tanh(macd_hist / scale)
+    return _wmean([(m_rsi, 0.5), (m_macd, 0.5)])
+
+
 def technical_score(snap: dict[str, float | None], frame: pd.DataFrame) -> TechnicalScore:
     g = snap.get
     missing = tuple(
@@ -123,10 +132,7 @@ def technical_score(snap: dict[str, float | None], frame: pd.DataFrame) -> Techn
     )
 
     rsi, hist, atr14, close = g("rsi14"), g("macd_hist"), g("atr14"), g("close")
-    m_rsi = None if rsi is None else _clip((rsi - 50.0) / RSI_MOMENTUM_SPAN)
-    scale = (atr14 if atr14 else (close or 0) * 0.01) * MACD_ATR_SCALE
-    m_macd = None if hist is None or scale <= 0 else math.tanh(hist / scale)
-    momentum = _wmean([(m_rsi, 0.5), (m_macd, 0.5)])
+    momentum = momentum_component(rsi14=rsi, macd_hist=hist, atr14=atr14, close=close)
 
     pb = g("bb_percent_b")
     mr_bb = None if pb is None else -math.tanh((pb - 0.5) / 0.35) * 0.5

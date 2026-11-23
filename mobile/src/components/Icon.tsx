@@ -17,6 +17,9 @@ export type IconName =
   | 'news'
   | 'external'
   | 'alert'
+  | 'trendUp'
+  | 'trendDown'
+  | 'flat'
   | 'info';
 
 const PATHS: Record<IconName, string[]> = {
@@ -38,6 +41,9 @@ const PATHS: Record<IconName, string[]> = {
   news: ['M4 5h13v14H6a2 2 0 0 1-2-2z', 'M17 9h3v8a2 2 0 0 1-2 2', 'M8 9h5M8 13h5'],
   external: ['M14 4h6v6M20 4l-9 9', 'M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'],
   alert: ['M12 3l10 18H2z', 'M12 10v4M12 17.5v.01'],
+  trendUp: ['M7 17L17 7', 'M9 7h8v8'],
+  trendDown: ['M7 7l10 10', 'M9 17h8V9'],
+  flat: ['M5 12h14'],
   info: ['M12 11v6M12 7.5v.01'],
 };
 

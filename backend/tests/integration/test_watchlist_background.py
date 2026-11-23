@@ -136,7 +136,8 @@ def test_refresh_follows_market_hours(
     assert [c[0] for c in provider.calls[2:]] == ["BIST:THYAO"]
     provider.calls.clear()
     client.get(URL, headers=DEV)  # served from the refreshed cache
-    client.get("/api/v1/assets/BIST:THYAO/prices?interval=1d&range=1mo")  # sparkline too
+    for range_ in ("1mo", "3mo", "6mo"):  # sparkline and the default charts too
+        client.get(f"/api/v1/assets/BIST:THYAO/prices?interval=1d&range={range_}")
     assert provider.calls == []
 
 
@@ -180,6 +181,14 @@ def test_a_slow_provider_costs_only_its_rows(
     assert provider.calls == []
     provider.slow = "BIST:GARAN"
     assert client.post(URL, json={"symbol": "BIST:GARAN"}, headers=DEV).status_code == 503
+
+
+def test_halted_asset_has_a_price_but_no_trend(client: TestClient, provider: FlakyProvider) -> None:
+    provider.data = provider.data.loc[:"2026-11-02"]
+    client.post(URL, json={"symbol": "BIST:THYAO"}, headers=DEV)
+    item = client.get(URL, headers=DEV).json()["items"][0]
+    assert item["quote"]["data_as_of"].startswith("2026-11-02")
+    assert item["technical_status"] is None
 
 
 def test_watched_symbols_keep_their_news_refresh(client: TestClient) -> None:

@@ -11,6 +11,7 @@ export type Schemas = components['schemas'];
 export type WatchlistEntry = Schemas['WatchlistEntry'];
 export type KapAlert = Schemas['WatchlistKapAlert'];
 export type Watchlist = Schemas['Watchlist'];
+export type TechnicalStatus = Schemas['TechnicalStatus'];
 export type NewsItem = Schemas['NewsItem'];
 export type AnalysisReport = Schemas['AnalysisReport'];
 export type PriceSeries = Schemas['PriceSeries'];

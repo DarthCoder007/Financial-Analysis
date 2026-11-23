@@ -66,7 +66,7 @@ def compute(frame: pd.DataFrame, spec: IndicatorSpec) -> pd.DataFrame:
     raise AssertionError(f"unhandled spec {spec!r}")  # pragma: no cover
 
 
-def _last(series: pd.Series) -> float | None:
+def last_value(series: pd.Series) -> float | None:
     if series.empty:
         return None
     value = float(series.iloc[-1])
@@ -84,24 +84,24 @@ def snapshot(frame: pd.DataFrame) -> dict[str, float | None]:
     if frame.empty:
         return dict.fromkeys(SNAPSHOT_KEYS)
 
-    close = _last(frame["close"])
+    close = last_value(frame["close"])
     m = macd(frame["close"])
     bb = bollinger(frame["close"])
-    sma20 = _last(sma(frame["close"], 20))
-    sma50 = _last(sma(frame["close"], 50))
-    ema200 = _last(ema(frame["close"], 200))
-    atr14 = _last(atr(frame["high"], frame["low"], frame["close"], 14))
+    sma20 = last_value(sma(frame["close"], 20))
+    sma50 = last_value(sma(frame["close"], 50))
+    ema200 = last_value(ema(frame["close"], 200))
+    atr14 = last_value(atr(frame["high"], frame["low"], frame["close"], 14))
     return {
         "close": close,
-        "rsi14": _last(rsi(frame["close"], 14)),
-        "macd": _last(m["macd"]),
-        "macd_signal": _last(m["signal"]),
-        "macd_hist": _last(m["hist"]),
-        "bb_upper": _last(bb["upper"]),
-        "bb_middle": _last(bb["middle"]),
-        "bb_lower": _last(bb["lower"]),
-        "bb_percent_b": _last(bb["percent_b"]),
-        "bb_bandwidth": _last(bb["bandwidth"]),
+        "rsi14": last_value(rsi(frame["close"], 14)),
+        "macd": last_value(m["macd"]),
+        "macd_signal": last_value(m["signal"]),
+        "macd_hist": last_value(m["hist"]),
+        "bb_upper": last_value(bb["upper"]),
+        "bb_middle": last_value(bb["middle"]),
+        "bb_lower": last_value(bb["lower"]),
+        "bb_percent_b": last_value(bb["percent_b"]),
+        "bb_bandwidth": last_value(bb["bandwidth"]),
         "sma20": sma20,
         "sma50": sma50,
         "ema200": ema200,

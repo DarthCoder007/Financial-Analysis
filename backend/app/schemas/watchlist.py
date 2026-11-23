@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from app.schemas.common import Instant, Market, StrictModel
+from app.schemas.common import Instant, Market, StrictModel, TechnicalStatus
 
 
 class WatchlistAdd(StrictModel):
@@ -48,6 +48,9 @@ class WatchlistEntry(StrictModel):
     added_at: datetime
     quote: WatchlistQuote | None
     quote_error: str | None = Field(description="Error code when the quote could not be loaded.")
+    technical_status: TechnicalStatus | None = Field(
+        description="Current daily chart in one word (not a forecast); null without recent data."
+    )
     analysis: WatchlistAnalysisBrief | None
     new_kap: WatchlistKapAlert | None = Field(description="Set until the device marks it seen.")
 

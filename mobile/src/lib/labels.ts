@@ -1,8 +1,18 @@
+import type { TechnicalStatus } from '@/api/client';
 import type { Theme } from '@/theme/tokens';
 
 export type Direction = 'bullish' | 'base' | 'bearish' | 'neutral';
 
-/** One-word status, used on watchlist rows and the analysis card. */
+/** Describes the current chart (not a forecast), used on watchlist rows. */
+export const STATUS_WORD: Record<TechnicalStatus, string> = {
+  uptrend: 'Yükselen trend',
+  downtrend: 'Düşen trend',
+  sideways: 'Yatay',
+  overbought: 'Aşırı alım',
+  oversold: 'Aşırı satım',
+};
+
+/** One-word scenario, used on the analysis card. */
 export const SCENARIO_WORD: Record<'bullish' | 'base' | 'bearish', string> = {
   bullish: 'Yükseliş',
   base: 'Dengeli',
@@ -38,6 +48,19 @@ export function directionColors(t: Theme, d: Direction): [string, string, string
   if (d === 'bullish') return [t.up, t.upText, t.upSoft];
   if (d === 'bearish') return [t.down, t.downText, t.downSoft];
   return [t.neutral, t.textSecondary, t.neutralSoft];
+}
+
+export type StatusStyle = { icon: 'trendUp' | 'trendDown' | 'flat' | 'alert'; mark: string; text: string; background?: string };
+
+/**
+ * Trends use the palette's direction colours. RSI extremes are outlined with neutral text instead:
+ * no third hue stays distinguishable from both palettes (checked for colour vision deficiency).
+ */
+export function statusStyle(t: Theme, status: TechnicalStatus): StatusStyle {
+  if (status === 'overbought' || status === 'oversold') return { icon: 'alert', mark: t.warn, text: t.text };
+  const direction = status === 'uptrend' ? 'bullish' : status === 'downtrend' ? 'bearish' : 'neutral';
+  const [, text, background] = directionColors(t, direction);
+  return { icon: status === 'uptrend' ? 'trendUp' : status === 'downtrend' ? 'trendDown' : 'flat', mark: text, text, background };
 }
 
 export function signDirection(v: number | null | undefined): Direction {

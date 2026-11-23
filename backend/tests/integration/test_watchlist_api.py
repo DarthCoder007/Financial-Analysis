@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.core.disclaimer import get_disclaimer
 from app.main import create_app
 from app.providers.registry import ProviderRegistry
+from app.schemas.common import TechnicalStatus
 from tests.conftest import FakePriceProvider, test_settings
 from tests.integration.conftest import NOW
 
@@ -38,6 +39,7 @@ def test_watchlist_crud(mocked: respx.MockRouter, fake_provider: FakePriceProvid
         assert item["quote"]["data_as_of"].startswith("2026-11-20")
         assert item["quote_error"] is None
         assert item["analysis"] is None  # nothing cached yet
+        assert item["technical_status"] in set(TechnicalStatus)
 
         c.get("/api/v1/assets/BIST:THYAO/analysis")
         brief = c.get("/api/v1/watchlist", headers=DEV).json()["items"][0]["analysis"]

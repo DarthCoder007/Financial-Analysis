@@ -10,8 +10,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import type { TechnicalStatus } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { clockTime } from '@/lib/format';
+import { STATUS_WORD, statusStyle } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space, type } from '@/theme/tokens';
 
@@ -138,6 +140,18 @@ export function Pill({ label, color, background }: { label: string; color: strin
     <View style={[styles.pill, { backgroundColor: background }]}>
       <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
         {label}
+      </AppText>
+    </View>
+  );
+}
+
+export function StatusPill({ status }: { status: TechnicalStatus }) {
+  const { icon, mark, text, background } = statusStyle(useTheme(), status);
+  return (
+    <View style={[styles.statusPill, { backgroundColor: background, borderColor: background ? 'transparent' : mark }]}>
+      <Icon name={icon} size={12} strokeWidth={2.6} color={mark} />
+      <AppText variant="caption" color={text} numberOfLines={1} style={{ fontWeight: '600', flexShrink: 1 }}>
+        {STATUS_WORD[status]}
       </AppText>
     </View>
   );
@@ -276,6 +290,16 @@ const styles = StyleSheet.create({
   segment: { minWidth: 44, height: 34, paddingHorizontal: space.md, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.xl },
   pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: '100%',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+  },
   collapsible: { borderTopWidth: StyleSheet.hairlineWidth },
   collapsibleHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
   primary: {

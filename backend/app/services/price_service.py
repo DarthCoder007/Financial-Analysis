@@ -17,6 +17,7 @@ from app.schemas.prices import PriceBar, PriceSeries
 
 Clock = Callable[[], datetime]
 PRICE_DECIMALS = 4
+RECENT = Range.M6  # long enough for SMA50 and a settled RSI/MACD
 NAV_DECIMALS = 6  # TEFAS publishes unit prices with 6 decimals (e.g. 0.859138)
 
 
@@ -60,17 +61,19 @@ class PriceService:
         return await self._cache.get_or_set(key, load)
 
     async def get_recent(self, symbol: Symbol, *, refresh: bool = False) -> PriceFrame:
-        """Daily bars of the last month: the window (and cache entry) sparklines also use."""
+        """Daily bars of the window every short daily chart (sparklines too) is cut from."""
         today = self.today()
-        start = fetch_start(today, Interval.D1, Range.M1, warmup=0)
+        start = fetch_start(today, Interval.D1, RECENT, warmup=0)
         frame, _ = await self.get_frame(symbol, Interval.D1, start, today, refresh=refresh)
         return frame
 
     async def get_series(self, symbol: Symbol, interval: Interval, range_: Range) -> PriceSeries:
         validate_interval_range(interval, range_)
         today = self.today()
+        # Short daily ranges share one download with the watchlist.
+        window = RECENT if interval is Interval.D1 and range_ in (Range.M1, Range.M3) else range_
         frame, fetched_at = await self.get_frame(
-            symbol, interval, fetch_start(today, interval, range_, warmup=0), today
+            symbol, interval, fetch_start(today, interval, window, warmup=0), today
         )
         bars = trim_to_range(frame.bars, range_start(today, range_))
         return PriceSeries(
