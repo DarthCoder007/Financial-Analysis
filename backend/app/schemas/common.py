@@ -2,15 +2,26 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
 
 class StrictModel(BaseModel):
     """Base for every API model: unknown fields are rejected (strict contract)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+def _plausible(value: datetime) -> datetime:
+    # Conversion to UTC overflows at the ends of the calendar.
+    if not 1970 <= value.year <= 2100:
+        raise ValueError("date out of range")
+    return value
+
+
+# Client-supplied instants: an explicit offset is required, absurd dates are rejected (422).
+Instant = Annotated[AwareDatetime, AfterValidator(_plausible)]
 
 
 class Interval(StrEnum):

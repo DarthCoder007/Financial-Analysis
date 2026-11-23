@@ -1,10 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Header, Path
+from fastapi import APIRouter, Header
 
-from app.api.deps import WatchlistServiceDep
+from app.api.deps import SymbolDep, WatchlistServiceDep
 from app.api.v1.responses import DATA_ERRORS
-from app.schemas.watchlist import Watchlist, WatchlistAdd
+from app.schemas.watchlist import KapSeen, Watchlist, WatchlistAdd
 
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
@@ -35,6 +35,18 @@ async def add_to_watchlist(
     return await service.add(device_id, body.symbol)
 
 
+@router.post(
+    "/{symbol}/kap-seen",
+    status_code=204,
+    summary="Clear the new KAP disclosure badge of a symbol (idempotent)",
+    responses=DATA_ERRORS,
+)
+async def mark_kap_seen(
+    symbol: SymbolDep, body: KapSeen, device_id: DeviceId, service: WatchlistServiceDep
+) -> None:
+    await service.mark_kap_seen(device_id, symbol, body.scored_until)
+
+
 @router.delete(
     "/{symbol}",
     response_model=Watchlist,
@@ -42,7 +54,7 @@ async def add_to_watchlist(
     responses=DATA_ERRORS,
 )
 async def remove_from_watchlist(
-    symbol: Annotated[str, Path(max_length=32, examples=["BIST:THYAO"])],
+    symbol: SymbolDep,
     device_id: DeviceId,
     service: WatchlistServiceDep,
 ) -> Watchlist:

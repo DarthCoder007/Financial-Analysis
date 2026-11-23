@@ -14,17 +14,21 @@ import base64
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from pydantic import TypeAdapter
 from sqlalchemy import and_, delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import raiseload
 
 from app.core.errors import ValidationAppError
 from app.db.models import FetchStateRow, NewsItemRow, NewsItemSymbolRow
 from app.news.normalize import canonical_url, sha256, title_hash
 from app.news.types import IMPORTANCE_RANK, Importance, RawNewsItem
+from app.schemas.common import Instant
 
 TITLE_DEDUP_WINDOW = timedelta(hours=36)
 TITLE_DEDUP_KINDS = ("news",)
 _CHUNK = 400
+_INSTANT: TypeAdapter[datetime] = TypeAdapter(Instant)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,9 +71,9 @@ def decode_cursor(cursor: str) -> tuple[datetime, str]:
         padded = cursor + "=" * (-len(cursor) % 4)
         published, _, item_id = base64.urlsafe_b64decode(padded).decode().partition("|")
         ts = datetime.fromisoformat(published)
-        if not item_id or ts.tzinfo is None:
+        if not item_id:
             raise ValueError
-        return ts, item_id
+        return _INSTANT.validate_python(ts), item_id  # pydantic's error is a ValueError
     except (ValueError, UnicodeDecodeError):
         raise ValidationAppError("Invalid cursor") from None
 
@@ -274,6 +278,28 @@ class NewsRepository:
         )
         async with self._sessionmaker() as session:
             return list((await session.scalars(stmt)).all())
+
+    async def material_disclosures(
+        self, symbols: list[str], *, since: datetime
+    ) -> list[tuple[str, NewsItemRow]]:
+        """(symbol, item) pairs: high-importance KAP disclosures scored as financially material,
+        newest first. The items' `symbols` are not loaded."""
+        stmt = (
+            select(NewsItemSymbolRow.symbol, NewsItemRow)
+            .options(raiseload(NewsItemRow.symbols))
+            .join(NewsItemRow, NewsItemRow.id == NewsItemSymbolRow.news_id)
+            .where(
+                NewsItemSymbolRow.symbol.in_(symbols),
+                NewsItemRow.kind == "kap_disclosure",
+                NewsItemRow.importance == "high",
+                NewsItemRow.sentiment_material.is_(True),
+                NewsItemRow.sentiment_scored_at.is_not(None),
+                NewsItemRow.published_at >= since,
+            )
+            .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc())
+        )
+        async with self._sessionmaker() as session:
+            return [(symbol, row) for symbol, row in (await session.execute(stmt)).all()]
 
     async def prune(self, older_than: datetime) -> int:
         async with self._write_lock, self._sessionmaker() as session, session.begin():

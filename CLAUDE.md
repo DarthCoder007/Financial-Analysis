@@ -40,18 +40,20 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 ├── .env.example              # Tüm ortam değişkenlerinin listesi (gerçek değer YOK)
 ├── docs/
 │   ├── adr/                  # Mimari karar kayıtları (0001-persistent-analysis-reports.md ...)
+│   ├── backtest/             # Üretilen backtest raporları (app.scripts.backtest)
 │   └── openapi.json          # Backend'den üretilen sözleşme (CI ile güncel tutulur)
 ├── backend/
 │   ├── pyproject.toml        # uv ile yönetilir
 │   ├── uv.lock
 │   ├── app/
 │   │   ├── main.py           # FastAPI app factory, router kayıtları
-│   │   ├── core/             # config (pydantic-settings), logging, errors, disclaimer, cache
+│   │   ├── core/             # config (pydantic-settings), logging, errors, disclaimer, cache, rate_limit
 │   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, health, meta
 │   │   ├── schemas/          # Pydantic v2 modelleri — API SÖZLEŞMESİ (bkz. §4)
 │   │   ├── domain/           # Saf iş mantığı, I/O yok
 │   │   │   ├── indicators/   # rsi.py, macd.py, bollinger.py, moving_averages.py, atr.py
 │   │   │   ├── periods.py    # interval/range → tarih penceresi, warm-up
+│   │   │   ├── market_hours.py  # Seans saatleri, fiyat yenileme zamanı gelmiş mi
 │   │   │   └── symbols.py    # Sembol normalizasyonu (bkz. §3)
 │   │   ├── providers/        # Fiyat kaynakları — her biri PriceProvider Protocol'ünü uygular
 │   │   │   ├── base.py       # PriceProvider Protocol, PriceFrame (price_kind: ohlcv | nav)
@@ -75,8 +77,10 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   ├── sentiment/        # rules.py (deterministik ön filtre), service.py (Haiku ile toplu skorlama)
 │   │   ├── analysis/         # scoring.py (saf, versiyonlu), facts.py (TR olgu + şablon metin),
 │   │   │                     #   narrative.py (LLM anlatı + guard), service.py (AnalysisReport),
-│   │   │                     #   repository.py (analysis_reports tablosu)
+│   │   │                     #   repository.py (analysis_reports tablosu), backtest.py (saf, yalnızca script kullanır)
 │   │   ├── watchlist.py      # WatchlistRepository + WatchlistService
+│   │   ├── watchlist_refresh.py  # WatchlistRefresher: takip edilenlerin arka plan yenilemesi
+│   │   ├── scripts/          # export_openapi.py, backtest.py
 │   │   └── db/               # SQLAlchemy 2 async modelleri (base.py: UTCDateTime), session.py
 │   ├── alembic/              # Migration'lar (async env, render_as_batch); alembic.ini backend/ içinde
 │   └── tests/
@@ -96,11 +100,14 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │   ├── (tabs)/news.tsx       # Haber & KAP akışı (sonsuz kaydırma)
         │   ├── asset/[symbol].tsx    # Detay: fiyat, grafik, "Analizi oluştur", katlanır bölümler
         │   └── settings.tsx          # Modal: tema + yükseliş/düşüş paleti
-        ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts, baseUrl.ts, config.ts, device.ts
+        ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts,
+        │                     #   errors.ts (hata → sade Türkçe), baseUrl.ts, config.ts, device.ts
         ├── components/       # ui.tsx, charts.tsx (Sparkline, ScenarioBar, ScoreBar), PriceChart.tsx (mum/çizgi),
-        │                     #   IndicatorPanels.tsx (RSI/MACD), ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma)
+        │                     #   IndicatorPanels.tsx (RSI/MACD), ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma),
+        │                     #   Skeleton.tsx, AnalysisProgress.tsx (aşamalı analiz bekleme)
         ├── theme/            # tokens.ts (yüzeyler, paletler, spacing, tipografi), settings.tsx (AsyncStorage)
-        └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf)
+        └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf),
+                              #   freshness.ts (gecikmiş veri uyarısı)
 ```
 
 **Katman kuralları (backend):**
@@ -208,18 +215,20 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | GET | `/watchlist` | Takip listesi (+özet fiyat/sinyal) | `Watchlist` |
 | POST | `/watchlist` | `{ "symbol": "BIST:THYAO" }` ekle | `Watchlist` |
 | DELETE | `/watchlist/{symbol}` | Çıkar | `Watchlist` |
+| POST | `/watchlist/{symbol}/kap-seen` | `{ "scored_until": "..." }` — "Yeni KAP" rozetini temizle | 204 |
 | GET | `/meta/disclaimer?lang=tr` | Yasal uyarı metni | `Disclaimer` |
 
 - `interval`: `1h` | `1d` | `1wk`. `range`: `1mo` | `3mo` | `6mo` | `1y` | `5y`.
 - `set` (varsayılan `rsi14,macd,bbands,sma20,sma50,ema200,atr14`): `rsiN`, `smaN`, `emaN`, `atrN` (N ∈ 2..400; N
   verilmezse rsi/atr=14, sma/ema=20), `macd` (12/26/9), `bbands`|`bb` (20, 2σ). En fazla 12 öğe; tekrarlar elenir.
-- `horizon`: `short` (≈1–4 hafta) | `medium` (≈1–6 ay).
+- `horizon`: `short` (≈1–2 hafta) | `medium` (≈1–3 ay) — backtest edilen ufuklar.
 - `/news/feed`: `market` = `BIST` (TR kaynaklar + KAP) | `US` | `ALL` (varsayılan); `kind` tekrarlanabilir
   (`news`, `kap_disclosure`); `limit` 1..100 (varsayılan 30). `/assets/{symbol}/news`: `limit` 1..100 (varsayılan 20).
-  `cursor` opak keyset imlecidir (`published_at|id`); geçersizse `422 "Invalid cursor"`. `since` ISO-8601 UTC.
+  `cursor` opak keyset imlecidir (`published_at|id`); geçersizse `422 "Invalid cursor"`. `since` ISO-8601, saat dilimi
+  zorunlu (`schemas/common.py::Instant`; istemciden gelen her tarih bu tiple alınır).
 - ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`,
-  `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE),
-  `/assets/search`.
+  `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE,
+  `kap-seen`), `/assets/search`.
   `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son deneme/başarı/hata, `items_seen`/
   `items_new`) döner. Henüz yok: `/assets/{symbol}`.
 - **Arama** (`app/search.py`): `q` 1–64 karakter, `market` = `ALL|BIST|TEFAS|GLOBAL`, `limit` 1–50. Türkçe karaktere
@@ -233,6 +242,20 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   `Watchlist{items: WatchlistEntry[], max_items}`; her öğe `quote` (son fiyat, `change_1d` oran, para birimi,
   `data_as_of`) veya `quote_error` (hata kodu) ve `analysis` (yalnızca DB'de geçerli rapor varsa kısa ufuklu analizin baskın
   senaryosu — burada analiz **hesaplanmaz**) taşır. Eklenen semboller haber takibine alınır (açılışta DB'den yüklenir).
+  Fiyatlar için toplam 12 sn bütçe vardır; yetişmeyen satır `quote_error = PROVIDER_UNAVAILABLE` olur.
+- **"Yeni KAP" rozeti:** `WatchlistEntry.new_kap` = cihazın henüz açmadığı, `importance = high` **ve**
+  `is_financially_material = true` KAP bildirimi (takibe eklendikten sonra yayımlanmış, en fazla 7 günlük). Bildirim
+  **skorlandığı anda** yeni sayılır; LLM kapalıysa materyallik bilinmediği için rozet çıkmaz. Detay açılınca istemci
+  gösterdiği `scored_until` değerini `kap-seen`'e gönderir (`watchlist_items.kap_seen_at`, migration `0004`); bu arada
+  gelen yeni bildirim okunmuş sayılmaz.
+- **Arka plan yenileme** (`watchlist_refresh`, `PRICE_REFRESH_MINUTES`): takip edilen tüm sembollerin son 1 ay günlük
+  verisi (liste fiyatı ve sparkline aynı önbellek kaydını kullanır) seans açıkken her çalışmada, kapanıştan sonra bir
+  kez, sonra 6 saatte bir yenilenir. 429 veren sağlayıcı o çalışmada bırakılır; hata eski fiyatı silmez. Takip edilen
+  semboller haber görevlerinde LRU sınırına (200) takılmaz.
+- **İstek sınırı** (ADR 0003): istemci adresi başına `RATE_LIMIT_PER_MINUTE`, `/analysis` için ayrıca
+  `RATE_LIMIT_ANALYSIS_PER_MINUTE`; aşımda 429 `TOO_MANY_REQUESTS` + `Retry-After`. `/health` muaf.
+- **Disclaimer:** analitik alan taşıyan her yanıt (`AnalysisReport`, `Watchlist`, `NewsPage`) zorunlu `disclaimer` içerir;
+  `test_contract_rules.py` OpenAPI üzerinden denetler.
 - Kimlik doğrulama MVP'de yok (cihaz kimliği header'ı `X-Device-Id` ile watchlist); Faz 3'te JWT/Supabase Auth.
 
 ### 4.2 Çekirdek Şemalar (özet JSON örnekleri)
@@ -309,13 +332,13 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
   "symbol": "BIST:THYAO", "market": "BIST", "name": "Turk Hava Yollari A.O.", "currency": "TRY",
   "horizon": "short", "generated_at": "2026-11-22T20:04:15Z", "data_as_of": "2026-11-20T00:00:00Z",
   "last_price": 329.0,
-  "dominant_scenario": "bullish",
+  "dominant_scenario": "base",
   "scenarios": [
-    { "kind": "bullish", "probability": 0.6051, "thesis": "Fiyat 331,75 direncinin üzerinde kalıcı olursa..." },
-    { "kind": "base",    "probability": 0.3291, "thesis": "Fiyat 299,61 – 331,75 aralığında kalırsa..." },
-    { "kind": "bearish", "probability": 0.0658, "thesis": "Fiyat 299,61 desteğinin altına inerse..." }
+    { "kind": "bullish", "probability": 0.3160, "thesis": "Fiyat 331,75 direncinin üzerinde kalıcı olursa..." },
+    { "kind": "base",    "probability": 0.4213, "thesis": "Fiyat 299,61 – 331,75 aralığında kalırsa..." },
+    { "kind": "bearish", "probability": 0.2627, "thesis": "Fiyat 299,61 desteğinin altına inerse..." }
   ],
-  "confidence": "high",
+  "confidence": "low",
   "scores": { "technical": 0.7053, "sentiment": 0.0105, "composite": 0.4621, "uncertainty": 0.0 },
   "technical_summary": { "interval": "1d", "trend": "up", "momentum": "positive", "volatility": "normal",
                          "components": { "trend": 0.80, "momentum": 0.97, "mean_reversion": -0.24 },
@@ -325,12 +348,12 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
                          "material_count": 1, "avg_score": 0.0105, "label": "neutral",
                          "top_drivers": [ { "id": "kap-1695191", "title": "...", "source_name": "KAP",
                                             "published_at": "...", "label": "bullish", "score": 0.2 } ] },
-  "summary": "THYAO için kısa vadeli algoritmik tablo yükseliş senaryosunu öne çıkarıyor; ...",
+  "summary": "THYAO için kısa vadeli algoritmik tabloda dengeli senaryo öne çıkıyor; ...",
   "rationale": ["Fiyat SMA50 seviyesinin %14,0 üzerinde...", "MACD histogramı pozitif..."],
   "risks": ["RSI(14) 74,1 ile aşırı alım bölgesinde...", "Haber akışı sınırlı ve nötr..."],
   "mode": "llm", "fallback_reason": null,
   "model": { "llm": "claude-sonnet-5-5", "prompt_version": "analysis.v1",
-             "sentiment_models": ["claude-haiku-5-5", "rules.v1"], "scoring_version": "composite.v1" },
+             "sentiment_models": ["claude-haiku-5-5", "rules.v1"], "scoring_version": "composite.v2" },
   "provenance": { "...": "DataProvenance" },
   "disclaimer": "Bu içerik algoritmik ve istatistiksel modeller tarafından otomatik üretilmiştir; ...",
   "disclaimer_version": "2026-11-22.v1"
@@ -351,7 +374,8 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
 { "error": { "code": "SYMBOL_NOT_FOUND", "message": "BIST:XXXX bulunamadı", "details": null, "request_id": "..." } }
 ```
 Kodlar: `VALIDATION_ERROR`(422), `INVALID_SYMBOL`(422), `MARKET_NOT_SUPPORTED`(422), `SYMBOL_NOT_FOUND`(404),
-`NOT_FOUND`(404, bilinmeyen yol), `PROVIDER_UNAVAILABLE`(503), `RATE_LIMITED`(429),
+`NOT_FOUND`(404, bilinmeyen yol), `PROVIDER_UNAVAILABLE`(503), `RATE_LIMITED`(429, veri sağlayıcı),
+`TOO_MANY_REQUESTS`(429, istemci sınırı),
 `LLM_UNAVAILABLE`(dahili; analiz endpoint'i bunu dışarı vermez, `mode = fallback` döner), `INTERNAL`(500).
 Her yanıt `X-Request-ID` header'ı taşır (istemci gönderirse aynısı yansıtılır); `request_id` loglarla eşleşir.
 
@@ -375,7 +399,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   (`scoring_version`) fonksiyonlarla hesaplanır. LLM yalnızca kendisine verilen hesaplanmış gerçeklere dayanarak
   `thesis`, `rationale`, `risks` metinlerini yazar; yeni sayı uyduramaz. `llm/guards.py` LLM çıktısındaki sayıların
   girdi bağlamında var olduğunu kontrol eder.
-- **Skorlama** (`analysis/scoring.py`, saf fonksiyonlar, `SCORING_VERSION = "composite.v1"` — formül veya sabit
+- **Skorlama** (`analysis/scoring.py`, saf fonksiyonlar, `SCORING_VERSION = "composite.v2"` — formül veya sabit
   değişirse versiyon artırılır). Sabitler modülün başındadır (YAML yok):
   - Teknik T = 0,50·trend + 0,35·momentum + 0,15·mean_reversion. Trend: tanh(fiyat/SMA50−1 ÷ 0,05),
     tanh(fiyat/EMA200−1 ÷ 0,10), tanh(SMA20/SMA50−1 ÷ 0,03) ağırlıklı ortalaması. Momentum: clip((RSI−50)/20) ve
@@ -385,9 +409,13 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
     0,5^(yaş/yarı ömür); S = ağırlıklı ortalama × n/(n+1,5) (az kanıtta 0'a büzülür). Önemli haber yoksa S = null.
   - Birleşik C = 0,65·T + 0,35·S (S yoksa C = T). Belirsizlik U: eksik gösterge, haber yokluğu, yüksek oynaklık,
     T ile S'nin çelişmesi.
-  - Olasılıklar: softmax(bullish = 2,4·C, base = 0,5 + 1,2·U, bearish = −2,4·C). Güven: |C|·(1−U) > 0,35 high,
-    < 0,12 low. Destek/direnç: son 20/60 bar dip/tepe, Bollinger bantları, SMA50, EMA200 (en yakın 2'şer, %0,5
-    içindekiler birleşir). Faz 3'te geçmiş veride backtest ile kalibrasyon.
+  - Olasılıklar: softmax(bullish = g·C, base = b + u·U, bearish = −g·C); ufka göre `ScenarioParams`: short g 0,20 ·
+    b 0,38 · u 0,07; medium g 0,32 · b 0,28 · u 0. Güven = baskın senaryonun olasılığı (≥ 0,55 high, ≥ 0,45 medium).
+    Destek/direnç: son 20/60 bar dip/tepe, Bollinger bantları, SMA50, EMA200 (en yakın 2'şer, %0,5 içindekiler birleşir).
+  - **Kalibrasyon (ADR 0002, `docs/backtest/`):** v1 aşırı özgüvenliydi; teknik skorun kanıtlanmış yön bilgisi yok (rank
+    IC ≈ 0,01). Bu yüzden baskın senaryo hemen her raporda "Dengeli", güven "Düşük"tür — testle sabitlenmiştir, daha
+    güçlü bir iddia yeni backtest gerektirir. Katsayı değişirse `uv run python -m app.scripts.backtest` yeniden çalıştırılır.
+    Haber skoru S ölçülmemiştir (geçmişi yok).
 - **Ufuklar:** `short` = günlük bar, 6 ay görünür aralık, 14 gün haber penceresi, yarı ömür 4 gün; `medium` = haftalık
   bar, 1 yıl, 45 gün, yarı ömür 12 gün.
 - **Olgular** (`analysis/facts.py`): koddan üretilen TR cümleler (`%4,2`, `329,00`). LLM'e tek sayı kaynağı olarak
@@ -505,6 +533,12 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   çubuğu + gerekçe maddeleri + riskler + **görünür disclaimer** (katlanabilir olabilir ama ilk görünümde en az bir
   satırı görünür) + `data_as_of`, kaynak ve `mode = fallback` ise "otomatik şablon metin" notu.
 - Her veri ekranında yükleniyor (skeleton), boş ve hata durumları tasarlanır. Pull-to-refresh tüm listelerde.
+  - Yükleme: `Skeleton.tsx` (hareket azaltma ayarına uyar). İlk analizde `AnalysisProgress`: adımlar saate göre ilerler
+    (API tek yanıt döner), son adım yanıt gelene kadar açık kalır.
+  - Hata: `api/errors.ts::describeError` → `Notice` kartı; kod, URL veya sunucu metni **gösterilmez**. Veri varken hata
+    olursa eski veri saatiyle gösterilir. Son fiyat 5 günden eskiyse "Veriler gecikmeli olabilir".
+  - Boş takip listesi: tek dokunuşla `BIST:THYAO`, `TEFAS:AFT`, `NASDAQ:AAPL`.
+  - Takip listesi ve haber ekranında iki satır disclaimer görünür (dokununca tamamı).
 - Erişilebilirlik: tüm dokunulabilir öğelerde `accessibilityLabel`, min. 44×44 dokunma alanı, dinamik yazı boyutu.
 - Grafik tasarım kararları (renk, eksen, tooltip) `dataviz` skill'indeki ilkelere göre verilir.
 
@@ -549,6 +583,7 @@ uv run pytest                             # çevrimdışı testler (sahte sağla
 uv run pytest -m live                     # gerçek sağlayıcılara karşı duman testleri (ağ gerekir)
 uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app tests
 uv run alembic upgrade head               # DB_INIT=alembic iken başlangıçta otomatik yapılır
+uv run python -m app.scripts.backtest     # skorlama backtest'i (ağ gerekir, birkaç dakika) → docs/backtest/
 
 # Mobile
 cd mobile
@@ -570,7 +605,10 @@ host otomatik olarak LAN IP'siyle değiştirilir. `--tunnel` modunda LAN IP'si y
 # backend
 APP_ENV=development
 CORS_ORIGINS=http://localhost:8081
+RATE_LIMIT_PER_MINUTE=300
+RATE_LIMIT_ANALYSIS_PER_MINUTE=20
 PRICE_PROVIDER=yfinance          # yfinance | eodhd
+PRICE_REFRESH_MINUTES=10
 FUND_PROVIDER=tefas
 DATABASE_URL=sqlite+aiosqlite:///./dev.db
 DB_INIT=alembic                  # alembic | create_all | off
@@ -611,8 +649,10 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (checkpoint)
 
-- **Durum:** Faz 2 Adım C tamamlandı: interaktif mum/çizgi grafik + katlanır RSI/MACD, kalıcı `analysis_reports`
-  (migration `0003`), telefonda otomatik LAN adresi, `mobile/` şablon dosyaları silindi. `tsc` temiz, backend 208 test
-  geçiyor; web'de (mobil görünüm, koyu + açık) canlı backend ile, iOS/Android paketleri derlenerek doğrulandı.
-- **Sonraki adım:** Expo Go ile **fiziksel telefonda** deneme (jestler gerçek cihazda henüz denenmedi); ardından
-  `/assets/{symbol}` uç noktası, i18n dosyaları ve mobil test altyapısı (`jest-expo`).
+- **Durum:** Faz 3 sağlamlaştırma tamamlandı: `composite.v2` (backtest ile kalibre), arka plan yenileme + "Yeni KAP"
+  rozeti (migration `0004`), skeleton/aşamalı bekleme/uyarı kartları, istek sınırı, sözleşme testleri (disclaimer, hatalı
+  girdi). Web'de (mobil görünüm, koyu + açık) canlı backend ile doğrulandı.
+- **Karar bekleyen:** kalibrasyondan sonra baskın senaryo hep "Dengeli" olduğundan liste rozeti ayırt edici değil; yerine
+  betimleyici trend etiketi düşünülebilir.
+- **Sonraki adım:** kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
+  test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.

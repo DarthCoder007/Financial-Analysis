@@ -1,6 +1,5 @@
 """AnalysisReport storage: survives restarts, expires, keeps history, never breaks the endpoint."""
 
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,21 +17,10 @@ from app.main import create_app
 from app.providers.registry import ProviderRegistry
 from tests.conftest import FakePriceProvider, test_settings
 from tests.fakes import FakeLLM
-from tests.integration.conftest import NOW
+from tests.integration.conftest import MutableClock
 
 URL = "/api/v1/assets/BIST:THYAO/analysis"
 DEVICE = {"X-Device-Id": "device-persist-1"}
-
-
-class MutableClock:
-    def __init__(self, now: datetime = NOW) -> None:
-        self.now = now
-
-    def __call__(self) -> datetime:
-        return self.now
-
-    def advance(self, **kwargs: float) -> None:
-        self.now += timedelta(**kwargs)
 
 
 @pytest.fixture

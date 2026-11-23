@@ -21,6 +21,8 @@ type Surface = {
   grid: string;
   neutral: string;
   warn: string;
+  warnText: string;
+  skeleton: string;
 };
 
 type Direction = { up: string; down: string; upText: string; downText: string };
@@ -38,6 +40,8 @@ const SURFACES: Record<ColorMode, Surface> = {
     grid: '#232831',
     neutral: '#6F7887',
     warn: '#E8B04B',
+    warnText: '#F0C274',
+    skeleton: '#2C323D',
   },
   light: {
     bg: '#F6F7F9',
@@ -51,6 +55,8 @@ const SURFACES: Record<ColorMode, Surface> = {
     grid: '#ECEEF2',
     neutral: '#98A0AC',
     warn: '#A86F00',
+    warnText: '#855800',
+    skeleton: '#E4E7EC',
   },
 };
 
@@ -72,6 +78,7 @@ export type Theme = Surface &
     upSoft: string;
     downSoft: string;
     neutralSoft: string;
+    warnSoft: string;
   };
 
 function alpha(hex: string, a: number): string {
@@ -90,6 +97,7 @@ export function buildTheme(mode: ColorMode, palette: PaletteName): Theme {
     palette,
     upSoft: alpha(d.up, soft),
     downSoft: alpha(d.down, soft),
+    warnSoft: alpha(s.warn, mode === 'dark' ? 0.14 : 0.1),
     neutralSoft: alpha(s.neutral, mode === 'dark' ? 0.2 : 0.14),
   };
 }

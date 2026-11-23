@@ -50,6 +50,6 @@ def parse_symbol(raw: str) -> Symbol:
             code = code.removesuffix(suffix)
 
     pattern = _TEFAS_CODE_RE if market is Market.TEFAS else _CODE_RE
-    if not pattern.match(code):
+    if not pattern.fullmatch(code):  # `$` alone would accept a trailing newline
         raise InvalidSymbolError(f"Invalid code '{code}' for market {market.value}")
     return Symbol(market=market, code=code)

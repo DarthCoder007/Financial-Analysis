@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from app.schemas.common import Market, StrictModel
+from app.schemas.common import Instant, Market, StrictModel
 
 
 class WatchlistAdd(StrictModel):
@@ -26,6 +26,21 @@ class WatchlistAnalysisBrief(StrictModel):
     generated_at: datetime
 
 
+class WatchlistKapAlert(StrictModel):
+    """Newest unseen KAP disclosure with high importance and financial impact."""
+
+    id: str = Field(description="NewsItem.id")
+    title: str
+    url: str
+    published_at: datetime
+    count: int = Field(ge=1, description="Unseen disclosures of this symbol.")
+    scored_until: datetime = Field(description="Send back to /kap-seen to clear this alert.")
+
+
+class KapSeen(StrictModel):
+    scored_until: Instant = Field(description="`new_kap.scored_until` that was displayed.")
+
+
 class WatchlistEntry(StrictModel):
     symbol: str
     market: Market
@@ -34,8 +49,10 @@ class WatchlistEntry(StrictModel):
     quote: WatchlistQuote | None
     quote_error: str | None = Field(description="Error code when the quote could not be loaded.")
     analysis: WatchlistAnalysisBrief | None
+    new_kap: WatchlistKapAlert | None = Field(description="Set until the device marks it seen.")
 
 
 class Watchlist(StrictModel):
     items: list[WatchlistEntry] = Field(description="Most recently added first.")
     max_items: int
+    disclaimer: str = Field(min_length=1)

@@ -30,10 +30,19 @@ class Settings(BaseSettings):
         description="Comma-separated list of allowed CORS origins.",
     )
 
+    # ── Inbound rate limits (per client address) ────────
+    rate_limit_per_minute: int = Field(default=300, ge=1)
+    rate_limit_analysis_per_minute: int = Field(
+        default=20, ge=1, description="Analysis requests (each may call the LLM)."
+    )
+
     # ── Market data ──────────────────────────────────────
     price_provider: str = "yfinance"
     fund_provider: str = "tefas"
     price_cache_ttl_seconds: int = Field(default=900, ge=0)
+    price_refresh_minutes: int = Field(
+        default=10, ge=1, description="Background refresh of watched symbols (market hours)."
+    )
     provider_timeout_seconds: float = Field(default=20.0, gt=0)
 
     # ── Outbound HTTP (TEFAS, KAP, RSS) ─────────────────

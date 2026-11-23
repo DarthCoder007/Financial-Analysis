@@ -58,3 +58,4 @@ class NewsItem(StrictModel):
 class NewsPage(StrictModel):
     items: list[NewsItem]
     next_cursor: str | None = Field(description="Opaque keyset cursor for the next page.")
+    disclaimer: str = Field(min_length=1)

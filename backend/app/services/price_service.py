@@ -41,8 +41,11 @@ class PriceService:
     def today(self) -> date:
         return self._clock().date()
 
+    def provider_name(self, symbol: Symbol, interval: Interval) -> str:
+        return self._registry.price_provider_for(symbol, interval).name
+
     async def get_frame(
-        self, symbol: Symbol, interval: Interval, start: date, end: date
+        self, symbol: Symbol, interval: Interval, start: date, end: date, *, refresh: bool = False
     ) -> tuple[PriceFrame, datetime]:
         """Returns the provider frame and the time it was fetched (cached per window)."""
         provider = self._registry.price_provider_for(symbol, interval)
@@ -52,7 +55,16 @@ class PriceService:
             return frame, self._clock()
 
         key = (provider.name, symbol.canonical, interval.value, start, end)
+        if refresh:
+            return await self._cache.refresh(key, load)
         return await self._cache.get_or_set(key, load)
+
+    async def get_recent(self, symbol: Symbol, *, refresh: bool = False) -> PriceFrame:
+        """Daily bars of the last month: the window (and cache entry) sparklines also use."""
+        today = self.today()
+        start = fetch_start(today, Interval.D1, Range.M1, warmup=0)
+        frame, _ = await self.get_frame(symbol, Interval.D1, start, today, refresh=refresh)
+        return frame
 
     async def get_series(self, symbol: Symbol, interval: Interval, range_: Range) -> PriceSeries:
         validate_interval_range(interval, range_)

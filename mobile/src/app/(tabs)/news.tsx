@@ -3,11 +3,12 @@ import * as WebBrowser from 'expo-web-browser';
 import { memo, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { errorMessage, type NewsItem } from '@/api/client';
+import type { NewsItem } from '@/api/client';
 import { type NewsKind, useNewsFeed } from '@/api/hooks';
 import { Icon } from '@/components/Icon';
-import { LargeHeader, Screen } from '@/components/Screen';
-import { AppText, CenterState, Chip, Dot, IconButton } from '@/components/ui';
+import { DisclaimerLine, LargeHeader, Screen } from '@/components/Screen';
+import { NewsSkeleton } from '@/components/Skeleton';
+import { AppText, CenterState, Chip, Dot, IconButton, QueryNotice } from '@/components/ui';
 import { codeOf, relativeTime } from '@/lib/format';
 import { directionColors, SENTIMENT_WORD } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
@@ -134,6 +135,9 @@ export default function NewsScreen() {
         ))}
         <Chip label="Önemli" selected={onlyMaterial} onPress={() => setOnlyMaterial((v) => !v)} />
       </View>
+      <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md }}>
+        <DisclaimerLine text={feed.data?.pages[0]?.disclaimer} />
+      </View>
       <FlatList
         data={items}
         keyExtractor={(i) => i.id}
@@ -146,12 +150,11 @@ export default function NewsScreen() {
           if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();
         }}
         refreshControl={<RefreshControl refreshing={feed.isRefetching && !feed.isFetchingNextPage} onRefresh={() => void feed.refetch()} tintColor={t.textSecondary} />}
+        ListHeaderComponent={feed.error ? <QueryNotice query={feed} /> : undefined}
         ListEmptyComponent={
           feed.isPending ? (
-            <CenterState loading message="Haberler yükleniyor…" />
-          ) : feed.error ? (
-            <CenterState title="Haberler alınamadı" message={errorMessage(feed.error)} action={{ label: 'Tekrar dene', onPress: () => void feed.refetch() }} />
-          ) : (
+            <NewsSkeleton />
+          ) : feed.error ? undefined : (
             <CenterState message={onlyMaterial ? 'Yüklenen kayıtlarda finansal önemi olan haber yok.' : 'Henüz haber yok.'} />
           )
         }

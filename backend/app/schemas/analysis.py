@@ -13,8 +13,8 @@ ScenarioKind = Literal["bullish", "base", "bearish"]
 
 
 class Horizon(StrEnum):
-    SHORT = "short"  # ~1-4 weeks: daily bars, 14-day news window
-    MEDIUM = "medium"  # ~1-6 months: weekly bars, 45-day news window
+    SHORT = "short"  # ~1-2 weeks: daily bars, 14-day news window
+    MEDIUM = "medium"  # ~1-3 months: weekly bars, 45-day news window
 
 
 class Scenario(StrictModel):
@@ -29,7 +29,11 @@ class Scores(StrictModel):
         ge=-1, le=1, description="Null when there is no financially material news in the window."
     )
     composite: float = Field(ge=-1, le=1)
-    uncertainty: float = Field(ge=0, le=1, description="Higher = more weight on the base case.")
+    uncertainty: float = Field(
+        ge=0,
+        le=1,
+        description="Higher = less reliable inputs (missing data, high volatility, conflict).",
+    )
 
 
 class TechnicalComponents(StrictModel):
@@ -91,7 +95,9 @@ class AnalysisReport(StrictModel):
     last_price: float | None
     dominant_scenario: ScenarioKind
     scenarios: list[Scenario] = Field(min_length=3, max_length=3)
-    confidence: Literal["low", "medium", "high"]
+    confidence: Literal["low", "medium", "high"] = Field(
+        description="How clearly the dominant scenario stands out (its probability)."
+    )
     scores: Scores
     technical_summary: TechnicalSummary
     sentiment_summary: SentimentSummary

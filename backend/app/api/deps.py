@@ -6,6 +6,7 @@ from fastapi import Depends, Path, Request
 
 from app.analysis.service import AnalysisService
 from app.core.config import Settings
+from app.core.rate_limit import enforce
 from app.domain.symbols import Symbol, parse_symbol
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
@@ -72,6 +73,11 @@ def symbol_path(
     ],
 ) -> Symbol:
     return parse_symbol(symbol)
+
+
+def analysis_rate_limit(request: Request) -> None:
+    """Stricter limit for routes that may call the LLM."""
+    enforce(request.app.state.analysis_limiter, request)
 
 
 SymbolDep = Annotated[Symbol, Depends(symbol_path)]

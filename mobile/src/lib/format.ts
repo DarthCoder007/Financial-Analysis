@@ -44,10 +44,17 @@ export function relativeTime(iso: string, now = Date.now()): string {
   return shortDate(iso);
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
 export function shortDate(iso: string): string {
   const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
+  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+
+/** "14:05" */
+export function clockTime(ms: number): string {
+  const d = new Date(ms);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
 const LEGAL_SUFFIX =

@@ -15,6 +15,7 @@ from app.analysis.service import AnalysisService
 from app.core.config import Settings
 from app.news.service import NewsService
 from app.sentiment.service import SentimentService
+from app.watchlist_refresh import WatchlistRefresher
 
 log = structlog.get_logger(__name__)
 
@@ -34,6 +35,7 @@ def build_scheduler(
     settings: Settings,
     sentiment: SentimentService | None = None,
     analysis: AnalysisService | None = None,
+    watchlist: WatchlistRefresher | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -75,6 +77,14 @@ def build_scheduler(
             minutes=settings.sentiment_poll_minutes,
             next_run_time=now + timedelta(seconds=60),
             id="news_sentiment",
+        )
+    if watchlist is not None:
+        scheduler.add_job(
+            _safe("watchlist_refresh", watchlist.run),
+            "interval",
+            minutes=settings.price_refresh_minutes,
+            next_run_time=now + timedelta(seconds=15),
+            id="watchlist_refresh",
         )
     if analysis is not None:
         scheduler.add_job(

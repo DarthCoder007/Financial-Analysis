@@ -1,10 +1,10 @@
-from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query
 
 from app.api.deps import NewsServiceDep, SymbolDep
 from app.api.v1.responses import DATA_ERRORS
+from app.schemas.common import Instant
 from app.schemas.news import NewsKindFilter, NewsMarket, NewsPage
 
 router = APIRouter(tags=["news"])
@@ -13,7 +13,7 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Cursor = Annotated[
     str | None, Query(max_length=200, description="next_cursor of the previous page")
 ]
-Since = Annotated[datetime | None, Query(description="Only items published at/after (ISO-8601)")]
+Since = Annotated[Instant | None, Query(description="Only items published at/after (ISO-8601)")]
 
 
 @router.get(

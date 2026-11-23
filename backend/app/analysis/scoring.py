@@ -9,7 +9,10 @@ Pipeline:
                                        shrunk toward 0 when evidence is thin) or None
   composite(T, S)                   -> C ∈ [-1, 1]
   uncertainty(...)                  -> U ∈ [0, 1]
-  scenario_probabilities(C, U)      -> {bullish, base, bearish}, softmax, sums to exactly 1.0
+  scenario_probabilities(C, U, p)   -> {bullish, base, bearish}, softmax, sums to exactly 1.0
+
+v2 (2026-11-23): scenario parameters were calibrated per horizon on historical prices, see
+docs/backtest/ and ADR 0002. T, S and C are unchanged from v1.
 """
 
 import math
@@ -20,7 +23,7 @@ from typing import Literal
 
 import pandas as pd
 
-SCORING_VERSION = "composite.v1"
+SCORING_VERSION = "composite.v2"
 
 ScenarioKind = Literal["bullish", "base", "bearish"]
 SCENARIOS: tuple[ScenarioKind, ...] = ("bullish", "base", "bearish")
@@ -41,9 +44,26 @@ SENTIMENT_SHRINK_K = 1.5  # S_eff = S * n_eff / (n_eff + K)
 
 # ── composite & scenarios ────────────────────────────────
 W_TECH, W_SENT = 0.65, 0.35
-SCENARIO_GAIN = 2.4  # logit slope for bullish/bearish
-BASE_LOGIT, BASE_UNCERTAINTY_GAIN = 0.5, 1.2
 PROB_DECIMALS = 4
+CONFIDENCE_HIGH, CONFIDENCE_MEDIUM = 0.55, 0.45  # probability of the dominant scenario
+
+
+@dataclass(frozen=True, slots=True)
+class ScenarioParams:
+    """Scenario logits: bullish = gain*C, base = base + uncertainty_gain*U, bearish = -gain*C."""
+
+    gain: float
+    base: float
+    uncertainty_gain: float
+
+
+# Best symmetric fit on the training period. No bullish intercept: the sample's upward drift
+# (surviving large caps, TRY inflation) is not a property of the asset being analysed. The gains
+# still absorb part of that drift, so they are an upper bound: with drift estimated separately they
+# are about 0.04 (short) and 0.0 (medium). The score has no proven directional skill (ADR 0002),
+# which is why "base" dominates and confidence is "low" in practically every report.
+SCENARIO_SHORT = ScenarioParams(gain=0.20, base=0.38, uncertainty_gain=0.07)
+SCENARIO_MEDIUM = ScenarioParams(gain=0.32, base=0.28, uncertainty_gain=0.0)
 
 
 def _clip(x: float, lo: float = -1.0, hi: float = 1.0) -> float:
@@ -227,11 +247,11 @@ def uncertainty(tech: TechnicalScore, sentiment: float | None, *, expects_news: 
     return round(_clip(u, 0.0, 1.0), 4)
 
 
-def scenario_probabilities(c: float, u: float) -> dict[ScenarioKind, float]:
+def scenario_probabilities(c: float, u: float, params: ScenarioParams) -> dict[ScenarioKind, float]:
     logits = {
-        "bullish": SCENARIO_GAIN * c,
-        "base": BASE_LOGIT + BASE_UNCERTAINTY_GAIN * u,
-        "bearish": -SCENARIO_GAIN * c,
+        "bullish": params.gain * c,
+        "base": params.base + params.uncertainty_gain * u,
+        "bearish": -params.gain * c,
     }
     peak = max(logits.values())
     exp = {k: math.exp(v - peak) for k, v in logits.items()}
@@ -243,9 +263,10 @@ def scenario_probabilities(c: float, u: float) -> dict[ScenarioKind, float]:
     return probs
 
 
-def confidence_label(c: float, u: float) -> Literal["low", "medium", "high"]:
-    strength = abs(c) * (1.0 - u)
-    return "high" if strength > 0.35 else "low" if strength < 0.12 else "medium"
+def confidence_label(probs: dict[ScenarioKind, float]) -> Literal["low", "medium", "high"]:
+    """How clearly the dominant scenario stands out (1/3 = not at all)."""
+    top = max(probs.values())
+    return "high" if top >= CONFIDENCE_HIGH else "medium" if top >= CONFIDENCE_MEDIUM else "low"
 
 
 # ── levels ───────────────────────────────────────────────

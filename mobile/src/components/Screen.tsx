@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/settings';
@@ -37,6 +37,24 @@ export function LargeHeader({ title, subtitle, right }: { title: string; subtitl
       </View>
       {right}
     </View>
+  );
+}
+
+/** Short form for list screens; two lines, so that "not investment advice" stays readable. A tap shows all of it. */
+export function DisclaimerLine({ text }: { text: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return null;
+  return (
+    <Pressable
+      onPress={() => setOpen((v) => !v)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={`Yasal uyarı. ${text}`}
+      hitSlop={14}>
+      <AppText variant="caption" tone="muted" numberOfLines={open ? undefined : 2}>
+        {text}
+      </AppText>
+    </Pressable>
   );
 }
 

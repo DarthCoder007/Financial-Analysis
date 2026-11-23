@@ -1,7 +1,8 @@
-"""Small async TTL cache with per-key locking to prevent duplicate upstream fetches."""
+"""Small async TTL cache; concurrent requests for a key share one upstream load."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Hashable
+from collections.abc import Callable, Coroutine, Hashable
+from typing import Any
 
 from cachetools import TTLCache
 
@@ -10,25 +11,39 @@ class AsyncTTLCache[V]:
     def __init__(self, *, maxsize: int = 512, ttl_seconds: float = 900) -> None:
         self._enabled = ttl_seconds > 0
         self._cache: TTLCache[Hashable, V] = TTLCache(maxsize=maxsize, ttl=max(ttl_seconds, 1))
-        self._locks: dict[Hashable, asyncio.Lock] = {}
+        self._loads: dict[Hashable, asyncio.Task[V]] = {}
 
-    async def get_or_set(self, key: Hashable, factory: Callable[[], Awaitable[V]]) -> V:
+    async def get_or_set(self, key: Hashable, factory: Callable[[], Coroutine[Any, Any, V]]) -> V:
+        if self._enabled and key in self._cache:
+            return self._cache[key]
+        return await self.refresh(key, factory)
+
+    async def refresh(self, key: Hashable, factory: Callable[[], Coroutine[Any, Any, V]]) -> V:
+        """Loads and replaces the value; when the factory fails the old value stays.
+
+        The load is shielded: a caller that stops waiting does not throw the download away.
+        """
         if not self._enabled:
             return await factory()
-        if key in self._cache:
-            return self._cache[key]
-        lock = self._locks.setdefault(key, asyncio.Lock())
+        task = self._loads.get(key)
+        if task is None:
+            task = self._loads[key] = asyncio.create_task(self._load(key, factory))
+            task.add_done_callback(_consume)
+        return await asyncio.shield(task)
+
+    async def _load(self, key: Hashable, factory: Callable[[], Coroutine[Any, Any, V]]) -> V:
         try:
-            async with lock:
-                if key in self._cache:
-                    return self._cache[key]
-                value = await factory()
-                self._cache[key] = value
-                return value
+            value = await factory()
+            self._cache[key] = value
+            return value
         finally:
-            if not lock.locked():
-                self._locks.pop(key, None)
+            self._loads.pop(key, None)
 
     def clear(self) -> None:
         self._cache.clear()
-        self._locks.clear()
+
+
+def _consume(task: asyncio.Task[Any]) -> None:
+    """Every waiter may be gone: avoids "Task exception was never retrieved"."""
+    if not task.cancelled():
+        task.exception()

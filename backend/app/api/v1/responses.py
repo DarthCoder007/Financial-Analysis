@@ -10,6 +10,6 @@ DATA_ERRORS: dict[int | str, dict[str, Any]] = {
         "model": ErrorResponse,
         "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
     },
-    429: {"model": ErrorResponse, "description": "RATE_LIMITED"},
+    429: {"model": ErrorResponse, "description": "RATE_LIMITED | TOO_MANY_REQUESTS"},
     503: {"model": ErrorResponse, "description": "PROVIDER_UNAVAILABLE"},
 }

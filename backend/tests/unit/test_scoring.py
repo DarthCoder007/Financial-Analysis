@@ -6,7 +6,10 @@ import pytest
 
 from app.analysis.facts import fnum, fpct
 from app.analysis.scoring import (
+    SCENARIO_MEDIUM,
+    SCENARIO_SHORT,
     SCENARIOS,
+    ScenarioParams,
     ScoredItem,
     aggregate_sentiment,
     composite,
@@ -39,20 +42,40 @@ def _trend_frame(drift: float, n: int = 400, seed: int = 1) -> pd.DataFrame:
 
 @pytest.mark.parametrize("c", [-1.0, -0.6, -0.2, 0.0, 0.13, 0.5, 1.0])
 @pytest.mark.parametrize("u", [0.0, 0.37, 1.0])
-def test_probabilities_sum_exactly_to_one(c: float, u: float) -> None:
-    p = scenario_probabilities(c, u)
+@pytest.mark.parametrize("params", [SCENARIO_SHORT, SCENARIO_MEDIUM])
+def test_probabilities_sum_exactly_to_one(c: float, u: float, params: ScenarioParams) -> None:
+    p = scenario_probabilities(c, u, params)
     assert set(p) == set(SCENARIOS)
     assert sum(p.values()) == pytest.approx(1.0, abs=1e-12)
     assert all(0 <= v <= 1 for v in p.values())
 
 
 def test_probabilities_are_monotonic_and_symmetric() -> None:
-    p0 = scenario_probabilities(0.0, 0.2)
+    short = SCENARIO_SHORT
+    p0 = scenario_probabilities(0.0, 0.2, short)
     assert p0["bullish"] == p0["bearish"]
     assert p0["base"] > p0["bullish"]
-    bulls = [scenario_probabilities(c, 0.2)["bullish"] for c in (-0.5, 0.0, 0.5, 0.9)]
+    bulls = [scenario_probabilities(c, 0.2, short)["bullish"] for c in (-0.5, 0.0, 0.5, 0.9)]
     assert bulls == sorted(bulls)
-    assert scenario_probabilities(0.4, 0.9)["base"] > scenario_probabilities(0.4, 0.1)["base"]
+    uncertain, certain = (scenario_probabilities(0.4, u, short) for u in (0.9, 0.1))
+    assert uncertain["base"] > certain["base"]
+
+
+@pytest.mark.parametrize("params", [SCENARIO_SHORT, SCENARIO_MEDIUM])
+def test_calibrated_probabilities_never_claim_more_than_the_backtest_shows(
+    params: ScenarioParams,
+) -> None:
+    """Realised class frequencies stayed within 0.15-0.55 in every score bucket (ADR 0002)."""
+    for c in (-1.0, -0.5, 0.0, 0.5, 1.0):
+        for u in (0.0, 0.5, 1.0):
+            assert all(0.15 <= v <= 0.55 for v in scenario_probabilities(c, u, params).values())
+
+
+def test_unproven_direction_is_not_presented_as_confidence() -> None:
+    """ADR 0002: change this only together with a backtest that shows directional skill."""
+    for params in (SCENARIO_SHORT, SCENARIO_MEDIUM):
+        for c in (-1.0, 0.0, 1.0):
+            assert confidence_label(scenario_probabilities(c, 0.0, params)) == "low"
 
 
 def test_technical_score_reads_trend_direction() -> None:
@@ -116,8 +139,9 @@ def test_composite_and_uncertainty() -> None:
     t = technical_score(snapshot(up), up)
     assert uncertainty(t, None, expects_news=True) > uncertainty(t, 0.4, expects_news=True)
     assert uncertainty(t, -0.6, expects_news=True) > uncertainty(t, 0.6, expects_news=True)
-    assert confidence_label(0.9, 0.0) == "high"
-    assert confidence_label(0.05, 0.5) == "low"
+    assert confidence_label({"bullish": 0.6, "base": 0.3, "bearish": 0.1}) == "high"
+    assert confidence_label({"bullish": 0.46, "base": 0.34, "bearish": 0.2}) == "medium"
+    assert confidence_label({"bullish": 0.4, "base": 0.36, "bearish": 0.24}) == "low"
 
 
 def test_key_levels_bracket_the_price() -> None:

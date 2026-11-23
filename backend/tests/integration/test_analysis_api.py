@@ -38,7 +38,7 @@ def _check_contract(body: dict[str, Any]) -> None:
     assert 2 <= len(body["rationale"]) <= 6
     assert 1 <= len(body["risks"]) <= 5
     assert body["disclaimer"].startswith("Bu içerik algoritmik")
-    assert body["model"]["scoring_version"] == "composite.v1"
+    assert body["model"]["scoring_version"] == "composite.v2"
     assert all(s["thesis"] for s in body["scenarios"])
 
 

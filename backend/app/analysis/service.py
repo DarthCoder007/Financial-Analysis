@@ -22,9 +22,12 @@ from app.analysis.facts import (
 from app.analysis.narrative import GuardRejectedError, Headline, render_context, write_narrative
 from app.analysis.repository import AnalysisRepository
 from app.analysis.scoring import (
+    SCENARIO_MEDIUM,
+    SCENARIO_SHORT,
     SCENARIOS,
     SCORING_VERSION,
     ScenarioKind,
+    ScenarioParams,
     ScoredItem,
     aggregate_sentiment,
     composite,
@@ -77,14 +80,29 @@ class HorizonConfig:
     change_bars: int
     text: str
     interval_label: str
+    scenario: ScenarioParams
 
 
 HORIZONS: dict[Horizon, HorizonConfig] = {
     Horizon.SHORT: HorizonConfig(
-        Interval.D1, Range.M6, 14, 4.0, 20, "kısa vade (yaklaşık 1–4 hafta)", "günlük"
+        Interval.D1,
+        Range.M6,
+        window_days=14,
+        half_life_days=4.0,
+        change_bars=20,
+        text="kısa vade (yaklaşık 1–2 hafta)",
+        interval_label="günlük",
+        scenario=SCENARIO_SHORT,
     ),
     Horizon.MEDIUM: HorizonConfig(
-        Interval.W1, Range.Y1, 45, 12.0, 12, "orta vade (yaklaşık 1–6 ay)", "haftalık"
+        Interval.W1,
+        Range.Y1,
+        window_days=45,
+        half_life_days=12.0,
+        change_bars=12,
+        text="orta vade (yaklaşık 1–3 ay)",
+        interval_label="haftalık",
+        scenario=SCENARIO_MEDIUM,
     ),
 }
 
@@ -219,7 +237,7 @@ class AnalysisService:
 
         comp = composite(tech.score, agg.score)
         unc = uncertainty(tech, agg.score, expects_news=not is_fund)
-        probs = scenario_probabilities(comp, unc)
+        probs = scenario_probabilities(comp, unc, cfg.scenario)
         dominant: ScenarioKind = max(SCENARIOS, key=lambda k: probs[k])
 
         close = bars["close"]
@@ -285,7 +303,7 @@ class AnalysisService:
                 Scenario(kind=k, probability=probs[k], thesis=narrative.theses[k])
                 for k in SCENARIOS
             ],
-            confidence=confidence_label(comp, unc),
+            confidence=confidence_label(probs),
             scores=Scores(
                 technical=tech.score, sentiment=agg.score, composite=comp, uncertainty=unc
             ),

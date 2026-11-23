@@ -1,25 +1,31 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { $api, type AnalysisReport, errorMessage, type PriceInterval, type PriceRange } from '@/api/client';
+import { $api, type AnalysisReport, type KapAlert, type PriceInterval, type PriceRange } from '@/api/client';
+import { describeError } from '@/api/errors';
 import {
   useAddToWatchlist,
   useAnalysis,
   useIndicators,
   useInvalidateWatchlist,
+  useMarkKapSeen,
   usePrices,
   useRemoveFromWatchlist,
   useWatchlist,
 } from '@/api/hooks';
+import { AnalysisProgress } from '@/components/AnalysisProgress';
 import { ScenarioBar, ScoreBar } from '@/components/charts';
 import { Icon } from '@/components/Icon';
 import { MacdPanel, RsiPanel } from '@/components/IndicatorPanels';
 import { type ChartKind, PriceChart } from '@/components/PriceChart';
 import { Disclaimer, Screen } from '@/components/Screen';
-import { AppText, Card, Collapsible, Dot, IconButton, PrimaryButton, Segmented } from '@/components/ui';
+import { ChartSkeleton, PriceSkeleton } from '@/components/Skeleton';
+import { AppText, Card, Collapsible, Dot, IconButton, Notice, Pill, PrimaryButton, QueryNotice, Segmented } from '@/components/ui';
 import { useChartView } from '@/components/useChartView';
-import { codeOf, displayName, marketOf, money, nf, pct, priceDecimals, shortDate, signed } from '@/lib/format';
+import { codeOf, displayName, marketOf, money, nf, pct, priceDecimals, relativeTime, shortDate, signed } from '@/lib/format';
+import { isStale, staleNotice } from '@/lib/freshness';
 import {
   CONFIDENCE_WORD,
   directionColors,
@@ -31,7 +37,7 @@ import {
   VOLATILITY_WORD,
 } from '@/lib/labels';
 import { useSettings, useTheme } from '@/theme/settings';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 
 const RANGES: { value: PriceRange; label: string }[] = [
   { value: '1mo', label: '1A' },
@@ -205,6 +211,32 @@ function AnalysisBody({
   );
 }
 
+/** The disclosure behind the watchlist's "Yeni KAP" badge. */
+function KapCard({ alert }: { alert: KapAlert }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={() => void WebBrowser.openBrowserAsync(alert.url)}
+      accessibilityRole="link"
+      accessibilityLabel={`Yeni KAP bildirimi: ${alert.title}. Kaynağı aç`}
+      style={({ pressed }) => [styles.kap, { backgroundColor: t.surface, borderColor: t.border, opacity: pressed ? 0.7 : 1 }]}>
+      <View style={{ flex: 1, gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Pill label="Yeni KAP" color={t.warnText} background={t.warnSoft} />
+          <AppText variant="caption" tone="muted">
+            {relativeTime(alert.published_at)}
+            {alert.count > 1 ? ` · ${alert.count} bildirim` : ''}
+          </AppText>
+        </View>
+        <AppText variant="callout" numberOfLines={2}>
+          {alert.title}
+        </AppText>
+      </View>
+      <Icon name="external" size={16} color={t.textMuted} />
+    </Pressable>
+  );
+}
+
 function PanelState({ state }: { state: string }) {
   const t = useTheme();
   return state === 'loading' ? (
@@ -248,6 +280,14 @@ export default function AssetScreen() {
 
   // A cached brief on the watchlist means the server already has the report: load it right away.
   const hasBrief = !!entry?.analysis;
+  const [kapAlert, setKapAlert] = useState<KapAlert | null>(null);
+  if (entry?.new_kap && entry.new_kap.scored_until !== kapAlert?.scored_until) setKapAlert(entry.new_kap);
+  const markKapSeen = useMarkKapSeen();
+  useEffect(() => {
+    // Opening the asset clears the badge; the card below stays for this visit.
+    if (kapAlert) markKapSeen(symbol, kapAlert);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kapAlert?.scored_until]);
   const analysis = useAnalysis(symbol, requested || hasBrief);
   const report = analysis.data;
   useEffect(() => {
@@ -303,7 +343,7 @@ export default function AssetScreen() {
   const rsiNow = candle ? (indicatorMaps.rsi.get(candle.t) ?? null) : null;
   const macdNow = candle ? indicatorMaps.macd.get(candle.t) : undefined;
   const macdDecimals = isNav ? 5 : 2;
-  const panelState = indicators.error ? errorMessage(indicators.error) : indicators.isFetching && !indicators.data ? 'loading' : null;
+  const panelState = indicators.error ? describeError(indicators.error).message : indicators.isFetching && !indicators.data ? 'loading' : null;
   const price = (v: number) => nf(v, priceDecimals(market, v));
 
   const technical = report ? (
@@ -357,12 +397,8 @@ export default function AssetScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxxl }} scrollEnabled={!view.interacting}>
         <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, gap: 4 }}>
           {prices.isPending ? (
-            <ActivityIndicator style={{ alignSelf: 'flex-start', marginVertical: space.lg }} color={t.textSecondary} />
-          ) : prices.error ? (
-            <AppText variant="footnote" color={t.downText}>
-              {errorMessage(prices.error)}
-            </AppText>
-          ) : (
+            <PriceSkeleton />
+          ) : !prices.data ? null : (
             <>
               <AppText variant="price" numeric>
                 {money(focus?.c, currency, market)}
@@ -370,7 +406,7 @@ export default function AssetScreen() {
               <AppText variant="callout" numeric color={dayColor}>
                 {scrub !== null && focus
                   ? `${pct(rangeChange)} · ${shortDate(focus.t)}${interval === '1wk' ? ' haftası' : ''}`
-                  : `${pct(dayChange)} bugün · ${pct(rangeChange)} ${RANGES.find((r) => r.value === range)?.label}`}
+                  : `${pct(dayChange)} günlük · ${pct(rangeChange)} ${RANGES.find((r) => r.value === range)?.label}`}
               </AppText>
               <AppText variant="caption" tone="muted">
                 {isNav ? 'TEFAS birim pay değeri · günde tek fiyat' : `${prices.data?.provenance.source} · ${prices.data?.provenance.delayed_minutes ?? 0} dk gecikmeli`}
@@ -379,6 +415,20 @@ export default function AssetScreen() {
             </>
           )}
         </View>
+        {prices.error ? (
+          <View style={styles.notice}>
+            <QueryNotice query={prices} />
+          </View>
+        ) : last && isStale(last.t) ? (
+          <View style={styles.notice}>
+            <Notice {...staleNotice(last.t)} />
+          </View>
+        ) : null}
+        {kapAlert ? (
+          <View style={styles.notice}>
+            <KapCard alert={kapAlert} />
+          </View>
+        ) : null}
 
         <View style={{ paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.md }}>
           {kind === 'candle' ? (
@@ -412,11 +462,9 @@ export default function AssetScreen() {
           ) : (
             <View style={styles.chartState}>
               {series.error && !prices.error ? (
-                <AppText variant="footnote" color={t.downText}>
-                  {errorMessage(series.error)}
-                </AppText>
+                <QueryNotice query={series} />
               ) : series.isFetching ? (
-                <ActivityIndicator color={t.textSecondary} />
+                <ChartSkeleton height={CHART_HEIGHT} />
               ) : null}
             </View>
           )}
@@ -494,21 +542,17 @@ export default function AssetScreen() {
             {report ? (
               <AnalysisBody report={report} open={open} toggle={(s) => setOpen((cur) => (cur === s ? null : s))} technical={technical} />
             ) : analysis.isFetching ? (
-              <View style={{ gap: space.md, alignItems: 'flex-start' }}>
-                <ActivityIndicator color={t.textSecondary} />
-                <AppText variant="headline">Analiz hazırlanıyor</AppText>
-                <AppText variant="footnote" tone="secondary">
-                  Haberler skorlanıyor ve senaryolar hesaplanıyor. İlk analiz 10–30 sn sürebilir; sonra 30 dk hazır bekler.
-                </AppText>
-              </View>
+              <AnalysisProgress fund={market === 'TEFAS'} />
             ) : (
               <View style={{ gap: space.md }}>
                 <AppText variant="headline">Yapay zeka analizi</AppText>
-                <AppText variant="footnote" tone="secondary">
-                  {analysis.error
-                    ? errorMessage(analysis.error)
-                    : 'Teknik göstergeler ve güncel haberlerden kısa vadeli senaryolar ile sade bir özet oluşturur.'}
-                </AppText>
+                {analysis.error ? (
+                  <Notice {...describeError(analysis.error)} />
+                ) : (
+                  <AppText variant="footnote" tone="secondary">
+                    Teknik göstergeler ve güncel haberlerden kısa vadeli senaryolar ile sade bir özet oluşturur.
+                  </AppText>
+                )}
                 <PrimaryButton
                   label={analysis.error ? 'Tekrar dene' : 'Analizi oluştur'}
                   onPress={() => (requested ? void analysis.refetch() : setRequested(true))}
@@ -525,6 +569,8 @@ export default function AssetScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs, height: 56, gap: space.xs },
+  notice: { paddingHorizontal: space.xl, paddingTop: space.lg },
+  kap: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   ohlc: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, minHeight: 16 },
   chartState: { height: CHART_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   axis: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

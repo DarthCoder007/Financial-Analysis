@@ -1,6 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.api.deps import AnalysisServiceDep, SymbolDep
+from app.api.deps import AnalysisServiceDep, SymbolDep, analysis_rate_limit
 from app.api.v1.responses import DATA_ERRORS
 from app.schemas.analysis import AnalysisReport, Horizon
 
@@ -18,6 +18,7 @@ router = APIRouter(prefix="/assets", tags=["analysis"])
         "returned with template text (`mode = fallback`). Not investment advice — see `disclaimer`."
     ),
     responses=DATA_ERRORS,
+    dependencies=[Depends(analysis_rate_limit)],
 )
 async def get_analysis(
     symbol: SymbolDep, service: AnalysisServiceDep, horizon: Horizon = Horizon.SHORT

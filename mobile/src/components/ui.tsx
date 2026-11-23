@@ -10,6 +10,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { describeError } from '@/api/errors';
+import { clockTime } from '@/lib/format';
 import { useTheme } from '@/theme/settings';
 import { radius, space, type } from '@/theme/tokens';
 
@@ -195,32 +197,67 @@ export function PrimaryButton({ label, onPress, busy }: { label: string; onPress
   );
 }
 
-export function CenterState({
+/** Plain-language warning card (connection, delayed data). Never shows codes or URLs. */
+export function Notice({
   title,
   message,
-  loading,
-  action,
+  onRetry,
+  busy,
 }: {
-  title?: string;
-  message?: string;
-  loading?: boolean;
-  action?: { label: string; onPress: () => void };
+  title: string;
+  message: string;
+  onRetry?: () => void;
+  busy?: boolean;
 }) {
   const t = useTheme();
   return (
-    <View style={styles.center}>
-      {loading ? <ActivityIndicator color={t.textSecondary} /> : null}
-      {title ? <AppText variant="headline" style={{ textAlign: 'center' }}>{title}</AppText> : null}
-      {message ? (
-        <AppText variant="footnote" tone="secondary" style={{ textAlign: 'center' }}>
+    <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: t.warnSoft }]}>
+      <View style={{ paddingTop: 1 }}>
+        <Icon name="alert" size={18} color={t.warn} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="callout" color={t.warnText} style={{ fontWeight: '600' }}>
+          {title}
+        </AppText>
+        <AppText variant="footnote" tone="secondary">
           {message}
         </AppText>
-      ) : null}
-      {action ? (
-        <Pressable onPress={action.onPress} accessibilityRole="button" style={[styles.ghost, { borderColor: t.border }]}>
-          <AppText variant="callout" style={{ fontWeight: '600' }}>{action.label}</AppText>
-        </Pressable>
-      ) : null}
+        {onRetry ? (
+          <Pressable
+            onPress={onRetry}
+            disabled={busy}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.noticeAction, (pressed || busy) && { opacity: 0.6 }]}>
+            <AppText variant="callout" style={{ fontWeight: '600' }}>
+              {busy ? 'Deneniyor…' : 'Tekrar dene'}
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Error of a query with a retry; when older data is still on screen it says from when. */
+export function QueryNotice({
+  query,
+}: {
+  query: { error: unknown; data?: unknown; dataUpdatedAt: number; isFetching: boolean; refetch: () => unknown };
+}) {
+  const { title, message } = describeError(query.error);
+  const stale = query.data ? `Son alınan veriler gösteriliyor (${clockTime(query.dataUpdatedAt)}). ` : '';
+  return (
+    <Notice title={title} message={stale + message} onRetry={() => void query.refetch()} busy={query.isFetching} />
+  );
+}
+
+export function CenterState({ title, message }: { title?: string; message: string }) {
+  return (
+    <View style={styles.center}>
+      {title ? <AppText variant="headline" style={{ textAlign: 'center' }}>{title}</AppText> : null}
+      <AppText variant="footnote" tone="secondary" style={{ textAlign: 'center' }}>
+        {message}
+      </AppText>
     </View>
   );
 }
@@ -238,7 +275,7 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', padding: 3, borderRadius: radius.md, gap: 2 },
   segment: { minWidth: 44, height: 34, paddingHorizontal: space.md, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.xl },
-  pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
   collapsible: { borderTopWidth: StyleSheet.hairlineWidth },
   collapsibleHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
   primary: {
@@ -249,6 +286,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  notice: { flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.lg },
+  noticeAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: -space.md },
   center: { padding: space.xxxl, alignItems: 'center', justifyContent: 'center', gap: space.md },
-  ghost: { marginTop: space.sm, height: 44, paddingHorizontal: space.xl, borderRadius: radius.md, borderWidth: 1, justifyContent: 'center' },
 });

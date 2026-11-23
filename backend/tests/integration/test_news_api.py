@@ -63,7 +63,7 @@ def test_us_symbol_news_survives_one_failing_feed(api: TestClient) -> None:
 def test_fund_news_is_empty_not_an_error(api: TestClient) -> None:
     r = api.get("/api/v1/assets/TEFAS:AFT/news")
     assert r.status_code == 200
-    assert r.json() == {"items": [], "next_cursor": None}
+    assert r.json()["items"] == []
 
 
 def test_general_collection_feed_and_dedup(api: TestClient) -> None:

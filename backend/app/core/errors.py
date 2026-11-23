@@ -22,7 +22,8 @@ class ErrorCode(StrEnum):
     SYMBOL_NOT_FOUND = "SYMBOL_NOT_FOUND"
     NOT_FOUND = "NOT_FOUND"
     PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
-    RATE_LIMITED = "RATE_LIMITED"
+    RATE_LIMITED = "RATE_LIMITED"  # an upstream provider throttles us
+    TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS"  # this client exceeded our own limit
     LLM_UNAVAILABLE = "LLM_UNAVAILABLE"
     INTERNAL = "INTERNAL"
 
@@ -67,6 +68,15 @@ class RateLimitedError(AppError):
     code = ErrorCode.RATE_LIMITED
 
 
+class TooManyRequestsError(AppError):
+    status_code = 429
+    code = ErrorCode.TOO_MANY_REQUESTS
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__("Too many requests", details={"retry_after_seconds": retry_after_seconds})
+        self.retry_after_seconds = retry_after_seconds
+
+
 def error_response(
     status: int, code: str, message: str, details: dict[str, Any] | None = None
 ) -> JSONResponse:
@@ -76,11 +86,18 @@ def error_response(
     return JSONResponse(status_code=status, content=body.model_dump(mode="json"))
 
 
+def app_error_response(exc: AppError) -> JSONResponse:
+    response = error_response(exc.status_code, exc.code, exc.message, exc.details)
+    if isinstance(exc, TooManyRequestsError):
+        response.headers["Retry-After"] = str(exc.retry_after_seconds)
+    return response
+
+
 async def _app_error_handler(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, AppError):  # pragma: no cover - registered only for AppError
         raise exc
     log.info("app_error", code=exc.code, message=exc.message, status=exc.status_code)
-    return error_response(exc.status_code, exc.code, exc.message, exc.details)
+    return app_error_response(exc)
 
 
 async def _validation_handler(_: Request, exc: Exception) -> JSONResponse:

@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { hostOf, isLoopback, resolveBaseUrl } from './baseUrl';
+import { resolveBaseUrl } from './baseUrl';
 
 /**
  * Backend base URL.
@@ -16,6 +16,3 @@ export const API_BASE_URL = resolveBaseUrl({
   page: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location : undefined,
   hostUri: Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost,
 });
-
-/** True when a phone would be calling itself (Metro not in LAN mode and no explicit URL). */
-export const API_IS_LOOPBACK_ON_DEVICE = Platform.OS !== 'web' && isLoopback(hostOf(API_BASE_URL));

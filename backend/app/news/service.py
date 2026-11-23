@@ -7,7 +7,7 @@
 
 import asyncio
 from collections import OrderedDict
-from collections.abc import Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import structlog
 
 from app.core.config import Settings
+from app.core.disclaimer import get_disclaimer
 from app.core.errors import AppError
 from app.db.models import NewsItemRow
 from app.domain.symbols import Symbol
@@ -51,16 +52,18 @@ class NewsService:
         kap: KapCollector,
         settings: Settings,
         *,
+        watched: Callable[[], Awaitable[list[Symbol]]],
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._repo = repo
         self._rss = rss
         self._kap = kap
         self._settings = settings
+        self._load_watched = watched
         self._clock = clock
         self._directory = BistDirectory()
         self._tagger = SymbolTagger(self._directory, settings.tracked_symbol_list)
-        self._tracked: OrderedDict[str, Symbol] = OrderedDict()
+        self._tracked: OrderedDict[str, Symbol] = OrderedDict()  # recently viewed (LRU)
         self._last_refresh: dict[str, datetime] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._background: set[asyncio.Task[Any]] = set()
@@ -73,9 +76,10 @@ class NewsService:
         while len(self._tracked) > MAX_TRACKED:
             self._tracked.popitem(last=False)
 
-    @property
-    def tracked(self) -> list[str]:
-        return list(self._tracked)
+    async def tracked(self) -> dict[str, Symbol]:
+        """Every symbol the scheduler refreshes: on somebody's watchlist or recently viewed."""
+        watched = {s.canonical: s for s in await self._load_watched()}
+        return watched | self._tracked
 
     @property
     def directory(self) -> BistDirectory:
@@ -93,7 +97,8 @@ class NewsService:
                 )
                 return
             self._directory = directory
-            tracked_us = [s for s in self._tracked if s.startswith(("NASDAQ:", "NYSE:"))]
+            us = (Market.NASDAQ, Market.NYSE)
+            tracked_us = [k for k, s in (await self.tracked()).items() if s.market in us]
             self._tagger = SymbolTagger(directory, self._settings.tracked_symbol_list + tracked_us)
             n = len(directory.companies)
             await self._repo.record_fetch(
@@ -117,7 +122,6 @@ class NewsService:
 
     async def refresh_symbol(self, symbol: Symbol, *, force: bool = False) -> bool:
         """Fetches symbol-specific sources if the last refresh is older than the TTL."""
-        self.track(symbol)
         ttl = timedelta(minutes=self._settings.news_symbol_refresh_minutes)
         key = symbol.canonical
         lock = self._locks.setdefault(key, asyncio.Lock())
@@ -132,7 +136,7 @@ class NewsService:
             return True
 
     async def refresh_tracked(self) -> None:
-        for symbol in list(self._tracked.values()):
+        for symbol in (await self.tracked()).values():
             try:
                 await self.refresh_symbol(symbol, force=True)
             except Exception:
@@ -201,7 +205,7 @@ class NewsService:
         rows, next_cursor = await self._repo.query(
             NewsQuery(symbol=symbol.canonical, since=since, cursor=cursor, limit=limit)
         )
-        return NewsPage(items=[to_schema(r) for r in rows], next_cursor=next_cursor)
+        return _page(rows, next_cursor)
 
     async def feed(
         self,
@@ -221,13 +225,14 @@ class NewsService:
                 limit=limit,
             )
         )
-        return NewsPage(items=[to_schema(r) for r in rows], next_cursor=next_cursor)
+        return _page(rows, next_cursor)
 
     async def ensure_fresh(self, symbol: Symbol) -> None:
         """Refreshes the symbol's sources if stale, waiting at most the on-demand timeout."""
         await self._refresh_with_timeout(symbol)
 
     async def _refresh_with_timeout(self, symbol: Symbol) -> None:
+        self.track(symbol)
         task = asyncio.create_task(self.refresh_symbol(symbol))
         self._background.add(task)
         task.add_done_callback(self._background.discard)
@@ -244,6 +249,12 @@ class NewsService:
     async def aclose(self) -> None:
         for task in list(self._background):
             task.cancel()
+
+
+def _page(rows: list[NewsItemRow], next_cursor: str | None) -> NewsPage:
+    return NewsPage(
+        items=[to_schema(r) for r in rows], next_cursor=next_cursor, disclaimer=get_disclaimer()
+    )
 
 
 def to_schema(row: NewsItemRow) -> NewsItem:

@@ -15,6 +15,7 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, request_context_middleware
+from app.core.rate_limit import RateLimiter, rate_limit_middleware
 from app.db.session import build_engine, build_sessionmaker, init_schema
 from app.domain.symbols import parse_symbol
 from app.llm.client import StructuredLLM, build_llm
@@ -30,6 +31,7 @@ from app.sentiment.service import SentimentService
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import Clock, PriceService, utc_now
 from app.watchlist import WatchlistRepository, WatchlistService
+from app.watchlist_refresh import WatchlistRefresher
 
 log = structlog.get_logger(__name__)
 
@@ -54,6 +56,7 @@ def create_app(
         registry, cache_ttl_seconds=settings.price_cache_ttl_seconds, clock=clock
     )
     news_repo = NewsRepository(sessionmaker)
+    watchlist_repo = WatchlistRepository(sessionmaker)
     news_service = NewsService(
         news_repo,
         RssCollector(
@@ -70,6 +73,7 @@ def create_app(
             clock=clock,
         ),
         settings,
+        watched=watchlist_repo.all_symbols,
         clock=clock,
     )
     for raw in settings.tracked_symbol_list:
@@ -96,25 +100,26 @@ def create_app(
         settings=settings,
         clock=clock,
     )
-    watchlist_repo = WatchlistRepository(sessionmaker)
     watchlist_service = WatchlistService(
         watchlist_repo,
         prices=price_service,
         analysis=analysis_service,
         news=news_service,
+        news_repo=news_repo,
         max_items=settings.watchlist_max_items,
         clock=clock,
     )
 
+    watchlist_refresher = WatchlistRefresher(watchlist_repo, prices=price_service, clock=clock)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await init_schema(engine, settings)
-        if settings.db_init != "off":
-            for raw in await watchlist_repo.all_symbols():  # watched symbols get news refreshes
-                news_service.track(parse_symbol(raw))
         scheduler = None
         if settings.scheduler_enabled:
-            scheduler = build_scheduler(news_service, settings, sentiment_service, analysis_service)
+            scheduler = build_scheduler(
+                news_service, settings, sentiment_service, analysis_service, watchlist_refresher
+            )
             scheduler.start()
             app.state.scheduler = scheduler
             log.info("scheduler_started", jobs=[j.id for j in scheduler.get_jobs()])
@@ -147,9 +152,13 @@ def create_app(
     app.state.sentiment_service = sentiment_service
     app.state.analysis_service = analysis_service
     app.state.watchlist_service = watchlist_service
+    app.state.watchlist_refresher = watchlist_refresher
     app.state.search_service = AssetSearchService(news_service, price_service)
     app.state.scheduler = None
+    app.state.analysis_limiter = RateLimiter(settings.rate_limit_analysis_per_minute)
 
+    # Innermost, so that 429 responses still carry CORS and X-Request-ID headers.
+    app.middleware("http")(rate_limit_middleware(RateLimiter(settings.rate_limit_per_minute)))
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

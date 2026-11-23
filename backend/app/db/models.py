@@ -85,6 +85,8 @@ class WatchlistItemRow(Base):
     device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
     added_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    # Last time the device opened the asset with a "Yeni KAP" badge (see WatchlistService).
+    kap_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class AnalysisReportRow(Base):

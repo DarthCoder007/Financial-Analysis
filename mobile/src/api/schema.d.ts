@@ -164,6 +164,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/watchlist/{symbol}/kap-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear the new KAP disclosure badge of a symbol (idempotent) */
+        post: operations["mark_kap_seen_api_v1_watchlist__symbol__kap_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/watchlist/{symbol}": {
         parameters: {
             query?: never;
@@ -216,6 +233,7 @@ export interface components {
             scenarios: components["schemas"]["Scenario"][];
             /**
              * Confidence
+             * @description How clearly the dominant scenario stands out (its probability).
              * @enum {string}
              */
             confidence: "low" | "medium" | "high";
@@ -517,6 +535,15 @@ export interface components {
          * @enum {string}
          */
         Interval: "1h" | "1d" | "1wk";
+        /** KapSeen */
+        KapSeen: {
+            /**
+             * Scored Until
+             * Format: date-time
+             * @description `new_kap.scored_until` that was displayed.
+             */
+            scored_until: string;
+        };
         /** KeyLevels */
         KeyLevels: {
             /**
@@ -724,6 +751,8 @@ export interface components {
              * @description Opaque keyset cursor for the next page.
              */
             next_cursor: string | null;
+            /** Disclaimer */
+            disclaimer: string;
         };
         /** NewsSentiment */
         NewsSentiment: {
@@ -887,7 +916,7 @@ export interface components {
             composite: number;
             /**
              * Uncertainty
-             * @description Higher = more weight on the base case.
+             * @description Higher = less reliable inputs (missing data, high volatility, conflict).
              */
             uncertainty: number;
         };
@@ -1010,6 +1039,8 @@ export interface components {
             items: components["schemas"]["WatchlistEntry"][];
             /** Max Items */
             max_items: number;
+            /** Disclaimer */
+            disclaimer: string;
         };
         /** WatchlistAdd */
         WatchlistAdd: {
@@ -1063,6 +1094,39 @@ export interface components {
              */
             quote_error: string | null;
             analysis: components["schemas"]["WatchlistAnalysisBrief"] | null;
+            /** @description Set until the device marks it seen. */
+            new_kap: components["schemas"]["WatchlistKapAlert"] | null;
+        };
+        /**
+         * WatchlistKapAlert
+         * @description Newest unseen KAP disclosure with high importance and financial impact.
+         */
+        WatchlistKapAlert: {
+            /**
+             * Id
+             * @description NewsItem.id
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Count
+             * @description Unseen disclosures of this symbol.
+             */
+            count: number;
+            /**
+             * Scored Until
+             * Format: date-time
+             * @description Send back to /kap-seen to clear this alert.
+             */
+            scored_until: string;
         };
         /** WatchlistQuote */
         WatchlistQuote: {
@@ -1181,7 +1245,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1243,7 +1307,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1307,7 +1371,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1372,7 +1436,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1436,7 +1500,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1497,7 +1561,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1556,7 +1620,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1619,7 +1683,71 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mark_kap_seen_api_v1_watchlist__symbol__kap_seen_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path: {
+                /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KapSeen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1647,6 +1775,7 @@ export interface operations {
                 "X-Device-Id": string;
             };
             path: {
+                /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
                 symbol: string;
             };
             cookie?: never;
@@ -1680,7 +1809,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED */
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
             429: {
                 headers: {
                     [name: string]: unknown;

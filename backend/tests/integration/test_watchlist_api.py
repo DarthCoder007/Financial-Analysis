@@ -1,6 +1,7 @@
 import respx
 from fastapi.testclient import TestClient
 
+from app.core.disclaimer import get_disclaimer
 from app.main import create_app
 from app.providers.registry import ProviderRegistry
 from tests.conftest import FakePriceProvider, test_settings
@@ -22,7 +23,8 @@ def _client(fake_provider: FakePriceProvider, **overrides: object) -> TestClient
 
 def test_watchlist_crud(mocked: respx.MockRouter, fake_provider: FakePriceProvider) -> None:
     with _client(fake_provider) as c:
-        assert c.get("/api/v1/watchlist", headers=DEV).json() == {"items": [], "max_items": 50}
+        empty = c.get("/api/v1/watchlist", headers=DEV).json()
+        assert empty == {"items": [], "max_items": 50, "disclaimer": get_disclaimer()}
         r = c.post("/api/v1/watchlist", json={"symbol": "bist:thyao"}, headers=DEV)
         assert r.status_code == 200, r.text
         c.post("/api/v1/watchlist", json={"symbol": "NASDAQ:AAPL"}, headers=DEV)
@@ -42,7 +44,9 @@ def test_watchlist_crud(mocked: respx.MockRouter, fake_provider: FakePriceProvid
         assert brief["dominant_scenario"] in {"bullish", "base", "bearish"}
 
         assert c.get("/api/v1/watchlist", headers=OTHER).json()["items"] == []  # per device
-        assert "BIST:THYAO" in c.app.state.news_service.tracked  # type: ignore[attr-defined]
+        news = c.app.state.news_service  # type: ignore[attr-defined]
+        assert c.portal is not None
+        assert "BIST:THYAO" in c.portal.call(news.tracked)
 
         after = c.delete("/api/v1/watchlist/BIST:THYAO", headers=DEV).json()
         assert [i["symbol"] for i in after["items"]] == ["NASDAQ:AAPL"]
