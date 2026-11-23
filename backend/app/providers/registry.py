@@ -16,7 +16,7 @@ from app.core.errors import (
     RateLimitedError,
     SymbolNotFoundError,
 )
-from app.domain.market_hours import is_open, session_date
+from app.domain.market_hours import is_open, local_date, session_date
 from app.domain.symbols import Symbol
 from app.providers.base import PriceFrame, PriceProvider
 from app.providers.eodhd import EodhdClient, EodhdPriceProvider
@@ -129,6 +129,9 @@ class ProviderChain:
         if today is None or today > end:
             return gaps
         match interval:
+            case Interval.M5 | Interval.M15:
+                started = is_open(market, now - OPENING_GRACE)
+                missing = local_date(market, last.to_pydatetime()) < today
             case Interval.H1:
                 started = is_open(market, now - HOURLY_MAX_LAG)
                 missing = now - last > HOURLY_MAX_LAG

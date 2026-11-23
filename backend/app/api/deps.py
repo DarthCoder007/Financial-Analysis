@@ -6,6 +6,7 @@ from fastapi import Depends, Header, Path, Request
 
 from app.alerts import AlertService
 from app.analysis.service import AnalysisService
+from app.audit.service import AuditService
 from app.backup import BackupService
 from app.core.config import Settings
 from app.core.rate_limit import enforce
@@ -14,6 +15,7 @@ from app.domain.symbols import Symbol, parse_symbol
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
 from app.portfolio.service import PortfolioService
+from app.portfolio.transactions import TransactionService
 from app.price_alerts import PriceAlertService
 from app.providers.registry import ProviderRegistry
 from app.radar.service import RadarService
@@ -85,8 +87,18 @@ def get_portfolio_service(request: Request) -> PortfolioService:
     return service
 
 
+def get_transaction_service(request: Request) -> TransactionService:
+    service: TransactionService = request.app.state.transaction_service
+    return service
+
+
 def get_radar_service(request: Request) -> RadarService:
     service: RadarService = request.app.state.radar_service
+    return service
+
+
+def get_audit_service(request: Request) -> AuditService:
+    service: AuditService = request.app.state.audit_service
     return service
 
 
@@ -153,7 +165,9 @@ NewsRepositoryDep = Annotated[NewsRepository, Depends(get_news_repository)]
 AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)]
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
+TransactionServiceDep = Annotated[TransactionService, Depends(get_transaction_service)]
 RadarServiceDep = Annotated[RadarService, Depends(get_radar_service)]
+AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
 AlertServiceDep = Annotated[AlertService, Depends(get_alert_service)]
 PriceAlertServiceDep = Annotated[PriceAlertService, Depends(get_price_alert_service)]
 DigestServiceDep = Annotated[DigestService, Depends(get_digest_service)]

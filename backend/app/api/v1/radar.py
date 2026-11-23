@@ -2,9 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import OptionalDeviceId, RadarServiceDep
+from app.api.deps import AuditServiceDep, OptionalDeviceId, RadarServiceDep
 from app.api.v1.responses import DATA_ERRORS
 from app.domain.symbols import parse_symbol
+from app.schemas.audit import RadarPerformance
 from app.schemas.radar import RadarDirection, RadarPage, RadarPriority, RadarSetup
 from app.schemas.search import SearchMarket
 
@@ -40,3 +41,13 @@ async def radar(
         market=market,
         limit=limit,
     )
+
+
+@router.get(
+    "/radar/performance",
+    response_model=RadarPerformance,
+    summary="Self-audit: what happened 5 and 10 trading days after past signals and reports",
+    responses=DATA_ERRORS,
+)
+async def radar_performance(service: AuditServiceDep) -> RadarPerformance:
+    return await service.performance()

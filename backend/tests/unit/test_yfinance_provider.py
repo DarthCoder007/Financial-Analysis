@@ -59,6 +59,19 @@ async def test_transient_error_is_retried(monkeypatch: pytest.MonkeyPatch) -> No
     assert frame.currency == "TRY"
 
 
+async def test_minute_bars_keep_their_instant(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = _raw()
+    raw.index = pd.DatetimeIndex(
+        ["2026-11-20 10:00", "2026-11-20 10:05"], tz="Europe/Istanbul", name="Datetime"
+    )
+    provider, _ = _provider_with(monkeypatch, [raw])
+    frame = await provider.get_bars(parse_symbol("BIST:THYAO"), Interval.M5, START, END)
+    assert [t.isoformat() for t in frame.bars.index] == [
+        "2026-11-20T07:00:00+00:00",
+        "2026-11-20T07:05:00+00:00",
+    ]
+
+
 async def test_persistent_error_becomes_provider_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

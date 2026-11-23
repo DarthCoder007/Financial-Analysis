@@ -24,6 +24,9 @@ ANALYTICAL_FIELDS = {
     "triggered_value",
     "risk",
     "bist100",
+    "intraday",
+    "hit_rate",
+    "realized_pnl",
 }
 
 
@@ -56,9 +59,9 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
                 checked.append((method, path))
                 model = components[schema["$ref"].rsplit("/", 1)[-1]]
                 assert "disclaimer" in model["required"], (method, path)
-    # analysis, fundamentals, fund profile and benchmark, radar, alerts, digest, two news, three
-    # each of watchlist, portfolio and price alerts
-    assert len(checked) >= 18
+    # prices, analysis, fundamentals, fund profile and benchmark, radar and its audit, alerts,
+    # digest, two news, three each of watchlist, portfolio, transactions and price alerts
+    assert len(checked) >= 23
 
 
 @pytest.mark.parametrize(
@@ -69,6 +72,9 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
         "/api/v1/watchlist",
         "/api/v1/portfolio",
         "/api/v1/radar",
+        "/api/v1/radar/performance",
+        "/api/v1/portfolio/transactions",
+        "/api/v1/assets/BIST:THYAO/prices?range=1mo",
         "/api/v1/alerts",
         "/api/v1/price-alerts",
         "/api/v1/digest",

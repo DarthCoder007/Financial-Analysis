@@ -57,6 +57,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   ├── domain/           # Saf iş mantığı, I/O yok
 │   │   │   ├── indicators/   # rsi.py, macd.py, bollinger.py, moving_averages.py, atr.py
 │   │   │   ├── periods.py    # interval/range → tarih penceresi, warm-up
+│   │   │   ├── intraday.py   # Son seans: VWAP, önceki kapanış, gün içi momentum
+│   │   │   ├── ledger.py     # Ortalama maliyet, gerçekleşen kâr/zarar (Decimal)
 │   │   │   ├── market_hours.py  # Seans saatleri, fiyat yenileme zamanı gelmiş mi
 │   │   │   └── symbols.py    # Sembol normalizasyonu (bkz. §3)
 │   │   ├── providers/        # Fiyat kaynakları — her biri PriceProvider Protocol'ünü uygular
@@ -94,7 +96,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   ├── watchlist_refresh.py  # WatchlistRefresher: takip edilenlerin arka plan yenilemesi
 │   │   ├── radar/            # universe.py (BIST30 + US), rules.py (saf kurallar), facts.py (TR olgu + şablon),
 │   │   │                     #   summaries.py (Haiku + guard), repository.py (tekilleştirme), scanner.py, service.py
-│   │   ├── portfolio/        # repository.py, service.py (kâr/zarar, toplamlar, rozetler)
+│   │   ├── portfolio/        # repository.py, service.py (kâr/zarar, toplamlar, rozetler), transactions.py (işlem günlüğü)
+│   │   ├── audit/            # Sinyal karnesi: rules.py (saf, audit.v1), repository.py, service.py (günlük görev + özet)
 │   │   ├── alerts.py         # AlertService: bildirime konu olaylar (GET /alerts)
 │   │   ├── price_alerts.py   # PriceAlertRepository + PriceAlertService (fiyat/RSI alarmları)
 │   │   ├── digest/           # Sabah bülteni: facts.py, text.py (Haiku + guard + şablon), repository.py, service.py
@@ -122,6 +125,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │   ├── (tabs)/news.tsx       # Haber & KAP akışı (sonsuz kaydırma)
         │   ├── asset/[symbol].tsx    # Detay: fiyat, grafik, "Analizi oluştur", katlanır bölümler
         │   ├── position.tsx          # Modal: portföye ekle / pozisyonu düzenle
+        │   ├── holding.tsx           # Modal: pozisyon + işlem günlüğü (alış, satış, temettü, geri al)
         │   ├── price-alert.tsx       # Modal: Alarm Kur + varlığın alarmları
         │   ├── digest.tsx            # Modal: Sabah bülteni
         │   ├── restore.tsx           # Modal: yedekten geri yükle
@@ -134,9 +138,10 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │                     #   IndicatorPanels.tsx (RSI/MACD), AnalysisFactors.tsx (rejim rozeti, geçersiz kılma kutusu, katmanlar, KAP), FundamentalsPanel.tsx, FundProfilePanel.tsx, BenchmarkCard.tsx, Botanical.tsx (papatya süsleri), ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma),
         │                     #   Skeleton.tsx, AnalysisProgress.tsx (aşamalı analiz bekleme), WatchlistView.tsx,
         │                     #   PortfolioView.tsx, RadarCard.tsx, RadarBanner.tsx (uygulama içi uyarı bandı),
-        │                     #   NotificationsHost.tsx (bildirim denetimi + dokunma; web'de boş)
+        │                     #   NotificationsHost.tsx (bildirim denetimi + dokunma; web'de boş),
+        │                     #   Scorecard.tsx (Sinyal Karnesi), NearTerm.tsx (son seans satırı), Crossfade.tsx
         ├── theme/            # tokens.ts (yüzeyler, paletler, spacing, tipografi), settings.tsx (AsyncStorage)
-        └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf),
+        └── lib/              # format.ts (tr-TR sayı/tarih), motion.ts (hareket azaltma), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf),
                               #   freshness.ts (gecikmiş veri uyarısı), notifications.ts (+ .web.ts), backgroundTask.ts,
                               #   priceAlerts.ts (koşul metinleri), backup.ts (yedek okuma),
                               #   crash.ts (genel hata yakalayıcı; ekranı components/CrashGuard.tsx)
@@ -245,6 +250,9 @@ Yeni bir bağımlılık eklemeden önce: (1) bu tabloda karşılığı var mı b
   akış **ve** veri seans içinde çekildi; yfinance ve TEFAS'ta hep `false`), `delayed_minutes`, `adjusted`, `price_kind` (`ohlcv` | `nav`),
   `data_as_of` (son bar), `fetched_at` (backend'in veriyi çektiği an).
 - `interval=1h` yalnızca `range ≤ 1y` ile kullanılabilir (kaynakta ~730 gün saatlik geçmiş var).
+- **Gün içi (ADR 0012):** `5m`/`15m` yalnızca `range=1d` ile, yalnızca fiyat ucunda. `range=1d` barı olan **son** işlem günüdür (gece
+  ve tatilde boş kalmaz), warm-up yoktur, seans açıkken 60 sn önbelleklenir; 5 dakikalık bar yoksa 15. TEFAS → `MARKET_NOT_SUPPORTED`.
+  EODHD dakikalık bar için kullanılmaz. `range=1wk` son bardan geriye 7 gündür.
 
 ---
 
@@ -260,7 +268,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | GET | `/health` | Sağlık + sağlayıcı durumları | `HealthResponse` |
 | GET | `/assets/search?q=&market=ALL&limit=20` | Sembol/isim arama (BIST + TEFAS + Global) | `AssetSearchResponse` |
 | GET | `/assets/{symbol}` | Varlık profili + son fiyat | `AssetDetail` |
-| GET | `/assets/{symbol}/prices?interval=1d&range=6mo` | OHLCV serisi | `PriceSeries` |
+| GET | `/assets/{symbol}/prices?interval=1d&range=6mo` | OHLCV serisi; `range=1d`: son seans + `intraday` | `PriceSeries` |
 | GET | `/assets/{symbol}/indicators?set=rsi14,macd,bbands,sma20,sma50,ema200,atr14&interval=1d&range=6mo` | İndikatör serileri + son değer özeti | `IndicatorBundle` |
 | GET | `/assets/{symbol}/news?limit=20&cursor=&since=` | Varlığa ait haber + KAP | `NewsPage` |
 | GET | `/assets/{symbol}/analysis?horizon=short` | Birleşik AI analizi | `AnalysisReport` |
@@ -270,6 +278,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | DELETE | `/watchlist/{symbol}` | Çıkar | `Watchlist` |
 | POST | `/watchlist/{symbol}/kap-seen` | `{ "scored_until": "..." }` — "Yeni KAP" rozetini temizle | 204 |
 | GET | `/radar?setup=&direction=&min_priority=&market=&symbol=&mine=&limit=` | Şu an kurala uyan varlıklar | `RadarPage` |
+| GET | `/radar/performance` | Sinyal karnesi: 5/10 işlem günü sonuçları (kurulum, rejim) | `RadarPerformance` |
 | GET | `/assets/{symbol}/fundamentals` | BIST: F/K, PD/DD, piyasa değeri (diğer piyasa → 422) | `Fundamentals` |
 | GET | `/assets/{symbol}/fund-profile` | TEFAS: kurucu, kategori, risk değeri, büyüklük, yatırımcı, varlık dağılımı (diğer piyasa → 422) | `FundProfile` |
 | GET | `/assets/{symbol}/fund-benchmark` | TEFAS: 1A/3A/6A/1Y getirisi, USD/TRY ve BIST 100 ile (diğer piyasa → 422) | `FundBenchmark` |
@@ -277,6 +286,9 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | PUT | `/portfolio/{symbol}` | `{ "quantity": 120, "average_cost": 310.2 }` ekle/güncelle | `Portfolio` |
 | DELETE | `/portfolio/{symbol}` | Çıkar | `Portfolio` |
 | POST | `/portfolio/{symbol}/alerts-seen` | `{ "until": "..." }` — rozetleri temizle | 204 |
+| GET | `/portfolio/transactions?symbol=&limit=` | İşlem günlüğü + gerçekleşen toplamlar | `TransactionLog` |
+| POST | `/portfolio/transactions` | `{ "symbol", "kind": "buy\|sell\|dividend", "quantity", "price" }` (temettü: `amount`) | `TransactionLog` |
+| DELETE | `/portfolio/transactions/{id}` | Geri al (temettü veya varlığın son işlemi) | `TransactionLog` |
 | GET | `/alerts` | Takip/portföy için son 24 saatin bildirimlik olayları (`X-Device-Id`) | `AlertPage` |
 | GET | `/price-alerts` | Alarmlar (`X-Device-Id`) | `PriceAlertList` |
 | POST | `/price-alerts` | `{ "symbol", "kind": "price_above\|price_below\|rsi_above\|rsi_below", "threshold" }` | `PriceAlertList` |
@@ -286,7 +298,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | POST | `/backup/restore` | Yedeği birleştirir (ya hep ya hiç) | `RestoreResult` |
 | GET | `/meta/disclaimer?lang=tr` | Yasal uyarı metni | `Disclaimer` |
 
-- `interval`: `1h` | `1d` | `1wk`. `range`: `1mo` | `3mo` | `6mo` | `1y` | `5y`.
+- `interval`: `5m` | `15m` (yalnızca `range=1d`) | `1h` | `1d` | `1wk`. `range`: `1d` | `1wk` | `1mo` | `3mo` | `6mo` | `1y` | `5y`.
 - `set` (varsayılan `rsi14,macd,bbands,sma20,sma50,ema200,atr14`): `rsiN`, `smaN`, `emaN`, `atrN` (N ∈ 2..400; N
   verilmezse rsi/atr=14, sma/ema=20), `macd` (12/26/9), `bbands`|`bb` (20, 2σ). En fazla 12 öğe; tekrarlar elenir.
 - `horizon`: `short` (≈1–2 hafta) | `medium` (≈1–3 ay) — backtest edilen ufuklar.
@@ -296,7 +308,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   zorunlu (`schemas/common.py::Instant`; istemciden gelen her tarih bu tiple alınır).
 - ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`,
   `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE,
-  `kap-seen`), `/assets/search`, `/radar`, `/portfolio`, `/alerts`,
+  `kap-seen`), `/assets/search`, `/radar`, `/radar/performance`, `/portfolio`, `/portfolio/transactions`, `/alerts`,
   `/assets/{symbol}/fundamentals`, `/assets/{symbol}/fund-profile`, `/assets/{symbol}/fund-benchmark`, `/price-alerts`,
   `/digest`, `/backup`.
   `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son deneme/başarı/hata, `items_seen`/
@@ -330,7 +342,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   semboller haber görevlerinde LRU sınırına (200) takılmaz.
 - **İstek sınırı** (ADR 0003): istemci adresi başına `RATE_LIMIT_PER_MINUTE`, `/analysis` için ayrıca
   `RATE_LIMIT_ANALYSIS_PER_MINUTE`; aşımda 429 `TOO_MANY_REQUESTS` + `Retry-After`. `/health` muaf.
-- **Disclaimer:** analitik alan taşıyan her yanıt (`AnalysisReport`, `Watchlist`, `NewsPage`, `RadarPage`, `Portfolio`) zorunlu `disclaimer` içerir;
+- **Disclaimer:** analitik alan taşıyan her yanıt (`AnalysisReport`, `Watchlist`, `NewsPage`, `RadarPage`, `RadarPerformance`, `Portfolio`, `TransactionLog`, `PriceSeries`) zorunlu `disclaimer` içerir;
   `test_contract_rules.py` OpenAPI üzerinden denetler.
 - Kimlik doğrulama MVP'de yok (cihaz kimliği header'ı `X-Device-Id` ile watchlist); Faz 3'te JWT/Supabase Auth.
 
@@ -350,9 +362,13 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
   "symbol": "BIST:THYAO", "market": "BIST", "provider_symbol": "THYAO.IS", "name": "Turk Hava Yollari A.O.",
   "currency": "TRY", "exchange_timezone": "Europe/Istanbul", "interval": "1d", "range": "6mo",
   "provenance": { "...": "DataProvenance" },
-  "bars": [ { "t": "2026-11-20T00:00:00Z", "o": 325.75, "h": 329.25, "l": 322.75, "c": 329.0, "v": 29227323 } ]
+  "bars": [ { "t": "2026-11-20T00:00:00Z", "o": 325.75, "h": 329.25, "l": 322.75, "c": 329.0, "v": 29227323 } ],
+  "intraday": null, "disclaimer": "..."
 }
 ```
+`intraday` yalnızca `range=1d` yanıtında doludur: `session_date`, `session_open`, `last_price` (seans sonrası resmi kapanış),
+`previous_close`, `change`, `intraday_vwap` (hacimsiz seride `null`), `day_high`, `day_low`, `momentum`
+(`positive` | `negative` | `neutral`), `support` / `resistance` (`price`, `distance` oran). Skora girmez.
 
 **IndicatorBundle** — `series`, `kind` alanına göre ayrışan bir birleşim (discriminated union) listesidir; TS'de
 `s.kind === "macd"` ile tip daraltılır. `placement`: `overlay` (fiyat grafiği üstünde) | `pane` (alt panel).
@@ -575,7 +591,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   hemen ardından `_SPONSORSHIP_NEXT` kelimesi (basketbol, arena, ligi…) gelirse kulüp hisseleri (`_CLUB_SYMBOLS`) dışında
   etiket atılmaz ("Türk Telekom Arena" → TTKOM değil).
 - **Tablolar**: `news_items`, `news_item_symbols` (news_id, symbol, match), `fetch_state`, `watchlist_items`,
-  `analysis_reports`, `radar_signals`, `portfolio_positions` (migration `0005`), `kap_details` (`0007`). Şema değişikliği = yeni
+  `analysis_reports`, `radar_signals`, `portfolio_positions` (migration `0005`), `kap_details` (`0007`), `signal_outcomes` (`0008`),
+  `portfolio_transactions` (`0009`). Şema değişikliği = yeni
   Alembic migration (`uv run alembic revision --autogenerate -m "..."`); bir test migration'ların modellerle eşleştiğini
   doğrular.
 
@@ -622,6 +639,9 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - Rozetler: açılmamış radar sinyali (`new_radar`); pozisyondan sonra yayımlanmış, en çok 7 günlük, materyal ve düşüş yönlü KAP
   (`negative_kap`). Detay açılınca gösterilen `alerts_until` değeri `alerts-seen`'e gönderilir.
 - Portföydeki semboller haber takibine ve arka plan fiyat yenilemesine girer.
+- **İşlem günlüğü** (`transactions.py`, ADR 0014): alış ortalamayı değiştirir, satış `(fiyat − ortalama) × adet` gerçekleştirir, temettü
+  alınan tutardır (kâr/zarara girmez). Pozisyon aynı işlemde güncellenir; `PUT` uyumludur ve günlüğe yazmaz. Alış/satış tarih
+  sırasıyla girilir. Düzenleme yok, geri alma var; pozisyon elle değiştiyse reddedilir. Komisyon ve vergi yok.
 
 ### 5.5 Bildirimler (uygulandı, `app/alerts.py`, mobil `lib/notifications.ts`, ADR 0006)
 
@@ -658,7 +678,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 
 ### 5.9 Yedekleme (uygulandı, `app/backup.py`, ADR 0008)
 
-- JSON `finance-app-backup` v1: takip sembolleri + pozisyonlar (alarmlar hariç). Geri yükleme birleştirir, hiçbir şey silmez;
+- JSON `finance-app-backup` v1: takip sembolleri + pozisyonlar (alarmlar ve işlem günlüğü hariç). Geri yükleme birleştirir, hiçbir şey silmez;
   aynı pozisyon yedekle değişir; tek hata tüm yedeği reddeder. Yedek şifresizdir, arayüz bunu söyler.
 
 ### 5.10 Fon künyesi ve kıyaslama (uygulandı, `services/fund_service.py`, ADR 0009)
@@ -671,6 +691,15 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   **değerleme gününde** okunur: fiyat tarihinden önceki son BIST seansı. Bulunamayan kıyas yalnızca kendi sütununu boşaltır;
   fonun fiyatının olmadığı dönem listede yer almaz.
 - Fonlar sıralanmaz, yargı yazılmaz; dağılım ve risk ölçeği tek nötr tondadır (`tokens.ts` `shares`).
+
+### 5.11 Sinyal karnesi (uygulandı, `app/audit/`, ADR 0013)
+
+- Her gün 01:15'te (ve açılıştan 150 sn sonra) yönlü radar sinyalleri ve kısa ufuklu raporlar 5 ve 10 işlem günü sonraki kapanışla
+  karşılaştırılır (`AUDIT_VERSION = "audit.v1"`; kural değişirse artar). Referans: sinyal anındaki seansın, seans dışında son
+  tamamlanan seansın kapanışı. Radar isabeti = fiyat sinyal yönünde kapandı; rapor isabeti = baskın senaryo gerçekleşti (backtest
+  sınıfları). Rapor: varlık + seans başına yalnızca ilki.
+- Görev idempotenttir, kotasız sağlayıcı kullanır; sonuç yazıldıktan sonra yeniden hesaplanmaz. Gruplar kurulum ve piyasa rejimidir;
+  20 sonuçtan az grupta oran **gösterilmez**. Karne bir kayıttır: skora girmez, kural ayarlamak için kullanılmaz.
 
 ---
 
@@ -718,14 +747,19 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   skorlar, teknik görünüm (destek/direnç, RSI/MACD), riskler ve haberler katlanır bölümlerde. Haber kartında başlık,
   kaynak/zaman ve nokta + kelime; model gerekçesi dokununca açılır. Sayılar `fontVariant: tabular-nums`.
 - **Fiyat grafiği:** Çizgi (varsayılan) veya mum; tercih cihazda saklanır. Yükselen mum içi boş, düşen mum dolu
-  (yön yalnızca renge bağlı değil). Mumda 1Y/5Y haftalık bar kullanır; RSI/MACD aynı aralıktan hesaplanır ve
+  (yön yalnızca renge bağlı değil). Mumda 1Y haftalık bar kullanır; RSI/MACD aynı aralıktan hesaplanır ve
   "haftalık" diye etiketlenir, başlıktaki yüzdeler hep günlüktür. TEFAS'ta mum yoktur (tek NAV). Yatay sürükleme
   veya basılı tutma = scrub, iki parmak = yakınlaştırma/kaydırma, dikey sürükleme sayfayı kaydırır. RSI ve MACD
   grafiğin altında katlanır panellerdir; kapalıyken istek atılmaz.
+- **Aralık geçişi:** `1G 1H 1A 3A 6A 1Y` (fonda 1G yok). Yeni veri gelene kadar eski grafik kalır, sonra çapraz geçiş yapılır; yükseklik
+  sabittir, yükleme seçicinin altındaki ince çizgidir (hareket azaltmada anında). 1G: kesikli önceki kapanış, ince VWAP ve tek satır
+  yakın dönem özeti (`NearTerm`); RSI/MACD hesaplanmaz. Başlıktaki fiyat aralıkla değişmez.
 - **Sayı formatı:** `tr-TR` (`1.234,56 ₺`, `%5,23`). Tüm formatlama `src/lib/format.ts` üzerinden.
 - **Portföy:** üstte toplam değer + kâr/zarar, satırda adet · maliyet, değer, %, tutar; rozetler ikon + kelime. Sayı alanları
-  `parseDecimal` (Türkçe virgül; tek nokta + 3 hane = binlik) ile okunur ve yorumlanan toplam gösterilir.
+  `parseDecimal` (Türkçe virgül; tek nokta + 3 hane = binlik) ile okunur ve yorumlanan toplam gösterilir. Satıra dokununca işlem
+  çekmecesi (`holding.tsx`) açılır; gerçekleşen toplamlar ve kapanan pozisyonlar listenin altındadır.
 - **Radar:** kartta yön (ikon + kelime), `RSI Dönüşü + KAP` etiketi, iki cümle, varsa KAP etki cümlesi; "Yapay zeka özeti" / "Kural özeti" belirtilir.
+  Listenin üstünde katlanır "Sinyal Karnesi"; sonuç yokken neyin ne zamana kadar beklendiği yazılır, isabet oranı yeşil/kırmızı değildir.
 - **Uyarı bandı:** takip/portföydeki yeni yüksek öncelikli sinyal sekme çubuğunun üstünde gösterilir (`RadarBanner`); son görülen
   `alert_at` cihazda saklanır. Uygulama kapalıyken yerel bildirim kullanılır (§5.5).
 - **Ekranlar:** Takip listesi (sparkline + günlük değişim + teknik durum etiketi), Varlık detayı (zaman aralığı seçici,
@@ -874,11 +908,12 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-23. Kararların gerekçesi `docs/adr/` (0001–0011) altındadır.
+Güncelleme: 2026-11-24. Kararların gerekçesi `docs/adr/` (0001–0014) altındadır.
 
 - **Marka & mobil:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Eski
   `com.financeapp.radar` ayrı uygulamadır; veri yedekle taşınır.
-- **Son sürüm:** son kod commit'i `b195cbd`; aynı commit'in EAS `preview` APK'sı (build `8384f351`, bağlantı **2026-12-07**'ye kadar):
+- **Son sürüm:** `feat: add 1D intraday chart with smooth transitions, self-audit scorecard and portfolio transaction log`
+  (`main`). **APK'sı henüz derlenmedi** (bilerek); telefondaki son EAS `preview` APK'sı `b195cbd`'dir (build `8384f351`, bağlantı **2026-12-07**'ye kadar):
   https://expo.dev/artifacts/eas/YLaVwYEHH2LVkcGEeFQ7QJNSIJug1ImPzxJwEhT--PY.apk
 - **Veri:** Twelve Data (ABD anlık; isteğe bağlı EODHD), yfinance (BIST ve yedek, gecikmeli), İş Yatırım (F/K, PD/DD), TCMB kuru,
   TEFAS (fiyat, künye, kıyaslama), KAP (bildirim + gövde analizi), RSS haberleri.
@@ -886,11 +921,12 @@ Güncelleme: 2026-11-23. Kararların gerekçesi `docs/adr/` (0001–0011) altın
   Backtest'te v3 v2'den iyi değildir; katmanlar bağlamdır (ADR 0011).
 - **Özellikler:** takip listesi, TCMB kurlu portföy, 15 dk'lık otonom radar (takip/portföy kartlarında KAP etki özeti), fiyat/RSI
   alarmları, hafta içi 09:30 AI sabah bülteni, JSON yedekleme.
-- **Doğrulama:** `b195cbd`'de 792 test, ruff, mypy --strict, tsc ve expo-doctor (20/20) temiz; web'de 320 px ve üç tema kontrol
-  edildi. Migration başı `0007`.
-- **Ağ:** backend bilgisayarda `192.168.1.105:8000` (DHCP, değişebilir). APK varsayılanı `.103`; Ayarlar → Sunucu Bağlantısı'ndan
+- **Yeni (2026-11-24):** 1G gün içi grafik + yakın dönem satırı (ADR 0012), Sinyal Karnesi `audit.v1` (ADR 0013; ilk sonuçlar en erken
+  2026-11-27 kapanışından sonra), portföy işlem günlüğü + temettü (ADR 0014). 5Y sekmesi arayüzden kalktı, sunucu destekler.
+- **Doğrulama:** 896 test, ruff, mypy --strict, tsc ve expo-doctor (20/20) temiz; web'de 320/390 px ve üç tema kontrol edildi.
+  Migration başı `0009`.
+- **Ağ:** backend bilgisayarda `192.168.1.101:8000` (DHCP, değişebilir). APK varsayılanı `.103`; Ayarlar → Sunucu Bağlantısı'ndan
   değiştirilir ya da modemde `.103` sabitlenir.
-- **Sıradaki adımlar (henüz yapılmadı):** (1) yeni APK'yı fiziksel telefonda test etmek (bildirim ve arka plan görevi dahil);
-  (2) 7/24 bulut sunucu: VPS + HTTPS + kimlik doğrulama + günlük LLM bütçesi; (3) Sinyal Başarı Karnesi (5 ve 10 günlük
-  self-audit).
-- **Küçük borçlar:** `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.
+- **Sıradaki adımlar (henüz yapılmadı):** (1) 7/24 bulut sunucu: VPS + HTTPS + kimlik doğrulama + günlük LLM bütçesi; (2) yeni APK
+  derlemesi ve fiziksel telefonda test (bildirim ve arka plan görevi dahil).
+- **Küçük borçlar:** işlem günlüğü yedekte yok, `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.

@@ -4,7 +4,7 @@ Weekends are known, public holidays are not: on a holiday a refresh just returns
 Windows end later than the closing bell because free price feeds are delayed by about 15 minutes.
 """
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -19,6 +19,12 @@ _SESSIONS: dict[Market, tuple[ZoneInfo, time, time]] = {
     # TEFAS publishes one unit price per day: no session.
 }
 IDLE_REFRESH = timedelta(hours=6)
+
+
+def local_date(market: Market, at: datetime) -> date:
+    """Exchange-local date (UTC date for markets without sessions)."""
+    session = _SESSIONS.get(market)
+    return at.astimezone(session[0] if session else UTC).date()
 
 
 def is_open(market: Market, now: datetime) -> bool:

@@ -1,4 +1,4 @@
-import type { MarketRegime, RadarDirection, RadarTrigger, ReportCatalyst, TechnicalStatus } from '@/api/client';
+import type { AuditRegime, MarketRegime, RadarDirection, RadarSetup, RadarTrigger, ReportCatalyst, TechnicalStatus } from '@/api/client';
 import type { Theme } from '@/theme/tokens';
 
 export type Direction = 'bullish' | 'base' | 'bearish' | 'neutral';
@@ -40,6 +40,14 @@ export const REGIME_WORD: Record<MarketRegime['kind'], string> = {
   bull: 'Boğa',
   sideways: 'Yatay',
   bear_volatile: 'Yüksek Volatilite',
+};
+
+export const AUDIT_REGIME_WORD: Record<AuditRegime, string> = { ...REGIME_WORD, unknown: 'Rejim bilgisi yok' };
+
+export const SETUP_WORD: Record<RadarSetup, string> = {
+  technical_news: 'Teknik + Haber',
+  technical: 'Teknik Kırılım',
+  catalyst: 'KAP/Haber',
 };
 
 export const CATALYST_WORD: Record<ReportCatalyst['catalyst_type'], string> = {

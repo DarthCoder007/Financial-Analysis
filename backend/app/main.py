@@ -15,6 +15,8 @@ from app.analysis.context import MarketContextLoader
 from app.analysis.repository import AnalysisRepository
 from app.analysis.service import AnalysisService
 from app.api.v1.router import api_router
+from app.audit.repository import AuditRepository
+from app.audit.service import AuditService
 from app.backup import BackupService
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
@@ -35,6 +37,7 @@ from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
 from app.portfolio.repository import PortfolioRepository
 from app.portfolio.service import PortfolioService
+from app.portfolio.transactions import TransactionRepository, TransactionService
 from app.price_alerts import PriceAlertRepository, PriceAlertService
 from app.providers.http import build_http_client
 from app.providers.isyatirim import IsYatirimClient
@@ -209,6 +212,7 @@ def create_app(
         held=held_symbols,
         clock=clock,
     )
+    audit_service = AuditService(AuditRepository(sessionmaker), prices=price_service, clock=clock)
     tcmb = TcmbClient(
         http, attempts=settings.http_retry_attempts, backoff_seconds=settings.http_backoff_seconds
     )
@@ -220,6 +224,12 @@ def create_app(
         news_repo=news_repo,
         fx=FxService(tcmb, ttl_seconds=settings.fx_cache_ttl_seconds, clock=clock),
         max_items=settings.portfolio_max_items,
+        clock=clock,
+    )
+    transaction_service = TransactionService(
+        TransactionRepository(sessionmaker),
+        portfolio=portfolio_service,
+        max_positions=settings.portfolio_max_items,
         clock=clock,
     )
 
@@ -254,6 +264,7 @@ def create_app(
                 price_alert_service,
                 digest_service,
                 kap_details,
+                audit_service,
             )
             scheduler.start()
             app.state.scheduler = scheduler
@@ -302,8 +313,10 @@ def create_app(
     app.state.watchlist_service = watchlist_service
     app.state.watchlist_refresher = watchlist_refresher
     app.state.portfolio_service = portfolio_service
+    app.state.transaction_service = transaction_service
     app.state.radar_scanner = radar_scanner
     app.state.radar_service = radar_service
+    app.state.audit_service = audit_service
     app.state.alert_service = AlertService(
         watchlist=watchlist_repo,
         portfolio=portfolio_repo,

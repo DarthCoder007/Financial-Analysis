@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -16,6 +19,7 @@ import { describeError, NetworkError, TimeoutError } from '@/api/errors';
 import { clockTime } from '@/lib/format';
 import { feedInfo } from '@/lib/freshness';
 import { STATUS_WORD, statusStyle } from '@/lib/labels';
+import { useReducedMotion } from '@/lib/motion';
 import { useTheme } from '@/theme/settings';
 import { radius, space, type } from '@/theme/tokens';
 
@@ -94,12 +98,29 @@ export function Chip({
   );
 }
 
+/** Thin line under the segment whose data is loading. */
+function BusyLine() {
+  const t = useTheme();
+  const reduced = useReducedMotion();
+  const [pulse] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduced) return;
+    const step = (toValue: number) =>
+      Animated.timing(pulse, { toValue, duration: 450, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== 'web' });
+    const loop = Animated.loop(Animated.sequence([step(0.25), step(1)]));
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduced]);
+  return <Animated.View style={[styles.busyLine, { backgroundColor: t.accent, opacity: pulse }]} />;
+}
+
 export function Segmented<T extends string>({
   options,
   value,
   onChange,
   label,
   fill,
+  busy,
 }: {
   options: { value: T; label: string; disabled?: boolean }[];
   value: T;
@@ -107,6 +128,8 @@ export function Segmented<T extends string>({
   label: string;
   /** Segments share the full width. */
   fill?: boolean;
+  /** The data of the selected segment is loading. */
+  busy?: boolean;
 }) {
   const t = useTheme();
   return (
@@ -119,15 +142,16 @@ export function Segmented<T extends string>({
             disabled={o.disabled}
             onPress={() => onChange(o.value)}
             accessibilityRole="button"
-            accessibilityState={{ selected: on, disabled: o.disabled }}
+            accessibilityState={{ selected: on, disabled: o.disabled, busy: on && busy }}
             hitSlop={{ top: 5, bottom: 5 }}
-            style={[styles.segment, fill && { flex: 1 }, on && { backgroundColor: t.selected }]}>
+            style={[styles.segment, fill && styles.segmentFill, on && { backgroundColor: t.selected }]}>
             <AppText
               variant="caption"
               color={o.disabled ? t.textMuted : on ? t.text : t.textSecondary}
               style={{ fontWeight: '600', fontSize: 13 }}>
               {o.label}
             </AppText>
+            {on && busy ? <BusyLine /> : null}
           </Pressable>
         );
       })}
@@ -370,6 +394,8 @@ const styles = StyleSheet.create({
   },
   segmented: { flexDirection: 'row', padding: 3, borderRadius: radius.md, gap: 2 },
   segment: { minWidth: 44, height: 34, paddingHorizontal: space.md, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segmentFill: { flex: 1, paddingHorizontal: 2 },
+  busyLine: { position: 'absolute', bottom: 3, left: space.md, right: space.md, height: 2, borderRadius: 1 },
   card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.xl, overflow: 'hidden' },
   pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
   feedTag: {

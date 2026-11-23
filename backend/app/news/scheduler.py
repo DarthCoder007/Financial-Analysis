@@ -12,6 +12,7 @@ import structlog
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.analysis.service import AnalysisService
+from app.audit.service import AuditService
 from app.core.config import Settings
 from app.digest.facts import TZ_TR
 from app.digest.service import DigestService
@@ -45,6 +46,7 @@ def build_scheduler(
     price_alerts: PriceAlertService | None = None,
     digest: DigestService | None = None,
     kap_details: KapDetailService | None = None,
+    audit: AuditService | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -145,6 +147,23 @@ def build_scheduler(
             hours=24,
             next_run_time=now + timedelta(minutes=6),
             id="digest_prune",
+        )
+    if audit is not None:
+        # After the last close (New York: 00:00-00:25 in Istanbul).
+        scheduler.add_job(
+            _safe("signal_audit", audit.run),
+            "cron",
+            hour=1,
+            minute=15,
+            timezone=TZ_TR,
+            id="signal_audit",
+        )
+        # A server that was off at night: loads nothing when every outcome is already stored.
+        scheduler.add_job(
+            _safe("signal_audit_catch_up", audit.run),
+            "date",
+            run_date=now + timedelta(seconds=150),
+            id="signal_audit_catch_up",
         )
     if radar is not None and settings.radar_enabled:
         scheduler.add_job(

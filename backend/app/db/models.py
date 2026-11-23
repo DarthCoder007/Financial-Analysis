@@ -4,7 +4,19 @@ import datetime as dt
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, Float, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UTCDateTime
@@ -124,6 +136,35 @@ class PortfolioPositionRow(Base):
     alerts_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
+class PortfolioTransactionRow(Base):
+    """What a device bought, sold or received (append-only, the newest entry can be undone).
+    The position before and after is kept: undo restores it only while it is unchanged."""
+
+    __tablename__ = "portfolio_transactions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_id: Mapped[str] = mapped_column(String(64))
+    symbol: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(8))  # buy | sell | dividend
+    executed_on: Mapped[dt.date] = mapped_column(Date)
+    currency: Mapped[str] = mapped_column(String(8))
+    quantity: Mapped[float | None] = mapped_column(Float, nullable=True)  # null: dividend
+    price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    amount: Mapped[float] = mapped_column(Float)  # quantity * price, or the dividend received
+    realized_pnl: Mapped[float | None] = mapped_column(Float, nullable=True)  # sell only
+    # Null: no position.
+    quantity_before: Mapped[float | None] = mapped_column(Float, nullable=True)
+    average_cost_before: Mapped[float | None] = mapped_column(Float, nullable=True)
+    quantity_after: Mapped[float | None] = mapped_column(Float, nullable=True)
+    average_cost_after: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+    __table_args__ = (
+        Index("ix_portfolio_transactions_lookup", "device_id", "symbol", "id"),
+        {"sqlite_autoincrement": True},  # ids order the log: never reused after an undo
+    )
+
+
 class RadarSignalRow(Base):
     """One episode of a radar setup: the row stays open while the rules still match and is closed
     (`ended_at`) when they stop. At most one open row per symbol and direction."""
@@ -140,6 +181,8 @@ class RadarSignalRow(Base):
     technical_news: Mapped[bool] = mapped_column(Boolean)
     technical: Mapped[bool] = mapped_column(Boolean)
     catalyst: Mapped[bool] = mapped_column(Boolean)
+    # The same when the signal was first seen; null in rows older than the column.
+    detected_setups: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     triggers: Mapped[list[str]] = mapped_column(JSON)
     catalysts: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
     fingerprint: Mapped[str] = mapped_column(String(64))  # what matched, incl. bar date / news ids
@@ -242,3 +285,37 @@ class AnalysisReportRow(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)
 
     __table_args__ = (Index("ix_analysis_reports_lookup", "symbol", "horizon", "generated_at"),)
+
+
+class SignalOutcomeRow(Base):
+    """What happened after a radar signal or a report (app/audit). Kept when the signal itself is
+    pruned: no foreign key."""
+
+    __tablename__ = "signal_outcomes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source: Mapped[str] = mapped_column(String(8))  # radar | report
+    source_id: Mapped[int] = mapped_column(Integer)
+    horizon: Mapped[int] = mapped_column(Integer)  # trading days
+    symbol: Mapped[str] = mapped_column(String(32))
+    market: Mapped[str] = mapped_column(String(8))
+    claim: Mapped[str] = mapped_column(String(8))  # direction or dominant scenario
+    setups: Mapped[list[str]] = mapped_column(JSON)
+    regime: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    rules_version: Mapped[str] = mapped_column(String(32))  # of the signal
+    audit_version: Mapped[str] = mapped_column(String(32))
+    signal_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    entry_date: Mapped[dt.date] = mapped_column(Date)
+    entry_close: Mapped[float] = mapped_column(Float)
+    exit_date: Mapped[dt.date] = mapped_column(Date)
+    exit_close: Mapped[float] = mapped_column(Float)
+    return_ratio: Mapped[float] = mapped_column(Float)
+    threshold: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hit: Mapped[bool] = mapped_column(Boolean)
+    evaluated_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source", "source_id", "signal_at", "horizon", name="uq_signal_outcomes_signal"
+        ),
+    )

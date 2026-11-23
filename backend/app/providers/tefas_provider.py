@@ -37,6 +37,7 @@ from app.core.errors import (
     SymbolNotFoundError,
     ValidationAppError,
 )
+from app.domain.periods import INTRADAY_INTERVALS
 from app.domain.symbols import Symbol
 from app.providers.base import PriceFrame
 from app.providers.http import request_with_retry
@@ -137,7 +138,7 @@ class TefasFundProvider:
     async def get_bars(
         self, symbol: Symbol, interval: Interval, start: date, end: date
     ) -> PriceFrame:
-        if interval is Interval.H1:
+        if interval in INTRADAY_INTERVALS:
             raise ValidationAppError(
                 "Funds publish one price per day; use interval=1d or 1wk",
                 details={"symbol": symbol.canonical, "interval": interval.value},

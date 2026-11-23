@@ -1,4 +1,4 @@
-import { quantity } from '@/lib/format';
+import { calendarDay, quantity } from '@/lib/format';
 
 /** Turns any API or network error into plain Turkish (no status codes, URLs or server text). */
 
@@ -54,6 +54,15 @@ const BY_CODE: Record<string, Problem> = {
   },
 };
 
+const BY_REASON: Record<string, Problem> = {
+  no_position: { title: 'Pozisyon yok', message: 'Temettü eklemek için önce bu varlıkta bir alış kaydedin.' },
+  future_date: { title: 'Tarih gelecekte', message: 'Bugün veya daha eski bir tarih girin.' },
+  not_latest: { title: 'Geri alınamadı', message: 'Yalnızca son alış veya satış geri alınabilir.' },
+  position_changed: { title: 'Geri alınamadı', message: 'Pozisyon bu işlemden sonra elle düzenlenmiş.' },
+  log_full: { title: 'İşlem günlüğü dolu', message: 'Yeni işlem eklenemiyor.' },
+  quantity_limit: { title: 'Adet çok büyük', message: 'Toplam adet izin verilen sınırı aşıyor.' },
+};
+
 /** Code of the API's error envelope; null for network problems. */
 export function errorCode(error: unknown): string | null {
   const code = (error as { error?: { code?: unknown } } | null | undefined)?.error?.code;
@@ -64,7 +73,7 @@ export function describeError(error: unknown): Problem {
   if (error && typeof error === 'object' && 'error' in error) {
     const body = (error as { error?: { code?: unknown; details?: unknown } }).error;
     const details = body?.details as
-      | { max_items?: unknown; list?: unknown; reason?: unknown; current_value?: unknown; symbols?: unknown }
+      | { max_items?: unknown; list?: unknown; reason?: unknown; current_value?: unknown; symbols?: unknown; available?: unknown; last_date?: unknown }
       | null
       | undefined;
     const max = details?.max_items;
@@ -81,6 +90,15 @@ export function describeError(error: unknown): Problem {
     if (details?.reason === 'no_data') {
       return { title: 'Yeterli veri yok', message: 'Bu varlık için bu alarm şu an kurulamıyor.' };
     }
+    if (details?.reason === 'insufficient_quantity') {
+      const held = typeof details.available === 'number' && details.available > 0 ? ` Elinizde ${quantity(details.available)} adet var.` : '';
+      return { title: 'Bu kadar adet yok', message: `Satış adedi elinizdekinden fazla olamaz.${held}` };
+    }
+    if (details?.reason === 'out_of_order') {
+      const last = typeof details.last_date === 'string' ? ` Son işlem tarihi ${calendarDay(details.last_date)}.` : '';
+      return { title: 'Tarih sırası', message: `Alış ve satışlar tarih sırasıyla girilir.${last}` };
+    }
+    if (typeof details?.reason === 'string' && BY_REASON[details.reason]) return BY_REASON[details.reason] ?? UNKNOWN;
     if (Array.isArray(details?.symbols)) {
       return { title: 'Yedekte geçersiz sembol var', message: `${details.symbols.slice(0, 5).join(', ')}. Hiçbir kayıt değiştirilmedi.` };
     }

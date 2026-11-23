@@ -6,17 +6,19 @@ import type { RadarSetup } from '@/api/client';
 import { useRadar } from '@/api/hooks';
 import { RadarCard } from '@/components/RadarCard';
 import { DisclaimerLine, LargeHeader, Screen } from '@/components/Screen';
+import { Scorecard } from '@/components/Scorecard';
 import { RadarSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, Chip, IconButton, QueryNotice } from '@/components/ui';
 import { relativeTime } from '@/lib/format';
+import { SETUP_WORD } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
 const FILTERS: { value: RadarSetup | undefined; label: string }[] = [
   { value: undefined, label: 'Tümü' },
-  { value: 'technical_news', label: 'Teknik + Haber' },
-  { value: 'technical', label: 'Teknik Kırılım' },
-  { value: 'catalyst', label: 'KAP/Haber' },
+  { value: 'technical_news', label: SETUP_WORD.technical_news },
+  { value: 'technical', label: SETUP_WORD.technical },
+  { value: 'catalyst', label: SETUP_WORD.catalyst },
 ];
 
 export default function RadarScreen() {
@@ -49,7 +51,12 @@ export default function RadarScreen() {
         refreshControl={
           <RefreshControl refreshing={radar.isRefetching && !radar.isPlaceholderData} onRefresh={() => void radar.refetch()} tintColor={t.textSecondary} />
         }
-        ListHeaderComponent={radar.error ? <QueryNotice query={radar} /> : undefined}
+        ListHeaderComponent={
+          <View style={{ gap: space.md }}>
+            {radar.error ? <QueryNotice query={radar} /> : null}
+            <Scorecard />
+          </View>
+        }
         ListEmptyComponent={
           radar.isPending ? (
             <RadarSkeleton />

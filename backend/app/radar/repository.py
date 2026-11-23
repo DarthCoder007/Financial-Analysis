@@ -22,6 +22,7 @@ from app.radar.summaries import PROMPT_VERSION, SummaryRequest, render_context, 
 REOPEN_WINDOW = timedelta(days=3)
 STORED_CATALYSTS = 3
 SUMMARY_ATTEMPTS = 2
+SETUPS = ("technical_news", "technical", "catalyst")  # flag columns
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,6 +213,7 @@ def _new_row(ev: Evaluation, c: Candidate, now: datetime) -> RadarSignalRow:
         priority=c.priority,
     )
     _fill(row, ev, c)
+    row.detected_setups = [s for s in SETUPS if getattr(row, s)]
     return row
 
 

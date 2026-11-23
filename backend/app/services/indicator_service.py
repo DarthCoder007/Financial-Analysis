@@ -15,7 +15,7 @@ from app.domain.indicators.spec import (
     parse_indicator_set,
     warmup_bars,
 )
-from app.domain.periods import fetch_start, range_start, validate_interval_range
+from app.domain.periods import fetch_start, validate_interval_range, visible_bars
 from app.domain.symbols import Symbol
 from app.schemas.common import Interval, Range
 from app.schemas.indicators import (
@@ -31,7 +31,7 @@ from app.schemas.indicators import (
     MacdSeries,
     ValuePoint,
 )
-from app.services.price_service import PriceService, price_decimals, provenance, trim_to_range
+from app.services.price_service import PriceService, price_decimals, provenance
 
 INDICATOR_DECIMALS = 6
 
@@ -102,10 +102,9 @@ class IndicatorService:
             symbol, interval, fetch_start(today, interval, range_, warmup), today
         )
         full = frame.bars
-        visible_start = range_start(today, range_)
-        visible = trim_to_range(full, visible_start)
+        visible = visible_bars(full, today, range_)
 
-        series = [_to_series(s, trim_to_range(compute(full, s), visible_start)) for s in specs]
+        series = [_to_series(s, visible_bars(compute(full, s), today, range_)) for s in specs]
         snap = {
             k: (None if v is None else round(v, INDICATOR_DECIMALS))
             for k, v in snapshot(full).items()

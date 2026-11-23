@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import type { FxRate, Portfolio, PortfolioPosition, PortfolioTotal } from '@/api/client';
-import { usePortfolio } from '@/api/hooks';
+import { usePortfolio, useTransactions } from '@/api/hooks';
 import { amount, calendarDay, codeOf, displayName, nf, pct, quantity, signedAmount, unitCost } from '@/lib/format';
 import { directionColors, RADAR_ICON, RADAR_WORD, signDirection } from '@/lib/labels';
 import { type BalanceCurrency, useSettings, useTheme } from '@/theme/settings';
@@ -44,7 +44,7 @@ function PositionRow({ position }: { position: PortfolioPosition }) {
   ];
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/asset/[symbol]', params: { symbol } })}
+      onPress={() => router.push({ pathname: '/holding', params: { symbol } })}
       accessibilityRole="button"
       accessibilityLabel={label.filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.row, { borderBottomColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
@@ -193,6 +193,46 @@ function Summary({ data }: { data: Portfolio }) {
   );
 }
 
+/** Realised results, and the assets that were sold completely: their log would be out of reach otherwise. */
+function Realized({ held }: { held: ReadonlySet<string> }) {
+  const t = useTheme();
+  const { data: log } = useTransactions();
+  if (!log?.count) return null;
+  const closed = [...new Set(log.transactions.map((x) => x.symbol))].filter((s) => !held.has(s)).sort();
+  return (
+    <View style={{ gap: space.sm }}>
+      <AppText variant="caption" tone="muted">
+        Gerçekleşen
+      </AppText>
+      {log.totals.map((total) => (
+        <View key={total.currency} style={styles.part}>
+          <AppText variant="callout" numeric color={directionColors(t, signDirection(total.realized_pnl))[1]} style={{ flexGrow: 1, fontWeight: '600' }}>
+            {signedAmount(total.realized_pnl, total.currency)}
+          </AppText>
+          <AppText variant="footnote" tone="secondary" numeric>
+            {`Temettü ${amount(total.dividends, total.currency)}`}
+          </AppText>
+        </View>
+      ))}
+      {closed.map((symbol) => (
+        <Pressable
+          key={symbol}
+          onPress={() => router.push({ pathname: '/holding', params: { symbol } })}
+          accessibilityRole="button"
+          accessibilityLabel={`${codeOf(symbol)}, kapanan pozisyon, işlemleri gör`}
+          style={({ pressed }) => [styles.closed, { borderTopColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
+          <AppText variant="callout" style={{ flex: 1, fontWeight: '600' }}>
+            {codeOf(symbol)}
+          </AppText>
+          <AppText variant="footnote" tone="muted">
+            Kapanan pozisyon
+          </AppText>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function PortfolioView() {
   const t = useTheme();
   const portfolio = usePortfolio();
@@ -230,12 +270,15 @@ export function PortfolioView() {
         )
       }
       ListFooterComponent={
-        positions.length ? (
-          <View style={{ marginTop: space.lg }}>
-            <AppText variant="caption" tone="muted">
-              Hisse fiyatları 15 dk gecikmeli olabilir. Komisyon, vergi ve temettü hesaba katılmaz; bölünme sonrası maliyeti siz
-              güncelleyin.
-            </AppText>
+        data ? (
+          <View style={{ gap: space.lg, paddingTop: positions.length ? space.lg : 0 }}>
+            <Realized held={new Set(positions.map((p) => p.symbol))} />
+            {positions.length ? (
+              <AppText variant="caption" tone="muted">
+                Hisse fiyatları 15 dk gecikmeli olabilir. Kâr/zarar açık pozisyonlar içindir; satış ve temettüleri görmek için varlığa
+                dokunun. Komisyon ve vergi hesaba katılmaz; bölünme sonrası maliyeti siz güncelleyin.
+              </AppText>
+            ) : null}
           </View>
         ) : undefined
       }
@@ -248,6 +291,7 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   totalHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
+  closed: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth },
   part: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.md },
   partValues: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm },
 });

@@ -5,14 +5,15 @@ import { radius, space } from '@/theme/tokens';
 
 import { AppText } from './ui';
 
-/** Labelled number field with its unit. */
-export function Field({ label, value, onChange, placeholder, suffix, autoFocus }: {
+/** Labelled field for a number (with its unit) or a date. */
+export function Field({ label, value, onChange, placeholder, suffix, autoFocus, keyboard = 'decimal-pad' }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
   suffix?: string;
   autoFocus?: boolean;
+  keyboard?: 'decimal-pad' | 'numbers-and-punctuation';
 }) {
   const t = useTheme();
   return (
@@ -27,8 +28,8 @@ export function Field({ label, value, onChange, placeholder, suffix, autoFocus }
           placeholder={placeholder}
           placeholderTextColor={t.textMuted}
           accessibilityLabel={label}
-          keyboardType="decimal-pad"
-          inputMode="decimal"
+          keyboardType={keyboard}
+          inputMode={keyboard === 'decimal-pad' ? 'decimal' : undefined}
           autoCorrect={false}
           autoFocus={autoFocus}
           maxLength={24}

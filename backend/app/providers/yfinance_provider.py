@@ -24,13 +24,20 @@ from app.core.errors import (
     RateLimitedError,
     SymbolNotFoundError,
 )
+from app.domain.periods import INTRADAY_INTERVALS
 from app.domain.symbols import Symbol
 from app.providers.base import CURRENCY, OHLCV_COLUMNS, TIMEZONE, PriceFrame
 from app.schemas.common import Interval, Market
 
 log = structlog.get_logger(__name__)
 
-_YF_INTERVAL: dict[Interval, str] = {Interval.H1: "1h", Interval.D1: "1d", Interval.W1: "1wk"}
+_YF_INTERVAL: dict[Interval, str] = {
+    Interval.M5: "5m",  # at most 60 days back
+    Interval.M15: "15m",
+    Interval.H1: "1h",
+    Interval.D1: "1d",
+    Interval.W1: "1wk",
+}
 # Yahoo serves BIST with a 15-minute delay. US quotes are usually near real time, but the feed
 # is unofficial, so it is never reported as real time.
 _DELAY_MINUTES: dict[Market, int] = {Market.BIST: 15, Market.NASDAQ: 0, Market.NYSE: 0}
@@ -150,7 +157,7 @@ def _normalize(raw: pd.DataFrame, interval: Interval) -> pd.DataFrame:
     df = df.dropna(subset=["open", "high", "low", "close"])
 
     idx = pd.DatetimeIndex(df.index)
-    if interval is Interval.H1:
+    if interval in INTRADAY_INTERVALS:
         idx = idx.tz_convert("UTC") if idx.tz is not None else idx.tz_localize("UTC")
     else:
         # Session date in exchange-local time, stamped at 00:00 UTC (stable across timezones).

@@ -135,6 +135,19 @@ async def test_twelve_data_hourly_bars_are_utc_instants(
     ]
 
 
+@pytest.mark.parametrize(("interval", "name"), [(Interval.M5, "5min"), (Interval.M15, "15min")])
+async def test_twelve_data_minute_bars(
+    http: httpx.AsyncClient, mono: Monotonic, interval: Interval, name: str
+) -> None:
+    with respx.mock as router:
+        route = router.get(f"{TWELVE}/time_series").respond(
+            json=_td([_td_bar("2026-11-20 14:30:00"), _td_bar("2026-11-20 14:45:00")])
+        )
+        frame = await _twelve(http, mono).get_bars(AAPL, interval, START, END)
+    assert route.calls.last.request.url.params["interval"] == name
+    assert frame.bars.index[-1].isoformat() == "2026-11-20T14:45:00+00:00"
+
+
 async def test_weekly_bars_are_aggregated_on_mondays(
     http: httpx.AsyncClient, mono: Monotonic
 ) -> None:
@@ -392,6 +405,12 @@ async def test_eodhd_name_lookup(http: httpx.AsyncClient, mono: Monotonic) -> No
         router.get(f"{EODHD}/search/MU").respond(json=found)
         frame = await _eodhd(http, mono).get_bars(MU, Interval.D1, START, END)
     assert frame.name == "Micron Technology Inc"
+
+
+def test_eodhd_has_no_intraday_chart(http: httpx.AsyncClient, mono: Monotonic) -> None:
+    provider = _eodhd(http, mono)
+    supported = [i for i in Interval if provider.supports(AAPL, i)]
+    assert supported == [Interval.H1, Interval.D1, Interval.W1]
 
 
 def test_eodhd_tickers(http: httpx.AsyncClient, mono: Monotonic) -> None:

@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { $api, type AnalysisReport, type KapAlert, type PortfolioPosition, type PriceInterval, type PriceRange } from '@/api/client';
+import { $api, type AnalysisReport, type KapAlert, type PortfolioPosition, type PriceInterval, type PriceRange, type PriceSeries } from '@/api/client';
 import { describeError } from '@/api/errors';
 import {
   useAddToWatchlist,
@@ -25,9 +25,11 @@ import { BenchmarkCard } from '@/components/BenchmarkCard';
 import { ScoreBar, ShareBar } from '@/components/charts';
 import { FundamentalsPanel } from '@/components/FundamentalsPanel';
 import { FundProfilePanel } from '@/components/FundProfilePanel';
+import { Crossfade } from '@/components/Crossfade';
 import { Icon } from '@/components/Icon';
 import { MacdPanel, RsiPanel } from '@/components/IndicatorPanels';
-import { type ChartKind, PriceChart } from '@/components/PriceChart';
+import { NearTermRow } from '@/components/NearTerm';
+import { type ChartKind, PriceChart, SessionLegend, type SessionLines } from '@/components/PriceChart';
 import { RadarCard } from '@/components/RadarCard';
 import { Disclaimer, Screen } from '@/components/Screen';
 import { ChartSkeleton, PriceSkeleton } from '@/components/Skeleton';
@@ -35,6 +37,7 @@ import { AppText, Card, Collapsible, Dot, FeedTag, IconButton, Notice, Pill, Pri
 import { useChartView } from '@/components/useChartView';
 import {
   amount,
+  calendarDay,
   codeOf,
   displayName,
   marketOf,
@@ -44,6 +47,8 @@ import {
   priceDecimals,
   quantity,
   relativeTime,
+  sessionDayTime,
+  sessionTime,
   shortDate,
   signed,
   signedAmount,
@@ -64,16 +69,30 @@ import { useSettings, useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
 const RANGES: { value: PriceRange; label: string }[] = [
+  { value: '1d', label: '1G' },
+  { value: '1wk', label: '1H' },
   { value: '1mo', label: '1A' },
   { value: '3mo', label: '3A' },
   { value: '6mo', label: '6A' },
   { value: '1y', label: '1Y' },
-  { value: '5y', label: '5Y' },
 ];
-
-/** Daily candles are unreadable beyond ~6 months on a phone, so longer ranges use weekly bars. */
-const WEEKLY_CANDLES: readonly PriceRange[] = ['1y', '5y'];
+/** A fund has one price per day. */
+const FUND_RANGES = RANGES.filter((r) => r.value !== '1d');
+const BAR_WORD: Record<PriceInterval, string> = {
+  '5m': '5 dakikalık',
+  '15m': '15 dakikalık',
+  '1h': 'Saatlik',
+  '1d': 'Günlük',
+  '1wk': 'Haftalık',
+};
 const CHART_HEIGHT = 220;
+
+/** Daily candles are unreadable beyond ~6 months on a phone, so a year uses weekly ones. */
+function intervalOf(range: PriceRange, kind: ChartKind, fund: boolean): PriceInterval {
+  if (range === '1d') return '5m';
+  if (range === '1wk') return fund ? '1d' : '1h';
+  return range === '1y' && kind === 'candle' ? '1wk' : '1d';
+}
 
 type Section = 'scenarios' | 'scores' | 'technical' | 'risks' | 'drivers' | 'catalysts';
 
@@ -90,11 +109,13 @@ function AnalysisBody({
   open,
   toggle,
   technical,
+  intraday,
 }: {
   report: AnalysisReport;
   open: Section | null;
   toggle: (s: Section) => void;
   technical: React.ReactNode;
+  intraday: PriceSeries | undefined;
 }) {
   const t = useTheme();
   const narrow = useWindowDimensions().width < NARROW;
@@ -144,6 +165,7 @@ function AnalysisBody({
             </View>
           ))}
         </View>
+        <NearTermRow series={intraday} />
         <InvalidationBox report={report} />
       </View>
       <AppText variant="body">{report.summary}</AppText>
@@ -297,9 +319,13 @@ function PositionCard({ position }: { position: PortfolioPosition }) {
         <AppText variant="headline" style={{ flex: 1 }}>
           Pozisyonunuz
         </AppText>
-        <Pressable onPress={() => editPosition(position.symbol)} accessibilityRole="button" accessibilityLabel="Pozisyonu düzenle" style={styles.textButton}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/holding', params: { symbol: position.symbol } })}
+          accessibilityRole="button"
+          accessibilityLabel="Pozisyonun işlemleri"
+          style={styles.textButton}>
           <AppText variant="callout" tone="secondary" style={{ fontWeight: '600' }}>
-            Düzenle
+            İşlemler
           </AppText>
         </Pressable>
       </View>
@@ -327,6 +353,14 @@ function PositionCard({ position }: { position: PortfolioPosition }) {
   );
 }
 
+function NoIntraday() {
+  return (
+    <AppText variant="footnote" tone="muted">
+      1G görünümünde gösterilmez. 1H veya daha uzun bir aralık seçin.
+    </AppText>
+  );
+}
+
 function PanelState({ state }: { state: string }) {
   const t = useTheme();
   return state === 'loading' ? (
@@ -345,7 +379,7 @@ export default function AssetScreen() {
   const market = marketOf(symbol);
   const code = codeOf(symbol);
 
-  const [range, setRange] = useState<PriceRange>('3mo');
+  const [selected, setRange] = useState<PriceRange>('3mo');
   const [panels, setPanels] = useState({ rsi: false, macd: false, fundamentals: false, fund: false });
   const [open, setOpen] = useState<Section | null>(null);
   const [requested, setRequested] = useState(false);
@@ -357,16 +391,29 @@ export default function AssetScreen() {
   const remover = useRemoveFromWatchlist();
   const invalidateWatchlist = useInvalidateWatchlist();
 
-  const prices = usePrices(symbol, range);
-  const isNav = prices.data?.provenance.price_kind === 'nav' || market === 'TEFAS';
+  // The header compares daily closes whatever the chart shows, so it keeps its own month of them.
+  const isFund = market === 'TEFAS';
+  const range: PriceRange = isFund && selected === '1d' ? '1mo' : selected;
+  const prices = usePrices(symbol, '1mo', '1d', { poll: range !== '1d' });
+  const isNav = prices.data?.provenance.price_kind === 'nav' || isFund;
   const { chart, setChart } = useSettings();
-  const kind: ChartKind = isNav ? 'line' : chart; // a fund has one price per day: no candles
-  const interval: PriceInterval = kind === 'candle' && WEEKLY_CANDLES.includes(range) ? '1wk' : '1d';
-  const weekly = usePrices(symbol, range, '1wk', interval === '1wk');
-  const series = interval === '1wk' ? weekly : prices;
-  const bars = useMemo(() => series.data?.bars ?? [], [series.data]);
-  const view = useChartView(bars, `${symbol}|${range}|${interval}`);
+  const kind: ChartKind = isNav ? 'line' : chart;
+  const interval = intervalOf(range, kind, isNav);
+  const series = usePrices(symbol, range, interval);
+  const yearly = usePrices(symbol, range, '1d', { enabled: interval === '1wk' });
+  // While the next range loads, the bars of the last one stay: labels follow what is on screen.
+  const shown = series.data;
+  const shownRange = shown?.range ?? range;
+  const shownInterval = shown?.interval ?? interval;
+  const session = shown?.intraday ?? null;
+  const bars = useMemo(() => shown?.bars ?? [], [shown]);
+  const seriesKey = `${symbol}|${shownRange}|${shownInterval}`;
+  const view = useChartView(bars, seriesKey);
   const { scrub } = view.control;
+  const sessionLines = useMemo<SessionLines | undefined>(
+    () => (session ? { previousClose: session.previous_close, vwap: session.intraday_vwap } : undefined),
+    [session],
+  );
 
   // A cached brief on the watchlist means the server already has the report: load it right away.
   const hasBrief = !!entry?.analysis;
@@ -399,7 +446,8 @@ export default function AssetScreen() {
   }, [analysis.isSuccess]);
 
   const disclaimer = $api.useQuery('get', '/api/v1/meta/disclaimer', { params: { query: { lang: 'tr' } } }, { staleTime: Infinity });
-  const indicators = useIndicators(symbol, range, interval, panels.rsi || panels.macd);
+  const intraday = usePrices(symbol, '1d', '5m', { enabled: !isFund && (range === '1d' || !!report), poll: range === '1d' });
+  const indicators = useIndicators(symbol, range, interval, range !== '1d' && (panels.rsi || panels.macd));
 
   const indicatorMaps = useMemo(() => {
     const rsi = new Map<string, number | null>();
@@ -420,16 +468,33 @@ export default function AssetScreen() {
     };
   }, [indicatorMaps, view.bars]);
 
-  // The header always compares daily closes, whatever the candles show.
   const daily = prices.data?.bars ?? [];
   const last = daily[daily.length - 1];
   const prev = daily[daily.length - 2];
-  const focus = scrub !== null ? (view.bars[scrub] ?? last) : last;
+  // The daily bar of a session can appear hours after its hourly ones.
+  const newest = bars[bars.length - 1];
+  const ahead = shownInterval === '1h' && newest && last && newest.t.slice(0, 10) > last.t.slice(0, 10) ? newest : undefined;
+  const focus = scrub !== null ? (view.bars[scrub] ?? last) : (ahead ?? last);
+  const headline = session && scrub === null ? session.last_price : focus?.c;
   // Readouts follow the finger, otherwise the newest bar (even when it is zoomed out of view).
-  const candle = scrub !== null ? view.bars[scrub] : bars[bars.length - 1];
-  const dayChange = last && prev ? last.c / prev.c - 1 : null;
-  const first = daily[0];
-  const rangeChange = first && focus ? focus.c / first.c - 1 : null;
+  const candle = scrub !== null ? view.bars[scrub] : newest;
+  const dayChange =
+    session ? session.change
+    : last && ahead ? ahead.c / last.c - 1
+    : last && prev ? last.c / prev.c - 1
+    : null;
+  const first = bars[0];
+  // A week and a session start from the close before them, longer ranges from their first close.
+  const before = first && shownRange === '1wk' ? daily.filter((b) => b.t.slice(0, 10) < first.t.slice(0, 10)).at(-1) : undefined;
+  const base = session
+    ? session.previous_close
+    : (before?.c ?? (shownInterval === '1wk' ? yearly.data?.bars[0]?.c : undefined) ?? first?.c ?? null);
+  const rangeChange = base && headline !== undefined ? headline / base - 1 : null;
+  const rangeLabel = RANGES.find((r) => r.value === shownRange)?.label ?? '';
+  const barTime = (t: string) =>
+    shownRange === '1d' ? sessionTime(t)
+    : shownInterval === '1h' ? sessionDayTime(t)
+    : `${shortDate(t)}${shownInterval === '1wk' ? ' haftası' : ''}`;
   const currency = prices.data?.currency ?? null;
   const name = displayName(prices.data?.name ?? entry?.name, code);
   const [, dayColor] = directionColors(t, signDirection(scrub !== null ? rangeChange : dayChange));
@@ -442,12 +507,13 @@ export default function AssetScreen() {
       ...resistance.map((value) => ({ value, kind: 'resistance' as const })),
     ];
   }, [open, report]);
-  const weeklyLabel = interval === '1wk' ? ' · haftalık' : '';
+  const weeklyLabel = interval === '1wk' ? ' · haftalık' : interval === '1h' ? ' · saatlik' : '';
   const rsiNow = candle ? (indicatorMaps.rsi.get(candle.t) ?? null) : null;
   const macdNow = candle ? indicatorMaps.macd.get(candle.t) : undefined;
   const macdDecimals = isNav ? 5 : 2;
   const panelState = indicators.error ? describeError(indicators.error).message : indicators.isFetching && !indicators.data ? 'loading' : null;
   const price = (v: number) => nf(v, priceDecimals(market, v));
+  const axisLabel = (bar: { t: string } | undefined) => (bar ? barTime(bar.t).replace(' haftası', '') : '');
 
   const technical = report ? (
     <View style={{ gap: space.md }}>
@@ -498,28 +564,43 @@ export default function AssetScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxxl }} scrollEnabled={!view.interacting}>
-        <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, gap: 4 }}>
-          {prices.isPending ? (
-            <PriceSkeleton />
-          ) : !prices.data ? null : (
-            <>
-              <AppText variant="price" numeric>
-                {money(focus?.c, currency, market)}
-              </AppText>
-              <AppText variant="callout" numeric color={dayColor}>
-                {scrub !== null && focus
-                  ? `${pct(rangeChange)} · ${shortDate(focus.t)}${interval === '1wk' ? ' haftası' : ''}`
-                  : `${pct(dayChange)} günlük · ${pct(rangeChange)} ${RANGES.find((r) => r.value === range)?.label}`}
-              </AppText>
-              <View style={styles.feed}>
-                <FeedTag provenance={prices.data.provenance} />
-                {last ? (
-                  <AppText variant="caption" tone="muted">
-                    {shortDate(last.t)}
-                  </AppText>
-                ) : null}
-              </View>
-            </>
+        <View style={styles.top}>
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            {prices.isPending ? (
+              <PriceSkeleton />
+            ) : !prices.data ? null : (
+              <>
+                <AppText variant="price" numeric>
+                  {money(headline, currency, market)}
+                </AppText>
+                <AppText variant="callout" numeric color={dayColor}>
+                  {scrub !== null && focus
+                    ? `${pct(rangeChange)} · ${barTime(focus.t)}`
+                    : session
+                      ? `${pct(dayChange)} önceki kapanışa göre`
+                      : `${pct(dayChange)} günlük · ${pct(rangeChange)} ${rangeLabel}`}
+                </AppText>
+                <View style={styles.feed}>
+                  <FeedTag provenance={session && shown ? shown.provenance : prices.data.provenance} />
+                  {session ? (
+                    <AppText variant="caption" tone="muted" numeric>
+                      {calendarDay(session.session_date)}
+                    </AppText>
+                  ) : last ? (
+                    <AppText variant="caption" tone="muted" numeric>
+                      {shortDate((ahead ?? last).t)}
+                    </AppText>
+                  ) : null}
+                </View>
+              </>
+            )}
+          </View>
+          {isNav ? null : (
+            <IconButton
+              icon={kind === 'candle' ? 'chart' : 'candles'}
+              label={kind === 'candle' ? 'Çizgi grafiğe geç' : 'Mum grafiğe geç'}
+              onPress={() => setChart(kind === 'candle' ? 'line' : 'candle')}
+            />
           )}
         </View>
         {prices.error ? (
@@ -562,60 +643,66 @@ export default function AssetScreen() {
                 : null}
             </View>
           ) : null}
-          {view.bars.length ? (
-            <PriceChart
-              bars={view.bars}
-              kind={kind}
-              height={CHART_HEIGHT}
-              levels={levels}
-              control={view.control}
-              accessibilityLabel={`${code} ${kind === 'candle' ? 'mum' : 'çizgi'} grafiği, ${RANGES.find((r) => r.value === range)?.label}${weeklyLabel}`}
-            />
-          ) : (
-            <View style={styles.chartState}>
-              {series.error && !prices.error ? (
-                <QueryNotice query={series} />
-              ) : series.isFetching ? (
-                <ChartSkeleton height={CHART_HEIGHT} />
-              ) : null}
-            </View>
-          )}
-          <View style={styles.axis}>
-            <AppText variant="caption" tone="muted" numeric>
-              {view.bars[0] ? shortDate(view.bars[0].t) : ''}
-            </AppText>
-            {view.zoomed ? (
-              <Pressable onPress={view.reset} accessibilityRole="button" accessibilityLabel="Yakınlaştırmayı sıfırla" hitSlop={14}>
-                <AppText variant="caption" tone="secondary">
-                  Tümünü göster
-                </AppText>
-              </Pressable>
-            ) : weeklyLabel ? (
-              <AppText variant="caption" tone="muted">
-                Haftalık mum
-              </AppText>
-            ) : null}
-            <AppText variant="caption" tone="muted" numeric>
-              {view.bars.length ? shortDate(view.bars[view.bars.length - 1]?.t ?? '') : ''}
-            </AppText>
-          </View>
-          <View style={styles.controls}>
-            <Segmented label="Zaman aralığı" options={RANGES} value={range} onChange={setRange} />
-            {isNav ? null : (
-              <IconButton
-                icon={kind === 'candle' ? 'chart' : 'candles'}
-                label={kind === 'candle' ? 'Çizgi grafiğe geç' : 'Mum grafiğe geç'}
-                onPress={() => setChart(kind === 'candle' ? 'line' : 'candle')}
+          <Crossfade id={view.bars.length ? `${seriesKey}|${kind}` : 'state'} height={CHART_HEIGHT}>
+            {view.bars.length ? (
+              <PriceChart
+                bars={view.bars}
+                kind={kind}
+                height={CHART_HEIGHT}
+                levels={levels}
+                session={sessionLines}
+                control={view.control}
+                accessibilityLabel={`${code} ${kind === 'candle' ? 'mum' : 'çizgi'} grafiği, ${rangeLabel}, ${BAR_WORD[shownInterval].toLowerCase()}`}
               />
+            ) : (
+              <View style={styles.chartState}>
+                {series.error && !prices.error ? (
+                  <QueryNotice query={series} />
+                ) : series.isFetching ? (
+                  <ChartSkeleton height={CHART_HEIGHT} />
+                ) : null}
+              </View>
             )}
+          </Crossfade>
+          <View>
+            <View style={styles.axis}>
+              <AppText variant="caption" tone="muted" numeric>
+                {axisLabel(view.bars[0])}
+              </AppText>
+              {view.zoomed ? (
+                <Pressable onPress={view.reset} accessibilityRole="button" accessibilityLabel="Yakınlaştırmayı sıfırla" hitSlop={14}>
+                  <AppText variant="caption" tone="secondary">
+                    Tümünü göster
+                  </AppText>
+                </Pressable>
+              ) : shown ? (
+                <AppText variant="caption" tone="muted">
+                  {BAR_WORD[shownInterval]}
+                </AppText>
+              ) : null}
+              <AppText variant="caption" tone="muted" numeric>
+                {axisLabel(view.bars[view.bars.length - 1])}
+              </AppText>
+            </View>
+            <View style={styles.caption}>{sessionLines ? <SessionLegend session={sessionLines} format={price} /> : null}</View>
           </View>
+          <Segmented
+            label="Zaman aralığı"
+            options={isFund ? FUND_RANGES : RANGES}
+            value={range}
+            onChange={setRange}
+            fill
+            busy={series.isFetching && (series.isPlaceholderData || !shown)}
+          />
           <View>
             <Collapsible
               title="RSI"
               hint={panels.rsi && rsiNow !== null ? `${nf(rsiNow, 1)} · ${rsiZone(rsiNow)}${weeklyLabel}` : `Aşırı alım / satım · 14${weeklyLabel}`}
               open={panels.rsi}
               onToggle={() => setPanels((p) => ({ ...p, rsi: !p.rsi }))}>
-              {panelState === null ? (
+              {range === '1d' ? (
+                <NoIntraday />
+              ) : panelState === null ? (
                 <>
                   <RsiPanel values={aligned.rsi} control={view.control} />
                   <AppText variant="caption" tone="muted">
@@ -635,7 +722,9 @@ export default function AssetScreen() {
               }
               open={panels.macd}
               onToggle={() => setPanels((p) => ({ ...p, macd: !p.macd }))}>
-              {panelState === null ? (
+              {range === '1d' ? (
+                <NoIntraday />
+              ) : panelState === null ? (
                 <>
                   <MacdPanel macd={aligned.macd} signal={aligned.signal} hist={aligned.hist} control={view.control} />
                   <AppText variant="caption" tone="muted">
@@ -702,7 +791,7 @@ export default function AssetScreen() {
           ))}
           <Card daisy style={{ gap: space.xl }}>
             {report ? (
-              <AnalysisBody report={report} open={open} toggle={(s) => setOpen((cur) => (cur === s ? null : s))} technical={technical} />
+              <AnalysisBody report={report} open={open} toggle={(s) => setOpen((cur) => (cur === s ? null : s))} technical={technical} intraday={intraday.data} />
             ) : analysis.isFetching ? (
               <AnalysisProgress fund={market === 'TEFAS'} />
             ) : (
@@ -749,5 +838,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
   },
-  controls: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.sm },
+  top: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: space.xl, paddingRight: space.md, paddingTop: space.md, gap: space.sm },
+  caption: { minHeight: 16, marginTop: space.xs, justifyContent: 'center' },
 });

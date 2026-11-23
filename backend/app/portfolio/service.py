@@ -81,18 +81,7 @@ class PortfolioService:
         )
 
     async def put(self, device_id: str, symbol: Symbol, body: PositionInput) -> Portfolio:
-        existing = {r.symbol for r in await self._repo.list_positions(device_id)}
-        if symbol.canonical not in existing:
-            if len(existing) >= self._max_items:
-                raise ValidationAppError(
-                    f"Portfolio is full ({self._max_items} items)",
-                    details={"max_items": self._max_items, "list": "portfolio"},
-                )
-            try:  # 404 SYMBOL_NOT_FOUND / 422 before storing
-                async with asyncio.timeout(ADD_BUDGET_SECONDS):
-                    await self._prices.get_recent(symbol)
-            except TimeoutError:
-                raise ProviderUnavailableError("Price provider is too slow") from None
+        await self.ensure_can_add(device_id, symbol)
         await self._repo.put(
             device_id,
             symbol.canonical,
@@ -100,8 +89,32 @@ class PortfolioService:
             average_cost=body.average_cost,
             at=self._clock(),
         )
-        self._news.track(symbol)
+        self.follow(symbol)
         return await self.get(device_id)
+
+    async def ensure_can_add(self, device_id: str, symbol: Symbol) -> None:
+        """A new position needs room and prices (404 SYMBOL_NOT_FOUND / 422 otherwise)."""
+        existing = {r.symbol for r in await self._repo.list_positions(device_id)}
+        if symbol.canonical in existing:
+            return
+        if len(existing) >= self._max_items:
+            raise ValidationAppError(
+                f"Portfolio is full ({self._max_items} items)",
+                details={"max_items": self._max_items, "list": "portfolio"},
+            )
+        try:
+            async with asyncio.timeout(ADD_BUDGET_SECONDS):
+                await self._prices.get_recent(symbol)
+        except TimeoutError:
+            raise ProviderUnavailableError("Price provider is too slow") from None
+
+    async def currency(self, symbol: Symbol) -> str:
+        """Of the asset's prices; of its market when they are unavailable."""
+        quote = (await self._quotes.load([symbol]))[symbol.canonical].quote
+        return quote.currency if quote else CURRENCY[symbol.market]
+
+    def follow(self, symbol: Symbol) -> None:
+        self._news.track(symbol)
 
     async def remove(self, device_id: str, symbol: Symbol) -> Portfolio:
         await self._repo.remove(device_id, symbol.canonical)  # idempotent

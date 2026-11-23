@@ -12,7 +12,10 @@ import {
   type PriceAlertList,
   type PriceInterval,
   type PriceRange,
+  type PriceSeries,
   type RadarSetup,
+  type TransactionInput,
+  type TransactionLog,
   type Watchlist,
   type WatchlistEntry,
 } from './client';
@@ -115,6 +118,7 @@ function useStorePortfolio() {
     await qc.cancelQueries({ queryKey: PORTFOLIO_KEY }); // see useStoreWatchlist
     qc.setQueriesData({ queryKey: PORTFOLIO_KEY }, data);
     void qc.invalidateQueries({ queryKey: RADAR_KEY }); // "in your portfolio" marks and the banner
+    void qc.invalidateQueries({ queryKey: TRANSACTIONS_KEY }); // an edit decides what can be undone
   };
 }
 
@@ -168,6 +172,56 @@ export function useMarkAlertsSeen() {
   });
   return (symbol: string, until: string) =>
     deviceId && m.mutate({ params: { path: { symbol }, header: { 'X-Device-Id': deviceId } }, body: { until } });
+}
+
+const TRANSACTIONS_KEY = ['get', '/api/v1/portfolio/transactions'] as const;
+
+/** Log of one asset, or of all of them. */
+export function useTransactions(symbol?: string) {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/portfolio/transactions',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' }, query: { symbol, limit: 1000 } } },
+    { enabled: !!deviceId && symbol !== '', staleTime: 60_000 },
+  );
+}
+
+/** The position changes with the log: the portfolio is loaded again before the write counts as done. */
+function useStoreTransactions() {
+  const qc = useQueryClient();
+  return async (data: TransactionLog) => {
+    await qc.cancelQueries({ queryKey: TRANSACTIONS_KEY });
+    qc.setQueriesData<TransactionLog>({ queryKey: TRANSACTIONS_KEY }, (old) => (old?.symbol === data.symbol ? data : old));
+    void qc.invalidateQueries({
+      queryKey: TRANSACTIONS_KEY,
+      predicate: (q) => (q.state.data as TransactionLog | undefined)?.symbol === null, // the log of all assets
+    });
+    void qc.invalidateQueries({ queryKey: RADAR_KEY });
+    await qc.invalidateQueries({ queryKey: PORTFOLIO_KEY });
+  };
+}
+
+export function useAddTransaction() {
+  const deviceId = useDeviceId();
+  const store = useStoreTransactions();
+  const m = $api.useMutation('post', '/api/v1/portfolio/transactions', { onSuccess: store, scope: PORTFOLIO_WRITES });
+  return {
+    ...m,
+    add: (body: TransactionInput, onDone: () => void) =>
+      deviceId && m.mutate({ body, params: { header: { 'X-Device-Id': deviceId } } }, { onSuccess: onDone }),
+  };
+}
+
+export function useUndoTransaction() {
+  const deviceId = useDeviceId();
+  const store = useStoreTransactions();
+  const m = $api.useMutation('delete', '/api/v1/portfolio/transactions/{transaction_id}', { onSuccess: store, scope: PORTFOLIO_WRITES });
+  return {
+    ...m,
+    undo: (id: number) =>
+      deviceId && m.mutate({ params: { path: { transaction_id: id }, header: { 'X-Device-Id': deviceId } } }),
+  };
 }
 
 const PRICE_ALERTS_KEY = ['get', '/api/v1/price-alerts'] as const;
@@ -271,6 +325,11 @@ export function useRadar(filter: RadarFilter = {}) {
   );
 }
 
+/** "Sinyal Karnesi": recomputed once a night. */
+export function useRadarPerformance() {
+  return $api.useQuery('get', '/api/v1/radar/performance', {}, { staleTime: 30 * 60_000, refetchOnWindowFocus: true });
+}
+
 export function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -290,16 +349,30 @@ export function useAssetSearch(query: string) {
   );
 }
 
-export function usePrices(symbol: string, range: PriceRange, interval: PriceInterval = '1d', enabled = true) {
+/** Minute bars move while the session is open; otherwise a look every five minutes finds the next one. */
+function refetchEvery(data: PriceSeries | undefined, poll: boolean): number | false {
+  if (!poll || !data) return false;
+  if (data.intraday) return data.intraday.session_open ? LIVE_MS : 5 * LIVE_MS;
+  return data.provenance.is_realtime ? LIVE_MS : false;
+}
+
+/** The bars of the last range stay on screen while the next ones load (`poll` off: no live updates). */
+export function usePrices(
+  symbol: string,
+  range: PriceRange,
+  interval: PriceInterval = '1d',
+  { enabled = true, poll = true }: { enabled?: boolean; poll?: boolean } = {},
+) {
   return $api.useQuery(
     'get',
     '/api/v1/assets/{symbol}/prices',
     { params: { path: { symbol }, query: { interval, range } } },
     {
       enabled,
-      staleTime: (q) => (q.state.data?.provenance.is_realtime ? LIVE_MS : 5 * 60_000),
-      refetchInterval: (q) => (q.state.data?.provenance.is_realtime ? LIVE_MS : false),
-      placeholderData: keepPreviousData,
+      staleTime: (q) => refetchEvery(q.state.data, true) || 5 * LIVE_MS,
+      refetchInterval: (q) => refetchEvery(q.state.data, poll),
+      // Another asset must not show this one's prices.
+      placeholderData: (previous) => (previous?.symbol === symbol ? previous : undefined),
     },
   );
 }

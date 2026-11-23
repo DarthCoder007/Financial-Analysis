@@ -121,7 +121,9 @@ class EodhdPriceProvider:
         return self._client.http.available
 
     def supports(self, symbol: Symbol, interval: Interval) -> bool:
-        return symbol.market in self._client.markets
+        # Intraday bars appear hours after the close: useless for a chart of the current day.
+        fits = interval not in (Interval.M5, Interval.M15)
+        return fits and symbol.market in self._client.markets
 
     def provider_symbol(self, symbol: Symbol) -> str:
         return self._client.ticker(symbol)

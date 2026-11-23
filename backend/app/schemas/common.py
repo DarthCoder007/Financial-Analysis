@@ -25,12 +25,16 @@ Instant = Annotated[AwareDatetime, AfterValidator(_plausible)]
 
 
 class Interval(StrEnum):
+    M5 = "5m"  # range=1d only
+    M15 = "15m"  # range=1d only
     H1 = "1h"
     D1 = "1d"
     W1 = "1wk"
 
 
 class Range(StrEnum):
+    D1 = "1d"  # last trading day, intraday bars
+    W1 = "1wk"
     M1 = "1mo"
     M3 = "3mo"
     M6 = "6mo"

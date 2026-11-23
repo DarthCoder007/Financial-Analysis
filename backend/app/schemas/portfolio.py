@@ -1,16 +1,19 @@
 import datetime as dt
 from datetime import datetime
-from typing import Literal
+from enum import StrEnum
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from app.schemas.common import Instant, Market, StrictModel
 from app.schemas.radar import RadarBrief
 from app.schemas.watchlist import WatchlistQuote
 
+MAX_QUANTITY = 1e12
+
 
 class PositionInput(StrictModel):
-    quantity: float = Field(gt=0, le=1e12, allow_inf_nan=False, examples=[120])
+    quantity: float = Field(gt=0, le=MAX_QUANTITY, allow_inf_nan=False, examples=[120])
     average_cost: float = Field(
         gt=0,
         le=1e9,
@@ -92,4 +95,82 @@ class Portfolio(StrictModel):
     )
     unpriced: int = Field(description="Positions left out of the totals (no price available).")
     max_items: int
+    disclaimer: str = Field(min_length=1)
+
+
+class TransactionKind(StrEnum):
+    BUY = "buy"
+    SELL = "sell"
+    DIVIDEND = "dividend"
+
+
+class TransactionInput(StrictModel):
+    """Buy and sell: quantity and price. Dividend: the amount received in total."""
+
+    symbol: str = Field(max_length=32, examples=["BIST:THYAO"])
+    kind: TransactionKind
+    quantity: float | None = Field(
+        default=None, ge=1e-8, le=MAX_QUANTITY, allow_inf_nan=False, examples=[50]
+    )
+    price: float | None = Field(
+        default=None,
+        ge=1e-6,
+        le=1e9,
+        allow_inf_nan=False,
+        description="Per unit, in the currency of the asset.",
+        examples=[321.5],
+    )
+    amount: float | None = Field(
+        default=None, ge=0.01, le=1e15, allow_inf_nan=False, description="Dividend received."
+    )
+    executed_on: dt.date | None = Field(
+        default=None,
+        ge=dt.date(1970, 1, 1),
+        description="Default: today (Europe/Istanbul). Not in the future; buys and sells of an "
+        "asset are entered in date order.",
+    )
+
+    @model_validator(mode="after")
+    def _fields_of_kind(self) -> Self:
+        if self.kind is TransactionKind.DIVIDEND:
+            if self.amount is None or self.quantity is not None or self.price is not None:
+                raise ValueError("a dividend has an amount only")
+        elif self.quantity is None or self.price is None or self.amount is not None:
+            raise ValueError("a buy or sell has a quantity and a price")
+        return self
+
+
+class Transaction(StrictModel):
+    id: int
+    symbol: str
+    kind: TransactionKind
+    executed_on: dt.date
+    currency: str
+    quantity: float | None = Field(description="Null for dividends.")
+    price: float | None
+    amount: float = Field(description="quantity * price, or the dividend received.")
+    realized_pnl: float | None = Field(
+        description="Sells: (price - average cost) * quantity, without fees and taxes."
+    )
+    realized_pnl_ratio: float | None = Field(description="price / average cost - 1")
+    quantity_after: float = Field(description="Held after this entry; 0 when everything was sold.")
+    average_cost_after: float | None
+    removable: bool = Field(
+        description="Can be undone: dividends, and the latest buy or sell of an asset while its "
+        "position has not been edited since."
+    )
+    created_at: datetime
+
+
+class TransactionTotal(StrictModel):
+    currency: str
+    realized_pnl: float = Field(description="Of all sells; dividends are not part of it.")
+    dividends: float
+
+
+class TransactionLog(StrictModel):
+    symbol: str | None = Field(description="Null: all assets.")
+    transactions: list[Transaction] = Field(description="Newest date first.")
+    count: int = Field(ge=0, description="Entries in the log; `transactions` is cut at `limit`.")
+    totals: list[TransactionTotal] = Field(description="Per currency, over the whole log.")
     disclaimer: str = Field(min_length=1)

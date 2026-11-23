@@ -1,8 +1,17 @@
-from fastapi import APIRouter
+from typing import Annotated
 
-from app.api.deps import DeviceId, PortfolioServiceDep, SymbolDep
+from fastapi import APIRouter, Path, Query
+
+from app.api.deps import DeviceId, PortfolioServiceDep, SymbolDep, TransactionServiceDep
 from app.api.v1.responses import DATA_ERRORS
-from app.schemas.portfolio import AlertsSeen, Portfolio, PositionInput
+from app.domain.symbols import parse_symbol
+from app.schemas.portfolio import (
+    AlertsSeen,
+    Portfolio,
+    PositionInput,
+    TransactionInput,
+    TransactionLog,
+)
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
@@ -15,6 +24,54 @@ router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 )
 async def get_portfolio(device_id: DeviceId, service: PortfolioServiceDep) -> Portfolio:
     return await service.get(device_id)
+
+
+@router.get(
+    "/transactions",
+    response_model=TransactionLog,
+    summary="Buys, sells and dividends with realised profit/loss per currency",
+    responses=DATA_ERRORS,
+)
+async def get_transactions(
+    device_id: DeviceId,
+    service: TransactionServiceDep,
+    symbol: Annotated[str | None, Query(max_length=32, description="Canonical symbol")] = None,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+) -> TransactionLog:
+    parsed = parse_symbol(symbol) if symbol is not None else None
+    return await service.log(device_id, parsed, limit=limit)
+
+
+@router.post(
+    "/transactions",
+    response_model=TransactionLog,
+    summary="Record a buy, sell or dividend; returns the log of the asset",
+    description=(
+        "A buy updates quantity and average cost (and opens the position), a sell reduces the "
+        "position and stores the realised profit/loss, a dividend changes neither. 422 with "
+        "`details.reason`: insufficient_quantity, no_position, out_of_order, future_date."
+    ),
+    responses=DATA_ERRORS,
+)
+async def add_transaction(
+    body: TransactionInput, device_id: DeviceId, service: TransactionServiceDep
+) -> TransactionLog:
+    return await service.record(device_id, body)
+
+
+@router.delete(
+    "/transactions/{transaction_id}",
+    response_model=TransactionLog,
+    summary="Undo an entry and restore the position; returns the log of the asset",
+    description="422 with `details.reason`: not_latest, position_changed. See `removable`.",
+    responses=DATA_ERRORS,
+)
+async def undo_transaction(
+    transaction_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
+    device_id: DeviceId,
+    service: TransactionServiceDep,
+) -> TransactionLog:
+    return await service.undo(device_id, transaction_id)
 
 
 @router.put(

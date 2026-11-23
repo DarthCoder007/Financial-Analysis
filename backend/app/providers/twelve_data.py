@@ -30,7 +30,13 @@ from app.schemas.common import Interval, Market
 NAME = "twelve_data"
 BASE_URL = "https://api.twelvedata.com"
 MAX_ROWS = 5000
-_INTERVAL = {Interval.H1: "1h", Interval.D1: "1day", Interval.W1: "1day"}
+_INTERVAL = {
+    Interval.M5: "5min",
+    Interval.M15: "15min",
+    Interval.H1: "1h",
+    Interval.D1: "1day",
+    Interval.W1: "1day",
+}
 _DAILY_QUOTA = re.compile(r"\bfor the day\b|\bdaily\b", re.IGNORECASE)
 
 

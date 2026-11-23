@@ -266,6 +266,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolio/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buys, sells and dividends with realised profit/loss per currency */
+        get: operations["get_transactions_api_v1_portfolio_transactions_get"];
+        put?: never;
+        /**
+         * Record a buy, sell or dividend; returns the log of the asset
+         * @description A buy updates quantity and average cost (and opens the position), a sell reduces the position and stores the realised profit/loss, a dividend changes neither. 422 with `details.reason`: insufficient_quantity, no_position, out_of_order, future_date.
+         */
+        post: operations["add_transaction_api_v1_portfolio_transactions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo an entry and restore the position; returns the log of the asset
+         * @description 422 with `details.reason`: not_latest, position_changed. See `removable`.
+         */
+        delete: operations["undo_transaction_api_v1_portfolio_transactions__transaction_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolio/{symbol}": {
         parameters: {
             query?: never;
@@ -310,6 +351,23 @@ export interface paths {
         };
         /** Assets whose radar rules match right now (highest priority first) */
         get: operations["radar_api_v1_radar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radar/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Self-audit: what happened 5 and 10 trading days after past signals and reports */
+        get: operations["radar_performance_api_v1_radar_performance_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -618,6 +676,47 @@ export interface components {
          * @enum {string}
          */
         AssetType: "stock" | "fund" | "index" | "fx";
+        /**
+         * AuditHorizon
+         * @description Radar signals. Hit: the close moved in the direction of the signal.
+         */
+        AuditHorizon: {
+            /**
+             * Sessions
+             * @description Trading days between reference and outcome close.
+             */
+            sessions: number;
+            overall: components["schemas"]["AuditStats"];
+            /** By Setup */
+            by_setup: components["schemas"]["SetupStats"][];
+            /** By Regime */
+            by_regime: components["schemas"]["RegimeStats"][];
+        };
+        /** AuditStats */
+        AuditStats: {
+            /**
+             * Samples
+             * @description Evaluated signals.
+             */
+            samples: number;
+            /** Hits */
+            hits: number;
+            /**
+             * Hit Rate
+             * @description hits / samples; null without samples.
+             */
+            hit_rate: number | null;
+            /**
+             * Average Return
+             * @description Mean return of the close over the horizon (ratio). Radar: in the direction of the signal, so a fall after a bearish signal is positive. Reports: as it was.
+             */
+            average_return: number | null;
+            /**
+             * Sufficient
+             * @description At least `min_samples` signals. Smaller groups are not to be shown as a rate.
+             */
+            sufficient: boolean;
+        };
         /**
          * Backup
          * @description File format of an export. `version` changes when an older app could not read it.
@@ -1182,7 +1281,58 @@ export interface components {
          * Interval
          * @enum {string}
          */
-        Interval: "1h" | "1d" | "1wk";
+        Interval: "5m" | "15m" | "1h" | "1d" | "1wk";
+        /**
+         * IntradayContext
+         * @description Reference figures of the last trading day. They describe it; they are not a forecast.
+         */
+        IntradayContext: {
+            /**
+             * Session Date
+             * Format: date
+             * @description Exchange-local date of the bars.
+             */
+            session_date: string;
+            /**
+             * Session Open
+             * @description The session was in progress when it was fetched.
+             */
+            session_open: boolean;
+            /**
+             * Last Price
+             * @description Last bar; after the session the official close (closing auction included).
+             */
+            last_price: number;
+            /**
+             * Previous Close
+             * @description Close of the session before.
+             */
+            previous_close: number | null;
+            /**
+             * Change
+             * @description last_price / previous_close - 1
+             */
+            change: number | null;
+            /**
+             * Intraday Vwap
+             * @description Volume-weighted average price of the session; null without volume data.
+             */
+            intraday_vwap: number | null;
+            /** Day High */
+            day_high: number;
+            /** Day Low */
+            day_low: number;
+            /**
+             * Momentum
+             * @description Move of the last hour and position to the VWAP, both beyond the usual noise (a share of the daily ATR) in the same direction; otherwise neutral.
+             * @enum {string}
+             */
+            momentum: "positive" | "negative" | "neutral";
+            /** @description Nearest daily level below the price. */
+            support: components["schemas"]["LevelDistance"] | null;
+            /** @description Nearest daily level above the price. */
+            resistance: components["schemas"]["LevelDistance"] | null;
+        };
         /** KapSeen */
         KapSeen: {
             /**
@@ -1210,6 +1360,16 @@ export interface components {
          * @enum {string}
          */
         Lang: "tr" | "en";
+        /** LevelDistance */
+        LevelDistance: {
+            /** Price */
+            price: number;
+            /**
+             * Distance
+             * @description price / last_price - 1 (negative below the price).
+             */
+            distance: number;
+        };
         /** LineSeries */
         LineSeries: {
             /**
@@ -1808,6 +1968,10 @@ export interface components {
             provenance: components["schemas"]["DataProvenance"];
             /** Bars */
             bars: components["schemas"]["PriceBar"][];
+            /** @description Range 1d only; null for every other range. */
+            intraday?: components["schemas"]["IntradayContext"] | null;
+            /** Disclaimer */
+            disclaimer: string;
         };
         /** ProviderStatus */
         ProviderStatus: {
@@ -1940,6 +2104,48 @@ export interface components {
             disclaimer: string;
         };
         /**
+         * RadarPerformance
+         * @description What happened after past signals. A record, not a promise: samples are few and overlap.
+         */
+        RadarPerformance: {
+            /**
+             * Horizons
+             * @description 5 and 10 trading days.
+             */
+            horizons: components["schemas"]["AuditHorizon"][];
+            /**
+             * Reports
+             * @description 5 and 10 trading days.
+             */
+            reports: components["schemas"]["ReportAudit"][];
+            /**
+             * Pending Signals
+             * @description Directional radar signals whose first 5 trading days are not over.
+             */
+            pending_signals: number;
+            /** Pending Reports */
+            pending_reports: number;
+            /**
+             * Next Result On
+             * @description Earliest date the next radar outcome can exist on (holidays are not known).
+             */
+            next_result_on: string | null;
+            /**
+             * Since
+             * @description Oldest evaluated radar signal.
+             */
+            since: string | null;
+            /**
+             * Evaluated At
+             * @description Last audit run; null before the first one.
+             */
+            evaluated_at: string | null;
+            /** Min Samples */
+            min_samples: number;
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /**
          * RadarPriority
          * @enum {string}
          */
@@ -2021,7 +2227,19 @@ export interface components {
          * Range
          * @enum {string}
          */
-        Range: "1mo" | "3mo" | "6mo" | "1y" | "5y";
+        Range: "1d" | "1wk" | "1mo" | "3mo" | "6mo" | "1y" | "5y";
+        /**
+         * RegimeStats
+         * @description Regime of the market's benchmark when the signal appeared; 'unknown': funds or no data.
+         */
+        RegimeStats: {
+            /**
+             * Regime
+             * @enum {string}
+             */
+            regime: "bull" | "sideways" | "bear_volatile" | "unknown";
+            stats: components["schemas"]["AuditStats"];
+        };
         /**
          * RelativeStrengthInfo
          * @description Returns of completed sessions against the benchmark index (ratios).
@@ -2051,6 +2269,20 @@ export interface components {
              * @description Change of the technical score.
              */
             effect: number;
+        };
+        /**
+         * ReportAudit
+         * @description Short-horizon reports, the first per asset and session. Hit: the dominant scenario happened
+         *     ('base': the move stayed within half a standard deviation, as in the backtest).
+         */
+        ReportAudit: {
+            /** Sessions */
+            sessions: number;
+            overall: components["schemas"]["AuditStats"];
+            /** By Scenario */
+            by_scenario: components["schemas"]["ScenarioStats"][];
+            /** By Regime */
+            by_regime: components["schemas"]["RegimeStats"][];
         };
         /**
          * ReportCatalyst
@@ -2115,6 +2347,15 @@ export interface components {
             probability: number;
             /** Thesis */
             thesis: string;
+        };
+        /** ScenarioStats */
+        ScenarioStats: {
+            /**
+             * Scenario
+             * @enum {string}
+             */
+            scenario: "bullish" | "base" | "bearish";
+            stats: components["schemas"]["AuditStats"];
         };
         /** Scores */
         Scores: {
@@ -2204,6 +2445,14 @@ export interface components {
             /** Top Drivers */
             top_drivers: components["schemas"]["SentimentDriver"][];
         };
+        /**
+         * SetupStats
+         * @description A signal with several setups counts in each of them.
+         */
+        SetupStats: {
+            setup: components["schemas"]["RadarSetup"];
+            stats: components["schemas"]["AuditStats"];
+        };
         /** TechnicalComponents */
         TechnicalComponents: {
             /** Trend */
@@ -2244,6 +2493,135 @@ export interface components {
             components: components["schemas"]["TechnicalComponents"];
             key_levels: components["schemas"]["KeyLevels"];
             indicators: components["schemas"]["IndicatorSnapshot"];
+        };
+        /** Transaction */
+        Transaction: {
+            /** Id */
+            id: number;
+            /** Symbol */
+            symbol: string;
+            kind: components["schemas"]["TransactionKind"];
+            /**
+             * Executed On
+             * Format: date
+             */
+            executed_on: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Quantity
+             * @description Null for dividends.
+             */
+            quantity: number | null;
+            /** Price */
+            price: number | null;
+            /**
+             * Amount
+             * @description quantity * price, or the dividend received.
+             */
+            amount: number;
+            /**
+             * Realized Pnl
+             * @description Sells: (price - average cost) * quantity, without fees and taxes.
+             */
+            realized_pnl: number | null;
+            /**
+             * Realized Pnl Ratio
+             * @description price / average cost - 1
+             */
+            realized_pnl_ratio: number | null;
+            /**
+             * Quantity After
+             * @description Held after this entry; 0 when everything was sold.
+             */
+            quantity_after: number;
+            /** Average Cost After */
+            average_cost_after: number | null;
+            /**
+             * Removable
+             * @description Can be undone: dividends, and the latest buy or sell of an asset while its position has not been edited since.
+             */
+            removable: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * TransactionInput
+         * @description Buy and sell: quantity and price. Dividend: the amount received in total.
+         */
+        TransactionInput: {
+            /**
+             * Symbol
+             * @example BIST:THYAO
+             */
+            symbol: string;
+            kind: components["schemas"]["TransactionKind"];
+            /**
+             * Quantity
+             * @example 50
+             */
+            quantity?: number | null;
+            /**
+             * Price
+             * @description Per unit, in the currency of the asset.
+             * @example 321.5
+             */
+            price?: number | null;
+            /**
+             * Amount
+             * @description Dividend received.
+             */
+            amount?: number | null;
+            /**
+             * Executed On
+             * @description Default: today (Europe/Istanbul). Not in the future; buys and sells of an asset are entered in date order.
+             */
+            executed_on?: string | null;
+        };
+        /**
+         * TransactionKind
+         * @enum {string}
+         */
+        TransactionKind: "buy" | "sell" | "dividend";
+        /** TransactionLog */
+        TransactionLog: {
+            /**
+             * Symbol
+             * @description Null: all assets.
+             */
+            symbol: string | null;
+            /**
+             * Transactions
+             * @description Newest date first.
+             */
+            transactions: components["schemas"]["Transaction"][];
+            /**
+             * Count
+             * @description Entries in the log; `transactions` is cut at `limit`.
+             */
+            count: number;
+            /**
+             * Totals
+             * @description Per currency, over the whole log.
+             */
+            totals: components["schemas"]["TransactionTotal"][];
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /** TransactionTotal */
+        TransactionTotal: {
+            /** Currency */
+            currency: string;
+            /**
+             * Realized Pnl
+             * @description Of all sells; dividends are not part of it.
+             */
+            realized_pnl: number;
+            /** Dividends */
+            dividends: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -3359,6 +3737,193 @@ export interface operations {
             };
         };
     };
+    get_transactions_api_v1_portfolio_transactions_get: {
+        parameters: {
+            query?: {
+                /** @description Canonical symbol */
+                symbol?: string | null;
+                limit?: number;
+            };
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionLog"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_transaction_api_v1_portfolio_transactions_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionLog"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    undo_transaction_api_v1_portfolio_transactions__transaction_id__delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                "X-Device-Id": string;
+            };
+            path: {
+                transaction_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionLog"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     put_position_api_v1_portfolio__symbol__put: {
         parameters: {
             query?: never;
@@ -3580,6 +4145,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RadarPage"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    radar_performance_api_v1_radar_performance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarPerformance"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */

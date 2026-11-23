@@ -151,12 +151,13 @@ async def test_tefas_error_message_is_provider_error() -> None:
             )
 
 
-async def test_hourly_interval_is_rejected_for_funds() -> None:
+@pytest.mark.parametrize("interval", [Interval.M5, Interval.M15, Interval.H1])
+async def test_intraday_intervals_are_rejected_for_funds(interval: Interval) -> None:
     async with httpx.AsyncClient() as client:
         provider = TefasFundProvider(client)
-        assert provider.supports(AFT, Interval.H1)  # claims it, to give a precise error
+        assert provider.supports(AFT, interval)  # claims it, to give a precise error
         with pytest.raises(ValidationAppError, match="one price per day"):
-            await provider.get_bars(AFT, Interval.H1, date(2026, 11, 1), date(2026, 11, 22))
+            await provider.get_bars(AFT, interval, date(2026, 11, 1), date(2026, 11, 22))
 
 
 # ── indicator safety on NAV series (o = h = l = c, no volume) ─────────────────

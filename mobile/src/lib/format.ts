@@ -118,6 +118,20 @@ export function calendarDay(iso: string): string {
   return iso.split('-').reverse().join('.');
 }
 
+/** Today in Turkey, "2026-11-24": the server dates transactions the same way. */
+export function turkishToday(): string {
+  return turkish(new Date().toISOString()).toISOString().slice(0, 10);
+}
+
+/** "24.11.2026" (also with "/" or "-") -> "2026-11-24", or null when there is no such day. */
+export function parseDay(text: string): string | null {
+  const m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(text.trim());
+  if (!m) return null;
+  const iso = `${m[3]}-${pad2(Number(m[2]))}-${pad2(Number(m[1]))}`;
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().startsWith(iso) && Number(m[3]) >= 1970 ? iso : null;
+}
+
 /** Financial period "2026-09" -> "9/2026" */
 export function period(value: string): string {
   const [year, month] = value.split('-');
@@ -128,6 +142,21 @@ export function period(value: string): string {
 export function clockTime(ms: number): string {
   const d = new Date(ms);
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** Session times are shown in Turkish time (UTC+3 all year) on every phone. */
+const turkish = (iso: string) => new Date(Date.parse(iso) + 3 * 3_600_000);
+
+/** Bar of a session: "14:05" */
+export function sessionTime(iso: string): string {
+  const d = turkish(iso);
+  return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+
+/** "20.11 14:00" */
+export function sessionDayTime(iso: string): string {
+  const d = turkish(iso);
+  return `${pad2(d.getUTCDate())}.${pad2(d.getUTCMonth() + 1)} ${sessionTime(iso)}`;
 }
 
 const LEGAL_SUFFIX =
