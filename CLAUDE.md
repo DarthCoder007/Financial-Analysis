@@ -872,29 +872,25 @@ Bir iş "bitti" sayılmadan önce:
 
 ---
 
-## Kaldığımız Yer (checkpoint)
+## Kaldığımız Yer (Checkpoint)
 
-- **Durum:** Faz 3 sağlamlaştırma tamamlandı: `composite.v2` (backtest ile kalibre), arka plan yenileme + "Yeni KAP"
-  rozeti (migration `0004`), skeleton/aşamalı bekleme/uyarı kartları, istek sınırı, sözleşme testleri (disclaimer, hatalı
-  girdi). Web'de (mobil görünüm, koyu + açık) canlı backend ile doğrulandı.
-- **Karar (2026-11-23):** listedeki senaryo rozeti yerine betimleyici teknik durum etiketi (`technical_status`).
-- **Faz 4A:** Twelve Data + EODHD sağlayıcıları, yfinance'e otomatik düşme, `provider_source`/`is_realtime` ve detay
-  ekranındaki kaynak etiketi (`FeedTag`) tamam.
-- **Faz 4B:** sinyal radarı, portföy, üç sekmeli arayüz ve uygulama içi uyarı bandı tamam (migration `0005`, ADR 0005).
-- **Faz 4C:** sunucu adresi ayarı, yerel bildirimler (`/alerts` + arka plan görevi), APK yapılandırması (`eas.json`
-  `preview`) tamam (ADR 0006). İlk APK açılışta çöküyordu (R8, WorkManager); R8 kapatıldı, kök hata ekranı eklendi.
-  Uygulama, sunucu ayarı ve deneme bildirimi emülatörde (çöken başlatıcısı kapatılmış kopya) doğrulandı. R8'siz yeni APK ve
-  arka plan görevinin çalışması **henüz denenmedi**.
-- **Kur ve temel göstergeler:** TCMB kuru, tek bakiye (TL/USD seçimi telefonda saklanır), BIST F/K, PD/DD ve piyasa değeri
-  tamam (ADR 0007).
-- **Alarmlar, sabah bülteni, yedekleme:** tamam (migration `0006`, ADR 0008). Bülten gerçek Haiku çağrısıyla, alarmlar gerçek
-  fiyatla denendi; cihaz bildirimleri telefonda **henüz denenmedi**. Varsayılan sunucu adresi `192.168.1.103:8000`.
-- **Fon künyesi ve kıyaslama:** tamam (ADR 0009). Canlı testte getiriler TEFAS'ın kendi değerleriyle uyuştu; mobil değişiklik
-  henüz bir APK'da değil.
-- **Marka (Esvex):** ad, paket `com.shevodesign.esvex`, ikon/açılış ekranı ve papatya teması tamam (ADR 0010). Eski
-  `com.financeapp.radar` uygulaması güncellenmez; veri yedekle taşınır.
-- **composite.v3:** piyasa rejimi, göreceli güç/hacim/değerleme katmanları, KAP gövdesi ve katalizör, geçersiz kılma eşiği tamam
-  (migration `0007`, ADR 0011). Canlı veri ve gerçek Haiku/Sonnet çağrılarıyla denendi; APK derlenmedi. Sinyal karnesi
-  (self-audit) bilerek sunucu aşamasına bırakıldı.
-- **Sonraki adım:** APK'yı cihazda doğrulama; kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
-  test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.
+Güncelleme: 2026-11-23. Kararların gerekçesi `docs/adr/` (0001–0011) altındadır.
+
+- **Marka & mobil:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Eski
+  `com.financeapp.radar` ayrı uygulamadır; veri yedekle taşınır.
+- **Son sürüm:** son kod commit'i `b195cbd`; aynı commit'in EAS `preview` APK'sı (build `8384f351`, bağlantı **2026-12-07**'ye kadar):
+  https://expo.dev/artifacts/eas/YLaVwYEHH2LVkcGEeFQ7QJNSIJug1ImPzxJwEhT--PY.apk
+- **Veri:** Twelve Data (ABD anlık; isteğe bağlı EODHD), yfinance (BIST ve yedek, gecikmeli), İş Yatırım (F/K, PD/DD), TCMB kuru,
+  TEFAS (fiyat, künye, kıyaslama), KAP (bildirim + gövde analizi), RSS haberleri.
+- **Analiz:** `composite.v3` (piyasa rejimi, göreceli güç, hacim onayı, değerleme, ATR geçersiz kılma eşiği), `radar.v2`, `kap.v1`.
+  Backtest'te v3 v2'den iyi değildir; katmanlar bağlamdır (ADR 0011).
+- **Özellikler:** takip listesi, TCMB kurlu portföy, 15 dk'lık otonom radar (takip/portföy kartlarında KAP etki özeti), fiyat/RSI
+  alarmları, hafta içi 09:30 AI sabah bülteni, JSON yedekleme.
+- **Doğrulama:** `b195cbd`'de 792 test, ruff, mypy --strict, tsc ve expo-doctor (20/20) temiz; web'de 320 px ve üç tema kontrol
+  edildi. Migration başı `0007`.
+- **Ağ:** backend bilgisayarda `192.168.1.105:8000` (DHCP, değişebilir). APK varsayılanı `.103`; Ayarlar → Sunucu Bağlantısı'ndan
+  değiştirilir ya da modemde `.103` sabitlenir.
+- **Sıradaki adımlar (henüz yapılmadı):** (1) yeni APK'yı fiziksel telefonda test etmek (bildirim ve arka plan görevi dahil);
+  (2) 7/24 bulut sunucu: VPS + HTTPS + kimlik doğrulama + günlük LLM bütçesi; (3) Sinyal Başarı Karnesi (5 ve 10 günlük
+  self-audit).
+- **Küçük borçlar:** `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.
