@@ -103,7 +103,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
     ├── package.json          # scripts: gen:api, typecheck, web, android, ios
     ├── app.json              # com.financeapp.radar, koyu splash/ikon #0F1115, cleartext, bildirim izni
     ├── eas.json              # preview → kurulabilir .apk, production → app-bundle
-    ├── index.ts              # giriş: önce arka plan görevi, sonra expo-router
+    ├── index.ts              # giriş: hata yakalayıcı → arka plan görevi → expo-router/entry (her adım try/catch)
     ├── tsconfig.json         # strict + noUncheckedIndexedAccess, alias @/* → src/*
     └── src/
         ├── app/                  # expo-router dosya tabanlı rotalar
@@ -126,7 +126,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │                     #   NotificationsHost.tsx (bildirim denetimi + dokunma; web'de boş)
         ├── theme/            # tokens.ts (yüzeyler, paletler, spacing, tipografi), settings.tsx (AsyncStorage)
         └── lib/              # format.ts (tr-TR sayı/tarih), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf),
-                              #   freshness.ts (gecikmiş veri uyarısı), notifications.ts (+ .web.ts), backgroundTask.ts
+                              #   freshness.ts (gecikmiş veri uyarısı), notifications.ts (+ .web.ts), backgroundTask.ts,
+                              #   crash.ts (genel hata yakalayıcı; ekranı components/CrashGuard.tsx)
 ```
 
 **Katman kuralları (backend):**
@@ -560,7 +561,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   (en çok 2 şirkete etiketli, takipten sonra yayımlanmış). Sunucu teslim durumu tutmaz; `id` kalıcıdır, gösterilen son 300
   id cihazda saklanır.
 - Denetim: açıkken 5 dk + odak; kapalıyken WorkManager ile ~15 dk (kesin değil, sunucuya erişim şart).
-- Metinler betimleyicidir ve kısa uyarı içerir; kilit ekranında içerik gizlidir. 3'ten fazla yeni olay tek özettir.
+- Metinler betimleyicidir ve kısa uyarı içerir; kilit ekranı görünürlüğü telefon ayarına uyar. 3'ten fazla yeni olay tek özettir.
 - İzin, kullanıcı en az bir varlık ekledikten sonra bir kez istenir. Arka plan görevi `index.ts` içinde, router'dan **önce**
   tanımlanır. Expo Go'da arka plan görevi yoktur; yerel bildirim yalnızca uygulama açıkken gelir.
 
@@ -691,8 +692,9 @@ eas build -p android --profile preview
 
 API adresi: cihazda kayıtlı adres (`src/api/server.ts`, Sunucu Bağlantısı ekranı) her şeyin önündedir. Varsayılan
 (`src/api/baseUrl.ts` saf kural, `config.ts` bağlama): `EXPO_PUBLIC_API_URL` varsa o; yoksa web'de `<sayfa host'u>:8000`,
-telefonda Metro'nun LAN IP'si (`hostUri`) `:8000`, bağımsız APK'da `app.json` → `extra.defaultApiUrl`. Düz HTTP
-(`usesCleartextTraffic`) yalnızca LAN içindir; genel yayından önce HTTPS'e geçilir ve kapatılır. Telefonda env değeri `localhost`/`127.0.0.1` ise
+telefonda Metro'nun LAN IP'si (`hostUri`) `:8000`, bağımsız APK'da `app.json` → `extra.defaultApiUrl`. R8 kapalıdır
+(`enableMinifyInReleaseBuilds: false`): açıkken WorkManager açılışta çöker (ADR 0006). İçe aktarma anında çalışan kod hata
+fırlatmaz; native çağrılar `useEffect` içinde yapılır. Düz HTTP (`usesCleartextTraffic`) yalnızca LAN içindir; genel yayından önce HTTPS'e geçilir ve kapatılır. Telefonda env değeri `localhost`/`127.0.0.1` ise
 host otomatik olarak LAN IP'siyle değiştirilir. `--tunnel` modunda LAN IP'si yoktur: env değeri zorunludur. Telefondan erişim için backend `--host 0.0.0.0` ile çalışır; web için `CORS_ORIGINS` `http://localhost:8081` içerir.
 
 ---
@@ -760,7 +762,8 @@ Bir iş "bitti" sayılmadan önce:
   ekranındaki kaynak etiketi (`FeedTag`) tamam.
 - **Faz 4B:** sinyal radarı, portföy, üç sekmeli arayüz ve uygulama içi uyarı bandı tamam (migration `0005`, ADR 0005).
 - **Faz 4C:** sunucu adresi ayarı, yerel bildirimler (`/alerts` + arka plan görevi), APK yapılandırması (`eas.json`
-  `preview`) tamam (ADR 0006). Üretilen Android manifest'i `expo prebuild` ile doğrulandı; bildirimler ve arka plan görevi
-  **gerçek cihazda henüz denenmedi** (EAS girişi kullanıcıda).
+  `preview`) tamam (ADR 0006). İlk APK açılışta çöküyordu (R8, WorkManager); R8 kapatıldı, kök hata ekranı eklendi.
+  Uygulama, sunucu ayarı ve deneme bildirimi emülatörde (çöken başlatıcısı kapatılmış kopya) doğrulandı. R8'siz yeni APK ve
+  arka plan görevinin çalışması **henüz denenmedi**.
 - **Sonraki adım:** APK'yı cihazda doğrulama; kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
   test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.

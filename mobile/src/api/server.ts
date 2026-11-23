@@ -24,13 +24,19 @@ function update(next: State) {
 
 /** Reads the saved address once; also used by the background task, which has no UI. */
 export function loadServer(): Promise<void> {
-  loading ??= AsyncStorage.getItem(KEY)
-    .catch(() => null) // storage unavailable: use the default
-    .then((raw) => {
-      const saved = raw ? parseServerUrl(raw) : null;
-      update(saved ? { url: saved, custom: true, ready: true } : { ...state, ready: true });
-    });
+  loading ??= readSaved().then((saved) => {
+    update(saved ? { url: saved, custom: true, ready: true } : { ...state, ready: true });
+  });
   return loading;
+}
+
+async function readSaved(): Promise<string | null> {
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    return raw ? parseServerUrl(raw) : null;
+  } catch {
+    return null; // storage unavailable: use the default
+  }
 }
 
 export function serverUrl(): string {

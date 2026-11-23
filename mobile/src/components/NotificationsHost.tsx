@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { useAlertNotifications } from '@/api/notifications';
+import { configureForeground } from '@/lib/notifications';
 
 const SYMBOL = /^[A-Z]{2,10}:[A-Z0-9.]{1,16}$/;
 
@@ -10,6 +11,8 @@ const SYMBOL = /^[A-Z]{2,10}:[A-Z0-9.]{1,16}$/;
 export function NotificationsHost() {
   useAlertNotifications();
   const response = Notifications.useLastNotificationResponse();
+
+  useEffect(configureForeground, []);
 
   useEffect(() => {
     if (!response) return;

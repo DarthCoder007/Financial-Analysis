@@ -31,13 +31,20 @@ type Channel = keyof typeof CHANNELS;
 
 export type PermissionState = 'granted' | 'undetermined' | 'denied';
 
-Notifications.setNotificationHandler({
-  handleNotification: async (notification) => {
-    // While the app is open its own band announces radar signals: no second banner on top of it.
-    const radar = notification.request.content.data?.kind === 'radar';
-    return { shouldShowBanner: !radar, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
-  },
-});
+/** How notifications look while the app is open; called once a screen exists. */
+export function configureForeground(): void {
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async (notification) => {
+        // The app's own band announces radar signals: no second banner on top of it.
+        const radar = notification.request.content.data?.kind === 'radar';
+        return { shouldShowBanner: !radar, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false };
+      },
+    });
+  } catch (error) {
+    console.warn('Notification handler unavailable', error);
+  }
+}
 
 async function setUpChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
@@ -45,8 +52,6 @@ async function setUpChannels(): Promise<void> {
     await Notifications.setNotificationChannelAsync(id, {
       name,
       importance: Notifications.AndroidImportance.HIGH,
-      // The lock screen must not reveal which assets the user holds.
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
     });
   }
 }
@@ -74,13 +79,17 @@ export async function setEnabled(on: boolean): Promise<void> {
   await syncBackgroundTask(on);
 }
 
-/** Not available in Expo Go: there alerts only arrive while the app is open. */
+/** Not available in Expo Go: there alerts only arrive while the app is open. Never fails the caller. */
 async function syncBackgroundTask(on: boolean): Promise<void> {
-  if (!(await TaskManager.isAvailableAsync().catch(() => false))) return;
-  const status = await BackgroundTask.getStatusAsync();
-  if (status !== BackgroundTask.BackgroundTaskStatus.Available) return;
-  if (on) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: INTERVAL_MINUTES });
-  else await BackgroundTask.unregisterTaskAsync(TASK);
+  try {
+    if (!(await TaskManager.isAvailableAsync())) return;
+    const status = await BackgroundTask.getStatusAsync();
+    if (status !== BackgroundTask.BackgroundTaskStatus.Available) return;
+    if (on) await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: INTERVAL_MINUTES });
+    else await BackgroundTask.unregisterTaskAsync(TASK);
+  } catch (error) {
+    console.warn('Background checks unavailable', error);
+  }
 }
 
 /** Re-registers the task on start (an update or a data wipe can drop it). */

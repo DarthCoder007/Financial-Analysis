@@ -6,7 +6,7 @@ import type { PortfolioPosition } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { useAssetSearch, usePortfolio, usePrices, usePutPosition, useRemovePosition, useWatchlist } from '@/api/hooks';
 import { Icon } from '@/components/Icon';
-import { Screen } from '@/components/Screen';
+import { FormScreen } from '@/components/Screen';
 import { SearchSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, IconButton, Notice, PrimaryButton, QueryNotice } from '@/components/ui';
 import { amount, codeOf, displayName, editable, marketOf, money, parseDecimal, quantity as quantityText, unitCost } from '@/lib/format';
@@ -224,7 +224,7 @@ export default function PositionScreen() {
   const position = positions.find((p) => p.symbol === symbol);
 
   return (
-    <Screen>
+    <FormScreen>
       <View style={styles.header}>
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
           {position ? 'Pozisyonu düzenle' : 'Varlık ekle'}
@@ -246,7 +246,7 @@ export default function PositionScreen() {
       ) : (
         <AssetPicker held={new Set(positions.map((p) => p.symbol))} onPick={setPicked} />
       )}
-    </Screen>
+    </FormScreen>
   );
 }
 

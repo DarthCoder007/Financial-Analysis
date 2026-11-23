@@ -9,17 +9,29 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { queryClient } from '@/api/client';
 import { loadServer, useServer } from '@/api/server';
+import { Optional } from '@/components/CrashGuard';
 import { NotificationsHost } from '@/components/NotificationsHost';
 import { SettingsProvider, useSettings, useTheme } from '@/theme/settings';
 
-SplashScreen.preventAutoHideAsync().catch(() => undefined);
-void loadServer();
+// Must run before the first render, so it cannot wait for an effect.
+async function keepSplash() {
+  try {
+    await SplashScreen.preventAutoHideAsync();
+  } catch {
+    // Without it the splash screen only hides a moment earlier.
+  }
+}
+void keepSplash();
 
 function ThemedStack() {
   const t = useTheme();
   const settings = useSettings();
   const server = useServer();
   const ready = settings.ready && server.ready;
+
+  useEffect(() => {
+    void loadServer();
+  }, []);
 
   useEffect(() => {
     // Root view colour behind every screen: no white flash between transitions in dark mode.
@@ -49,7 +61,9 @@ function ThemedStack() {
         <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
         <Stack.Screen name="server" options={{ presentation: 'modal' }} />
       </Stack>
-      <NotificationsHost />
+      <Optional>
+        <NotificationsHost />
+      </Optional>
     </ThemeProvider>
   );
 }

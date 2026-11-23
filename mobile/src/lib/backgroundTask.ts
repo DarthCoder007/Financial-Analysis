@@ -1,4 +1,4 @@
 import { defineBackgroundTask } from './notifications';
 
-// A module of its own: imports run in order, so index.ts defines the task before the router loads.
+// A module of its own, so that index.ts can define the task before the router loads and catch a failure.
 defineBackgroundTask();

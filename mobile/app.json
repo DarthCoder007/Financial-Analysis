@@ -50,7 +50,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "enableMinifyInReleaseBuilds": false
           }
         }
       ],
@@ -70,7 +71,15 @@
     },
     "backgroundColor": "#0F1115",
     "extra": {
-      "defaultApiUrl": "http://10.52.41.32:8000"
+      "defaultApiUrl": "http://10.52.41.32:8000",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "10664829-d59d-47bb-b5de-7aebd36f4317"
+      }
     }
   }
 }

@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { hostOf, isLoopback, parseServerUrl } from '@/api/baseUrl';
 import { DEFAULT_SERVER_URL } from '@/api/config';
 import { checkServer, saveServer, type ServerCheck, useServer } from '@/api/server';
 import { Icon } from '@/components/Icon';
-import { Screen } from '@/components/Screen';
+import { FormScreen } from '@/components/Screen';
 import { AppText, IconButton, PrimaryButton } from '@/components/ui';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -66,7 +66,7 @@ export default function ServerScreen() {
   const localhost = Platform.OS !== 'web' && url !== null && isLoopback(hostOf(url));
 
   return (
-    <Screen>
+    <FormScreen>
       <View style={styles.header}>
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
           Sunucu Bağlantısı
@@ -125,7 +125,11 @@ export default function ServerScreen() {
             label={test.isPending ? 'Test ediliyor…' : 'Bağlantıyı Test Et'}
             busy={test.isPending}
             disabled={url === null}
-            onPress={() => url && test.mutate(url)}
+            onPress={() => {
+              if (!url) return;
+              Keyboard.dismiss();
+              test.mutate(url);
+            }}
           />
           <Pressable
             onPress={() => url && save.mutate(url === DEFAULT_SERVER_URL ? null : url, { onSuccess: close })}
@@ -159,7 +163,7 @@ export default function ServerScreen() {
           ) : null}
         </View>
       </ScrollView>
-    </Screen>
+    </FormScreen>
   );
 }
 

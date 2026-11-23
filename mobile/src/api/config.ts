@@ -11,12 +11,24 @@ import { resolveBaseUrl } from './baseUrl';
  *    so a physical phone on the same Wi-Fi reaches the backend without configuration.
  * 4. Standalone app: `extra.defaultApiUrl` of app.json.
  */
-const builtIn: unknown = Constants.expoConfig?.extra?.defaultApiUrl;
+function resolveDefault(): string {
+  const builtIn: unknown = Constants.expoConfig?.extra?.defaultApiUrl;
+  return resolveBaseUrl({
+    platform: Platform.OS,
+    envUrl: process.env.EXPO_PUBLIC_API_URL,
+    page: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location : undefined,
+    hostUri: Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost,
+    builtIn: typeof builtIn === 'string' ? builtIn : undefined,
+  });
+}
 
-export const DEFAULT_SERVER_URL = resolveBaseUrl({
-  platform: Platform.OS,
-  envUrl: process.env.EXPO_PUBLIC_API_URL,
-  page: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location : undefined,
-  hostUri: Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost,
-  builtIn: typeof builtIn === 'string' ? builtIn : undefined,
-});
+function safeDefault(): string {
+  try {
+    return resolveDefault();
+  } catch {
+    return 'http://localhost:8000'; // unreadable app config: the user can still enter an address
+  }
+}
+
+/** Runs while the bundle loads, so it must never throw. */
+export const DEFAULT_SERVER_URL = safeDefault();

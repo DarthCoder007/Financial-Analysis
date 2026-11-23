@@ -24,10 +24,22 @@ needs an installable APK that talks to a backend on the same Wi-Fi and real noti
 - Checks: every 5 minutes and on focus while open (React Query); about every 15 minutes in the background
   (`expo-background-task` / WorkManager, minimum interval, inexact, needs a network).
 - The task is defined before the router loads (`mobile/index.ts`), because a background start has no screens.
-- Texts are descriptive ("Düşüş Riski", trigger names) and carry a short disclaimer. Lock screen: private visibility, so it
-  does not reveal what the user holds. More than three new alerts become one summary.
+- Texts are descriptive ("Düşüş Riski", trigger names) and carry a short disclaimer. More than three new alerts become one
+  summary. The lock screen follows the phone's setting for sensitive content (Android ignores a visibility an app sets on
+  its own channel).
 - Permission is asked once, after the user follows or holds something; a switch in the settings turns it off.
 - `allowBackup` is off: the device id identifies watchlist and portfolio.
+
+### Release build (amended 2026-11-23, after the first APK closed on launch)
+- **R8 is off** (`enableMinifyInReleaseBuilds: false`). Expo SDK 58's template turns it on; with AGP 9's strict keep rules it
+  removed the constructor of WorkManager's Room database (`NoSuchMethodException: androidx.work.impl.WorkDatabase_Impl.<init>`),
+  so `androidx.startup` crashed before any JavaScript ran. Expo Go has no R8, so it never shows this. Turning R8 on again
+  (Play Store) needs keep rules such as `-keep class * extends androidx.room.RoomDatabase { <init>(); }` **and** a start of
+  that build on a device or emulator.
+- `mobile/index.ts` is the entry instead of `expo-router/entry`: it installs the error guard, defines the background task, then
+  requires `expo-router/entry`; each step is caught. `CrashGuard` wraps the root (`AppRegistry.setWrapperComponentProvider`)
+  and shows the error's name and message; `ErrorUtils` sends fatal errors outside rendering there too (release builds only).
+- No `babel.config.js`: `babel-preset-expo` adds the worklets plugin itself; adding it again would apply it twice.
 
 ### New dependencies
 `expo-notifications`, `expo-background-task`, `expo-task-manager` (peer of the former), `expo-build-properties`.

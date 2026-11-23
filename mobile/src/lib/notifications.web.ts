@@ -2,6 +2,7 @@
 export type PermissionState = 'granted' | 'undetermined' | 'denied';
 
 export const supported = false;
+export const configureForeground = (): void => undefined;
 export const permission = async (): Promise<PermissionState> => 'denied';
 export const requestPermission = async (): Promise<PermissionState> => 'denied';
 export const enabledChoice = async (): Promise<boolean | null> => false;

@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/settings';
@@ -11,6 +11,17 @@ export function Screen({ children }: { children: ReactNode }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>{children}</View>;
+}
+
+/** Screen with a form. Edge-to-edge Android windows are not resized for the keyboard, so it would cover the buttons. */
+export function FormScreen({ children }: { children: ReactNode }) {
+  return (
+    <Screen>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        {children}
+      </KeyboardAvoidingView>
+    </Screen>
+  );
 }
 
 export function LargeHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
