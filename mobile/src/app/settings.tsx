@@ -48,7 +48,7 @@ function Option({
           </AppText>
         ) : null}
       </View>
-      {selected ? <Icon name="check" size={18} strokeWidth={2.6} color={t.text} /> : null}
+      {selected ? <Icon name="check" size={18} strokeWidth={2.6} color={t.accent} /> : null}
     </Pressable>
   );
 }
@@ -115,7 +115,7 @@ function NotificationSettings() {
 
 function BackupSettings() {
   const t = useTheme();
-  const share = useExportBackup((text) => Share.share({ title: 'Finans Radarı yedeği', message: text }));
+  const share = useExportBackup((text) => Share.share({ title: 'Esvex yedeği', message: text }));
   const copy = useExportBackup((text) => Clipboard.setStringAsync(text));
   const copied = copy.data;
   return (
@@ -154,6 +154,7 @@ function BackupSettings() {
 const THEMES: { value: ThemePreference; label: string; hint?: string }[] = [
   { value: 'dark', label: 'Koyu', hint: 'Varsayılan' },
   { value: 'light', label: 'Açık' },
+  { value: 'daisy', label: 'Toz Pembe · Papatya', hint: 'Pastel pembe, papatya süslemeli' },
   { value: 'system', label: 'Sistem', hint: 'Cihaz ayarını izler' },
 ];
 
@@ -188,7 +189,7 @@ export default function SettingsScreen() {
             YÜKSELİŞ / DÜŞÜŞ RENKLERİ
           </AppText>
           {PALETTES.map((o) => {
-            const p = buildTheme(t.mode, o.value);
+            const p = buildTheme(t.name, o.value);
             return (
               <Option
                 key={o.value}

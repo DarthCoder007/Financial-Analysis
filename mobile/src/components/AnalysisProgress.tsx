@@ -56,7 +56,7 @@ export function AnalysisProgress({ fund }: { fund: boolean }) {
                 {i < active ? (
                   <Icon name="check" size={16} strokeWidth={2.6} color={t.textMuted} />
                 ) : i === active ? (
-                  <ActivityIndicator size="small" color={t.text} />
+                  <ActivityIndicator size="small" color={t.accent} />
                 ) : (
                   <View style={[styles.pending, { borderColor: t.border }]} />
                 )}

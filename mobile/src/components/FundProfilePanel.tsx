@@ -68,7 +68,7 @@ function RiskScale({ risk }: { risk: number }) {
       {RISK_STEPS.map((step) => (
         <View
           key={step}
-          style={[styles.riskStep, step <= risk ? { backgroundColor: t.text, borderColor: t.text } : { borderColor: t.neutral }]}
+          style={[styles.riskStep, step <= risk ? { backgroundColor: t.accent, borderColor: t.accent } : { borderColor: t.neutral }]}
         />
       ))}
     </View>

@@ -1,4 +1,4 @@
-# finance-app
+# Esvex · by ShevoDesign
 
 AI-assisted stock (BIST, US) and fund (TEFAS) analysis: market data, technical indicators,
 news sentiment and structured bullish/base/bearish scenarios.

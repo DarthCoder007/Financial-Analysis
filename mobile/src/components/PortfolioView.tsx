@@ -8,6 +8,7 @@ import { directionColors, RADAR_ICON, RADAR_WORD, signDirection } from '@/lib/la
 import { type BalanceCurrency, useSettings, useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
+import { DaisyBouquet } from './Botanical';
 import { DisclaimerLine } from './Screen';
 import { PortfolioSkeleton } from './Skeleton';
 import { AppText, Badge, Notice, PrimaryButton, QueryNotice, Segmented } from './ui';
@@ -217,6 +218,7 @@ export function PortfolioView() {
           <PortfolioSkeleton />
         ) : !data ? undefined : (
           <View style={{ paddingTop: space.lg, gap: space.xl }}>
+            <DaisyBouquet align="flex-start" />
             <View style={{ gap: space.xs }}>
               <AppText variant="title">Portföyünüzü oluşturun</AppText>
               <AppText variant="footnote" tone="secondary">

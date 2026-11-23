@@ -6,6 +6,7 @@ import type { AssetSearchItem, WatchlistEntry } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { useAddToWatchlist, useAssetSearch, usePrices, useRemoveFromWatchlist, useWatchlist } from '@/api/hooks';
 import { Sparkline } from '@/components/charts';
+import { DaisyBouquet } from './Botanical';
 import { DigestCard } from '@/components/DigestCard';
 import { Icon } from '@/components/Icon';
 import { DisclaimerLine } from '@/components/Screen';
@@ -126,14 +127,14 @@ function SearchRow({ item, watched, busy, onToggle }: { item: AssetSearchItem; w
         accessibilityLabel={watched ? `${item.code} takipte, çıkar` : `${item.code} takip listesine ekle`}
         style={[
           styles.addButton,
-          watched ? { borderColor: t.border } : { backgroundColor: t.text, borderColor: t.text },
+          watched ? { borderColor: t.border } : { backgroundColor: t.accent, borderColor: t.accent },
         ]}>
         {busy ? (
-          <ActivityIndicator size="small" color={watched ? t.text : t.inverse} />
+          <ActivityIndicator size="small" color={watched ? t.text : t.onAccent} />
         ) : (
-          <Icon name={watched ? 'check' : 'plus'} size={16} strokeWidth={2.6} color={watched ? t.text : t.inverse} />
+          <Icon name={watched ? 'check' : 'plus'} size={16} strokeWidth={2.6} color={watched ? t.text : t.onAccent} />
         )}
-        <AppText variant="callout" color={watched ? t.text : t.inverse} style={{ fontWeight: '600' }}>
+        <AppText variant="callout" color={watched ? t.text : t.onAccent} style={{ fontWeight: '600' }}>
           {watched ? 'Takipte' : 'Ekle'}
         </AppText>
       </Pressable>
@@ -169,8 +170,8 @@ function Samples({ samples, adding, onAdd }: { samples: readonly Sample[]; addin
                 {s.name}
               </AppText>
             </View>
-            <View style={[styles.sampleAdd, { backgroundColor: t.text }]}>
-              {busy ? <ActivityIndicator size="small" color={t.inverse} /> : <Icon name="plus" size={18} strokeWidth={2.6} color={t.inverse} />}
+            <View style={[styles.sampleAdd, { backgroundColor: t.accent }]}>
+              {busy ? <ActivityIndicator size="small" color={t.onAccent} /> : <Icon name="plus" size={18} strokeWidth={2.6} color={t.onAccent} />}
             </View>
           </Pressable>
         );
@@ -281,6 +282,7 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
               <WatchlistSkeleton />
             ) : !watchlist.data ? undefined : items.length === 0 ? (
               <View style={{ paddingTop: space.lg, gap: space.lg }}>
+                <DaisyBouquet align="flex-start" />
                 <View style={{ gap: space.xs }}>
                   <AppText variant="title">Takip listenizi oluşturun</AppText>
                   <AppText variant="footnote" tone="secondary">

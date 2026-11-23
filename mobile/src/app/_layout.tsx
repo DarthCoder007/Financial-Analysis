@@ -46,7 +46,7 @@ function ThemedStack() {
     const base = t.mode === 'dark' ? DarkTheme : DefaultTheme;
     return {
       ...base,
-      colors: { ...base.colors, background: t.bg, card: t.bg, border: t.border, text: t.text, primary: t.text },
+      colors: { ...base.colors, background: t.bg, card: t.bg, border: t.border, text: t.text, primary: t.accent },
     };
   }, [t]);
 

@@ -677,7 +677,7 @@ export default function AssetScreen() {
           {radar.data?.items.map((s) => (
             <RadarCard key={s.id} signal={s} onAsset />
           ))}
-          <Card style={{ gap: space.xl }}>
+          <Card daisy style={{ gap: space.xl }}>
             {report ? (
               <AnalysisBody report={report} open={open} toggle={(s) => setOpen((cur) => (cur === s ? null : s))} technical={technical} />
             ) : analysis.isFetching ? (

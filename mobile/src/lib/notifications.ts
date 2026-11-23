@@ -147,7 +147,7 @@ async function presentDigest(d: MorningDigest): Promise<void> {
 
 export async function presentTest(): Promise<void> {
   await setUpChannels();
-  await present('test', 'test', 'Bildirimler çalışıyor', 'Radar sinyalleri, KAP bildirimleri, alarmlarınız ve sabah bülteni böyle görünecek.', {
+  await present('test', 'test', 'Esvex bildirimleri çalışıyor', 'Radar sinyalleri, KAP bildirimleri, alarmlarınız ve sabah bülteni böyle görünecek.', {
     kind: 'test',
   });
 }

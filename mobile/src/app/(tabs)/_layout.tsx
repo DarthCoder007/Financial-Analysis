@@ -27,7 +27,7 @@ export default function TabLayout() {
             height: barHeight,
             ...(Platform.OS === 'web' ? { paddingTop: 4, paddingBottom: 8 } : null),
           },
-          tabBarActiveTintColor: t.text,
+          tabBarActiveTintColor: t.accent,
           tabBarInactiveTintColor: t.textMuted,
           tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         }}>

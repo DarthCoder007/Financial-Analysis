@@ -1,4 +1,4 @@
-# CLAUDE.md — Yapay Zekâ Destekli Borsa, Fon ve Finansal Haber Analiz Uygulaması
+# CLAUDE.md — Esvex (by ShevoDesign): Yapay Zekâ Destekli Borsa, Fon ve Finansal Haber Analiz Uygulaması
 
 Bu dosya projenin **tek doğruluk kaynağıdır** (single source of truth). Mimari, klasör yapısı, API sözleşmeleri,
 kod standartları ve kütüphane seçimleri burada tanımlanır. Bu kurallarla çelişen bir değişiklik yapılacaksa önce bu
@@ -106,7 +106,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │       └── fixtures/         # Sabit OHLCV CSV'leri, örnek haber JSON'ları
 └── mobile/                    # Expo SDK 58 + expo-router (src/app), TypeScript strict
     ├── package.json          # scripts: gen:api, typecheck, web, android, ios
-    ├── app.json              # com.financeapp.radar, koyu splash/ikon #0F1115, cleartext, bildirim izni
+    ├── app.json              # Esvex, com.shevodesign.esvex, koyu splash/ikon #0F1115 (assets/, ADR 0010), cleartext, bildirim izni
     ├── eas.json              # preview → kurulabilir .apk, production → app-bundle
     ├── index.ts              # giriş: hata yakalayıcı → arka plan görevi → expo-router/entry (her adım try/catch)
     ├── tsconfig.json         # strict + noUncheckedIndexedAccess, alias @/* → src/*
@@ -128,7 +128,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │                     #   errors.ts (hata → sade Türkçe), baseUrl.ts, config.ts, server.ts (kayıtlı adres,
         │                     #   bağlantı testi), notifications.ts (bildirim hook'ları), device.ts
         ├── components/       # ui.tsx, charts.tsx (Sparkline, ShareBar, ScoreBar), PriceChart.tsx (mum/çizgi),
-        │                     #   IndicatorPanels.tsx (RSI/MACD), FundamentalsPanel.tsx, FundProfilePanel.tsx, BenchmarkCard.tsx, ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma),
+        │                     #   IndicatorPanels.tsx (RSI/MACD), FundamentalsPanel.tsx, FundProfilePanel.tsx, BenchmarkCard.tsx, Botanical.tsx (papatya süsleri), ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma),
         │                     #   Skeleton.tsx, AnalysisProgress.tsx (aşamalı analiz bekleme), WatchlistView.tsx,
         │                     #   PortfolioView.tsx, RadarCard.tsx, RadarBanner.tsx (uygulama içi uyarı bandı),
         │                     #   NotificationsHost.tsx (bildirim denetimi + dokunma; web'de boş)
@@ -184,7 +184,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Tip üretimi | `openapi-typescript` (npx ile sabit 7.13.0) + `openapi-fetch` + `openapi-react-query` | TS 6 peer çakışması nedeniyle devDep değil |
 | Grafikler | `react-native-svg` (kendi bileşenleri) | Mum/çizgi, scrub, iki parmakla yakınlaştırma (`react-native-gesture-handler` 3 hook API'si) |
 | Animasyon/jest | `react-native-reanimated`, `react-native-gesture-handler` | |
-| Tema | `useColorScheme` + kendi token sistemi | Light/Dark/Sistem |
+| Tema | `useColorScheme` + kendi token sistemi | Koyu/Açık/Toz Pembe · Papatya/Sistem (ADR 0010) |
 | i18n | `i18next` + `react-i18next`, `expo-localization` | Varsayılan `tr-TR` |
 | Bildirim | `expo-notifications` | Yalnızca yerel bildirim; push yok (ADR 0006) |
 | Pano | `expo-clipboard` | Yedek kopyalama/yapıştırma (ADR 0008) |
@@ -666,7 +666,9 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 ## 7. Mobil UI/UX Kuralları
 
 - **Tema:** Tüm renkler `src/theme/tokens.ts` içinde; bileşenlerde sabit renk kodu (`#xxxxxx`) **yasak**.
-  Varsayılan koyu (`bg #0F1115`, `surface #171A21`, ince `border`); Açık/Sistem ayarlardan. Yükseliş/düşüş renkleri
+  Varsayılan koyu (`bg #0F1115`, `surface #171A21`, ince `border`); Açık, Toz Pembe · Papatya (`daisy`) ve Sistem
+  ayarlardan. Vurgu rengi `accent`/`onAccent`, seçili bölme `selected`; `daisy` dışındaki temalarda süs (`botanical`) yoktur.
+  Süsler yalnızca `Botanical.tsx` ile, içeriğin arkasında ve dokunmaya kapalı çizilir. Yükseliş/düşüş renkleri
   `up`/`down` tokenları; palet `greenRed` (varsayılan, yumuşak) veya `blueOrange` (erişilebilirlik). Aşırı alım/satım
   etiketi renkle değil biçimle ayrılır (çerçeve + uyarı ikonu; amber, turuncuyla karışır). Yön her zaman
   işaret (+/−) veya kelimeyle de belirtilir. Sekme çubuğu ve üst butonlar zemine karışır (beyaz yüzey yok).
@@ -819,7 +821,7 @@ Bir iş "bitti" sayılmadan önce:
 2. Şema değiştiyse `docs/openapi.json` ve `mobile/src/api/schema.d.ts` güncellenmiştir.
 3. Analiz çıktısı üreten her yol disclaimer içerir (test ile doğrulanmış).
 4. Yeni ortam değişkeni varsa `.env.example` güncellenmiştir.
-5. Mobilde değişen ekran hem Light hem Dark temada kontrol edilmiştir.
+5. Mobilde değişen ekran Koyu, Açık ve Papatya temalarında kontrol edilmiştir.
 6. Mimari bir karar alındıysa `docs/adr/` altına kısa bir kayıt eklenmiştir.
 
 ---
@@ -843,5 +845,7 @@ Bir iş "bitti" sayılmadan önce:
   fiyatla denendi; cihaz bildirimleri telefonda **henüz denenmedi**. Varsayılan sunucu adresi `192.168.1.103:8000`.
 - **Fon künyesi ve kıyaslama:** tamam (ADR 0009). Canlı testte getiriler TEFAS'ın kendi değerleriyle uyuştu; mobil değişiklik
   henüz bir APK'da değil.
+- **Marka (Esvex):** ad, paket `com.shevodesign.esvex`, ikon/açılış ekranı ve papatya teması tamam (ADR 0010). Eski
+  `com.financeapp.radar` uygulaması güncellenmez; veri yedekle taşınır.
 - **Sonraki adım:** APK'yı cihazda doğrulama; kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
   test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.

@@ -1,26 +1,28 @@
 {
   "expo": {
-    "name": "Finans Radarı",
+    "name": "Esvex",
     "slug": "finance-app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "financeapp",
+    "icon": "./assets/icon.png",
+    "scheme": "esvex",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon.png",
-      "bundleIdentifier": "com.financeapp.radar"
+      "icon": "./assets/icon.png",
+      "bundleIdentifier": "com.shevodesign.esvex"
     },
     "android": {
-      "package": "com.financeapp.radar",
+      "package": "com.shevodesign.esvex",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#0F1115",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png"
       },
       "allowBackup": false,
-      "permissions": ["android.permission.POST_NOTIFICATIONS"],
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ],
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -30,7 +32,7 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -38,11 +40,11 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#0F1115",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 160,
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 192,
           "dark": {
             "backgroundColor": "#0F1115",
-            "image": "./assets/images/splash-icon.png"
+            "image": "./assets/splash-icon.png"
           }
         }
       ],
@@ -58,8 +60,8 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/images/notification-icon.png",
-          "color": "#4CC38A",
+          "icon": "./assets/notification-icon.png",
+          "color": "#B87B80",
           "enableRemoteNotifications": false
         }
       ],

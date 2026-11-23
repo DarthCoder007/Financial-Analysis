@@ -19,6 +19,7 @@ import { STATUS_WORD, statusStyle } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space, type } from '@/theme/tokens';
 
+import { DaisyBouquet, DaisyCorner } from './Botanical';
 import { Icon, type IconName } from './Icon';
 
 type Variant = keyof typeof type;
@@ -83,11 +84,11 @@ export function Chip({
       accessibilityState={{ selected }}
       style={[
         styles.chip,
-        { backgroundColor: selected ? t.text : 'transparent', borderColor: selected ? t.text : t.border },
+        { backgroundColor: selected ? t.accent : 'transparent', borderColor: selected ? t.accent : t.border },
       ]}>
-      <AppText variant="callout" color={selected ? t.inverse : t.textSecondary} style={{ fontWeight: '600' }}>
+      <AppText variant="callout" color={selected ? t.onAccent : t.textSecondary} style={{ fontWeight: '600' }}>
         {label}
-        {count !== undefined ? <AppText variant="caption" color={selected ? t.inverse : t.textMuted}>{`  ${count}`}</AppText> : null}
+        {count !== undefined ? <AppText variant="caption" color={selected ? t.onAccent : t.textMuted}>{`  ${count}`}</AppText> : null}
       </AppText>
     </Pressable>
   );
@@ -120,7 +121,7 @@ export function Segmented<T extends string>({
             accessibilityRole="button"
             accessibilityState={{ selected: on, disabled: o.disabled }}
             hitSlop={{ top: 5, bottom: 5 }}
-            style={[styles.segment, fill && { flex: 1 }, on && { backgroundColor: t.mode === 'dark' ? t.skeleton : t.surface }]}>
+            style={[styles.segment, fill && { flex: 1 }, on && { backgroundColor: t.selected }]}>
             <AppText
               variant="caption"
               color={o.disabled ? t.textMuted : on ? t.text : t.textSecondary}
@@ -134,10 +135,13 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+export function Card({ children, style, daisy }: { children: ReactNode; style?: ViewStyle; daisy?: boolean }) {
   const t = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, style]}>{children}</View>
+    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, style]}>
+      {daisy ? <DaisyCorner corner="topRight" size={128} low /> : null}
+      {children}
+    </View>
   );
 }
 
@@ -181,7 +185,7 @@ export function FeedTag({ provenance }: { provenance: Provenance }) {
   const { label, live } = feedInfo(provenance);
   return (
     <View accessible accessibilityLabel={`Veri kaynağı: ${label}`} style={[styles.feedTag, { borderColor: t.border }]}>
-      {live ? <Dot color={t.text} size={6} /> : null}
+      {live ? <Dot color={t.accent} size={6} /> : null}
       <AppText variant="caption" tone={live ? 'primary' : 'secondary'} numberOfLines={1} style={{ flexShrink: 1 }}>
         {label}
       </AppText>
@@ -245,9 +249,9 @@ export function PrimaryButton({
       disabled={busy || disabled}
       accessibilityRole="button"
       accessibilityState={{ busy, disabled: busy || disabled }}
-      style={({ pressed }) => [styles.primary, { backgroundColor: t.text, opacity: disabled ? 0.4 : pressed || busy ? 0.8 : 1 }]}>
-      {busy ? <ActivityIndicator color={t.inverse} /> : null}
-      <AppText variant="headline" color={t.inverse}>
+      style={({ pressed }) => [styles.primary, { backgroundColor: t.accent, opacity: disabled ? 0.4 : pressed || busy ? 0.8 : 1 }]}>
+      {busy ? <ActivityIndicator color={t.onAccent} /> : null}
+      <AppText variant="headline" color={t.onAccent}>
         {label}
       </AppText>
     </Pressable>
@@ -332,6 +336,7 @@ export function QueryNotice({
 export function CenterState({ title, message }: { title?: string; message: string }) {
   return (
     <View style={styles.center}>
+      <DaisyBouquet />
       {title ? <AppText variant="headline" style={{ textAlign: 'center' }}>{title}</AppText> : null}
       <AppText variant="footnote" tone="secondary" style={{ textAlign: 'center' }}>
         {message}
@@ -352,7 +357,7 @@ const styles = StyleSheet.create({
   },
   segmented: { flexDirection: 'row', padding: 3, borderRadius: radius.md, gap: 2 },
   segment: { minWidth: 44, height: 34, paddingHorizontal: space.md, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.xl },
+  card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.xl, overflow: 'hidden' },
   pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
   feedTag: {
     flexDirection: 'row',

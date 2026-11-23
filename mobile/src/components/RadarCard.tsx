@@ -9,6 +9,7 @@ import { directionColors, RADAR_ICON, RADAR_WORD, triggerText } from '@/lib/labe
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
+import { DaisyCorner } from './Botanical';
 import { Icon } from './Icon';
 import { AppText, Pill } from './ui';
 
@@ -55,6 +56,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
 
   return (
     <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <DaisyCorner corner="bottomRight" size={88} />
       {onAsset ? (
         body
       ) : (
@@ -91,7 +93,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
 });
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md },
+  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md, overflow: 'hidden' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   direction: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   name: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },

@@ -37,7 +37,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         const parsed: unknown = JSON.parse(raw);
         if (!isSettings(parsed)) return;
         setSettings({
-          theme: ['system', 'dark', 'light'].includes(String(parsed.theme))
+          theme: ['system', 'dark', 'light', 'daisy'].includes(String(parsed.theme))
             ? (parsed.theme as ThemePreference)
             : DEFAULTS.theme,
           palette: parsed.palette === 'blueOrange' ? 'blueOrange' : 'greenRed',
@@ -78,6 +78,6 @@ export function useSettings(): SettingsContextValue {
 export function useTheme(): Theme {
   const { theme, palette } = useSettings();
   const system = useColorScheme();
-  const mode = theme === 'system' ? (system === 'light' ? 'light' : 'dark') : theme;
-  return useMemo(() => buildTheme(mode, palette), [mode, palette]);
+  const name = theme === 'system' ? (system === 'light' ? 'light' : 'dark') : theme;
+  return useMemo(() => buildTheme(name, palette), [name, palette]);
 }

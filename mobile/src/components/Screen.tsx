@@ -5,12 +5,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
+import { DaisyCorner } from './Botanical';
 import { AppText } from './ui';
 
 export function Screen({ children }: { children: ReactNode }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>{children}</View>;
+  return (
+    <View style={{ flex: 1, overflow: 'hidden', backgroundColor: t.bg, paddingTop: insets.top }}>
+      <DaisyCorner corner="topRight" size={168} low />
+      <DaisyCorner corner="bottomLeft" size={148} />
+      {children}
+    </View>
+  );
 }
 
 /** Screen with a form. Edge-to-edge Android windows are not resized for the keyboard, so it would cover the buttons. */

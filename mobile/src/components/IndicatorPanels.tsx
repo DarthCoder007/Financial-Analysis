@@ -25,7 +25,7 @@ export function RsiPanel({ values, control }: { values: Num[]; control: ChartCon
               {[70, 30].map((v) => (
                 <Line key={v} x1={0} x2={width} y1={y(v)} y2={y(v)} stroke={t.textMuted} strokeWidth={1} strokeDasharray="3 4" />
               ))}
-              <Path d={linePath(values, x, y)} stroke={t.text} strokeWidth={1.5} fill="none" strokeLinejoin="round" />
+              <Path d={linePath(values, x, y)} stroke={t.accent} strokeWidth={1.5} fill="none" strokeLinejoin="round" />
               {scrub !== null ? <Line x1={x(scrub)} x2={x(scrub)} y1={0} y2={RSI_HEIGHT} stroke={t.textMuted} strokeWidth={1} /> : null}
             </Svg>
           </View>
@@ -72,7 +72,7 @@ export function MacdPanel({
               <Path d={rising} fill={t.up} fillOpacity={0.7} />
               <Path d={falling} fill={t.down} fillOpacity={0.7} />
               <Path d={linePath(signal, x, y)} stroke={t.textMuted} strokeWidth={1.5} strokeDasharray="4 3" fill="none" />
-              <Path d={linePath(macd, x, y)} stroke={t.text} strokeWidth={1.5} fill="none" strokeLinejoin="round" />
+              <Path d={linePath(macd, x, y)} stroke={t.accent} strokeWidth={1.5} fill="none" strokeLinejoin="round" />
               {scrub !== null ? <Line x1={x(scrub)} x2={x(scrub)} y1={0} y2={MACD_HEIGHT} stroke={t.textMuted} strokeWidth={1} /> : null}
             </Svg>
           </View>
