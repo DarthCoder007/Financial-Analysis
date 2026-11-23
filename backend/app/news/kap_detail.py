@@ -296,6 +296,15 @@ class KapDetailService:
         details = await self._repo.details([r.id for r in wanted]) if wanted else {}
         return {r.id: catalyst_of(r, details.get(r.id)) for r in wanted}
 
+    async def latest_impacts(
+        self, symbols: Collection[str], *, max_mentions: int
+    ) -> dict[str, tuple[NewsItemRow, KapDetailRow]]:
+        """Newest disclosure with an impact sentence by symbol."""
+        if not symbols:
+            return {}
+        since = self._clock() - timedelta(days=self._settings.kap_detail_lookback_days)
+        return await self._repo.latest_impacts(symbols, since=since, max_mentions=max_mentions)
+
     async def _process(self, symbols: list[str], since: datetime, limit: int) -> int:
         if self._llm is None or not symbols or limit <= 0:
             return 0

@@ -428,6 +428,38 @@ class NewsRepository:
                 found.update((r.news_id, r) for r in (await session.scalars(stmt)).all())
         return found
 
+    async def latest_impacts(
+        self, symbols: Collection[str], *, since: datetime, max_mentions: int
+    ) -> dict[str, tuple[NewsItemRow, KapDetailRow]]:
+        """Newest disclosure with an impact sentence by symbol. One that names more than
+        `max_mentions` symbols does not say whom its sentence is about."""
+        mentions = (
+            select(func.count())
+            .where(NewsItemSymbolRow.news_id == NewsItemRow.id)
+            .correlate(NewsItemRow)
+            .scalar_subquery()
+        )
+        tagged = NewsItemSymbolRow.__table__.alias()
+        stmt = (
+            select(tagged.c.symbol, NewsItemRow, KapDetailRow)
+            .join(tagged, tagged.c.news_id == NewsItemRow.id)
+            .join(KapDetailRow, KapDetailRow.news_id == NewsItemRow.id)
+            .options(raiseload(NewsItemRow.symbols))
+            .where(
+                tagged.c.symbol.in_(symbols),
+                NewsItemRow.published_at >= since,
+                KapDetailRow.catalyst_type.is_not(None),
+                KapDetailRow.impact_summary.is_not(None),
+                mentions <= max_mentions,
+            )
+            .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc())
+        )
+        found: dict[str, tuple[NewsItemRow, KapDetailRow]] = {}
+        async with self._sessionmaker() as session:
+            for symbol, item, detail in (await session.execute(stmt)).all():
+                found.setdefault(symbol, (item, detail))
+        return found
+
     async def prune(self, older_than: datetime) -> int:
         async with self._write_lock, self._sessionmaker() as session, session.begin():
             result = await session.execute(

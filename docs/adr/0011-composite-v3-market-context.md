@@ -50,6 +50,9 @@ The technical score has the v3 layers. A breakout or crossover confirmed by volu
 `bear_volatile` an oversold reversal no longer raises the priority. Catalysts carry type and impact; text that arrives later
 updates the open signal without alerting again.
 
+`kap_impact` (read time, not stored): the sentence of the disclosure behind the signal, otherwise the newest one of a followed or
+held asset from the last two weeks, also on purely technical signals. The card shows it apart from the reason, with type and age.
+
 ## Measured (`docs/backtest/2026-11-23-composite.v3.md`)
 Relative strength, volume and regime were applied as in production; news and valuation have no history and are unmeasured.
 

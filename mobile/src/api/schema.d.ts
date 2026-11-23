@@ -1891,6 +1891,34 @@ export interface components {
              */
             impact_summary?: string | null;
         };
+        /**
+         * RadarKapImpact
+         * @description What an important KAP disclosure of the asset says.
+         */
+        RadarKapImpact: {
+            /**
+             * Id
+             * @description NewsItem.id
+             */
+            id: string;
+            /** Url */
+            url: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Catalyst Type
+             * @enum {string}
+             */
+            catalyst_type: "yeni_is_iliskisi" | "temettu" | "bedelsiz_sermaye" | "bilanco" | "geri_alim" | "ortaklik_pay" | "dava_ceza" | "diger";
+            /**
+             * Impact Summary
+             * @description One Turkish sentence from the disclosure's text.
+             */
+            impact_summary: string;
+        };
         /** RadarPage */
         RadarPage: {
             /**
@@ -1961,6 +1989,8 @@ export interface components {
              * @description Strongest first; empty without news.
              */
             catalysts: components["schemas"]["RadarCatalyst"][];
+            /** @description Disclosure behind the signal, or the newest one (last two weeks by default) of a followed or held asset; not necessarily the reason for the signal. */
+            kap_impact?: components["schemas"]["RadarKapImpact"] | null;
             /**
              * Detected At
              * Format: date-time

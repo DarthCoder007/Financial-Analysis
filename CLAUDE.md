@@ -606,6 +606,9 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Özet:** önce şablon yazılır; orta/yüksek öncelikte Haiku iki cümle yazar (`radar.v2.md`). Guard: ortak kurallar + tam iki
   cümle + öngörü/hedef fiyat/fırsat yasağı. İhlalde şablon kalır.
 - KAP dayanakları `catalyst_type`/`impact_summary` taşır; sonradan okunan gövde kaydı günceller, yeniden uyarmaz.
+  `RadarSignal.kap_impact`: sinyalin kendi KAP dayanağı, yoksa takip/portföydeki varlığın son `KAP_DETAIL_LOOKBACK_DAYS` gündeki en
+  yeni etki cümlesi (en çok 2 varlığa etiketli bildirim). Okuma anında eklenir; sinyalin nedeni olmayabilir, bu yüzden kartta
+  özetten ayrı, `KAP · tür · zaman` etiketiyle durur.
 - **Zamanlama:** `radar_scan` (`RADAR_SCAN_MINUTES`); fiyat yalnızca seans saatinde yenilenir, haber her çalışmada okunur.
   Toplu tarama kotalı sağlayıcı kullanmaz (`bulk=True`).
 
@@ -722,7 +725,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Sayı formatı:** `tr-TR` (`1.234,56 ₺`, `%5,23`). Tüm formatlama `src/lib/format.ts` üzerinden.
 - **Portföy:** üstte toplam değer + kâr/zarar, satırda adet · maliyet, değer, %, tutar; rozetler ikon + kelime. Sayı alanları
   `parseDecimal` (Türkçe virgül; tek nokta + 3 hane = binlik) ile okunur ve yorumlanan toplam gösterilir.
-- **Radar:** kartta yön (ikon + kelime), `RSI Dönüşü + KAP` etiketi, iki cümle; "Yapay zeka özeti" / "Kural özeti" belirtilir.
+- **Radar:** kartta yön (ikon + kelime), `RSI Dönüşü + KAP` etiketi, iki cümle, varsa KAP etki cümlesi; "Yapay zeka özeti" / "Kural özeti" belirtilir.
 - **Uyarı bandı:** takip/portföydeki yeni yüksek öncelikli sinyal sekme çubuğunun üstünde gösterilir (`RadarBanner`); son görülen
   `alert_at` cihazda saklanır. Uygulama kapalıyken yerel bildirim kullanılır (§5.5).
 - **Ekranlar:** Takip listesi (sparkline + günlük değişim + teknik durum etiketi), Varlık detayı (zaman aralığı seçici,

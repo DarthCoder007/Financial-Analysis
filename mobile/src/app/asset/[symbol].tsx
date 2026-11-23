@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { $api, type AnalysisReport, type KapAlert, type PortfolioPosition, type PriceInterval, type PriceRange } from '@/api/client';
 import { describeError } from '@/api/errors';
@@ -19,7 +19,7 @@ import {
   useRemoveFromWatchlist,
   useWatchlist,
 } from '@/api/hooks';
-import { CatalystRow, FactorRows, InvalidationBox, RegimeBadge } from '@/components/AnalysisFactors';
+import { CatalystRow, FactorRows, InvalidationBox, NARROW, RegimeBadge } from '@/components/AnalysisFactors';
 import { AnalysisProgress } from '@/components/AnalysisProgress';
 import { BenchmarkCard } from '@/components/BenchmarkCard';
 import { ScoreBar, ShareBar } from '@/components/charts';
@@ -97,6 +97,7 @@ function AnalysisBody({
   technical: React.ReactNode;
 }) {
   const t = useTheme();
+  const narrow = useWindowDimensions().width < NARROW;
   const dominant = report.scenarios.find((s) => s.kind === report.dominant_scenario);
   const [, domText] = directionColors(t, scenarioDirection(report.dominant_scenario));
   const parts = report.scenarios.map((s) => ({
@@ -131,7 +132,7 @@ function AnalysisBody({
       <View style={{ gap: space.sm }}>
         <ShareBar parts={parts} />
         <View
-          style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.sm, rowGap: 4 }}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: narrow ? 'flex-start' : 'space-between', columnGap: space.md, rowGap: 4 }}
           accessible
           accessibilityLabel={report.scenarios.map((s) => `${SCENARIO_WORD[s.kind]} yüzde ${nf(s.probability * 100, 0)}`).join(', ')}>
           {report.scenarios.map((s) => (

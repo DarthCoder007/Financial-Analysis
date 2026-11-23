@@ -202,7 +202,12 @@ def create_app(
         clock=clock,
     )
     radar_service = RadarService(
-        radar_repo, radar_scanner, watched=watched_symbols, held=held_symbols, clock=clock
+        radar_repo,
+        radar_scanner,
+        kap_details=kap_details,
+        watched=watched_symbols,
+        held=held_symbols,
+        clock=clock,
     )
     tcmb = TcmbClient(
         http, attempts=settings.http_retry_attempts, backoff_seconds=settings.http_backoff_seconds

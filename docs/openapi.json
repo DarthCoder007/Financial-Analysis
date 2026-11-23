@@ -5834,6 +5834,55 @@
         "title": "RadarCatalyst",
         "description": "News item behind a signal, as scored when the signal was last updated."
       },
+      "RadarKapImpact": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "NewsItem.id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "catalyst_type": {
+            "type": "string",
+            "enum": [
+              "yeni_is_iliskisi",
+              "temettu",
+              "bedelsiz_sermaye",
+              "bilanco",
+              "geri_alim",
+              "ortaklik_pay",
+              "dava_ceza",
+              "diger"
+            ],
+            "title": "Catalyst Type"
+          },
+          "impact_summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Impact Summary",
+            "description": "One Turkish sentence from the disclosure's text."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "url",
+          "published_at",
+          "catalyst_type",
+          "impact_summary"
+        ],
+        "title": "RadarKapImpact",
+        "description": "What an important KAP disclosure of the asset says."
+      },
       "RadarPage": {
         "properties": {
           "items": {
@@ -5983,6 +6032,17 @@
             "type": "array",
             "title": "Catalysts",
             "description": "Strongest first; empty without news."
+          },
+          "kap_impact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RadarKapImpact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Disclosure behind the signal, or the newest one (last two weeks by default) of a followed or held asset; not necessarily the reason for the signal."
           },
           "detected_at": {
             "type": "string",

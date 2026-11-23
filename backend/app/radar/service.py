@@ -1,20 +1,22 @@
 """Read side of the radar."""
 
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from datetime import datetime, timedelta
 
 from app.core.disclaimer import get_disclaimer
 from app.core.errors import ValidationAppError
 from app.db.models import RadarSignalRow
 from app.domain.symbols import Symbol
+from app.news.kap_detail import KapDetailService
 from app.radar.repository import RadarRepository
 from app.radar.rules import HIGH, LOW, MEDIUM
-from app.radar.scanner import RadarScanner
+from app.radar.scanner import MAX_MENTIONS_KAP, RadarScanner
 from app.schemas.common import Market
 from app.schemas.radar import (
     RadarBrief,
     RadarCatalyst,
     RadarDirection,
+    RadarKapImpact,
     RadarPage,
     RadarPriority,
     RadarSetup,
@@ -40,12 +42,14 @@ class RadarService:
         repo: RadarRepository,
         scanner: RadarScanner,
         *,
+        kap_details: KapDetailService,
         watched: Holdings,
         held: Holdings,
         clock: Callable[[], datetime],
     ) -> None:
         self._repo = repo
         self._scanner = scanner
+        self._kap_details = kap_details
         self._watched = watched
         self._held = held
         self._clock = clock
@@ -78,8 +82,23 @@ class RadarService:
             market=_MARKETS.get(market, (market,)),
             limit=limit,
         )
+        followed = {r.symbol for r in rows} & (watched | held)
+        impacts = {
+            symbol: RadarKapImpact.model_validate(
+                {
+                    "id": item.id,
+                    "url": item.url,
+                    "published_at": item.published_at,
+                    "catalyst_type": detail.catalyst_type,
+                    "impact_summary": detail.impact_summary,
+                }
+            )
+            for symbol, (item, detail) in (
+                await self._kap_details.latest_impacts(followed, max_mentions=MAX_MENTIONS_KAP)
+            ).items()
+        }
         return RadarPage(
-            items=[_signal(r, watched, held) for r in rows],
+            items=[_signal(r, watched, held, impacts.get(r.symbol)) for r in rows],
             scanned_at=self._scanner.scanned_at or await self._repo.last_seen(),
             universe_size=self._scanner.universe_size,
             disclaimer=get_disclaimer(),
@@ -105,7 +124,23 @@ class RadarService:
         return found
 
 
-def _signal(row: RadarSignalRow, watched: set[str], held: set[str]) -> RadarSignal:
+def _own_impact(catalysts: Sequence[RadarCatalyst]) -> RadarKapImpact | None:
+    for c in catalysts:
+        if c.catalyst_type and c.impact_summary:
+            return RadarKapImpact(
+                id=c.id,
+                url=c.url,
+                published_at=c.published_at,
+                catalyst_type=c.catalyst_type,
+                impact_summary=c.impact_summary,
+            )
+    return None
+
+
+def _signal(
+    row: RadarSignalRow, watched: set[str], held: set[str], latest: RadarKapImpact | None
+) -> RadarSignal:
+    catalysts = [RadarCatalyst.model_validate(c) for c in row.catalysts]
     setups = [s for s in RadarSetup if getattr(row, s.value)]
     return RadarSignal(
         id=row.id,
@@ -119,7 +154,8 @@ def _signal(row: RadarSignalRow, watched: set[str], held: set[str]) -> RadarSign
         technical_score=row.technical_score,
         summary=row.summary,
         mode="llm" if row.summary_model else "template",
-        catalysts=[RadarCatalyst.model_validate(c) for c in row.catalysts],
+        catalysts=catalysts,
+        kap_impact=_own_impact(catalysts) or latest,
         detected_at=row.detected_at,
         alert_at=row.alert_at,
         data_as_of=row.data_as_of,

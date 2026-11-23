@@ -52,6 +52,18 @@ class RadarCatalyst(StrictModel):
     )
 
 
+class RadarKapImpact(StrictModel):
+    """What an important KAP disclosure of the asset says."""
+
+    id: str = Field(description="NewsItem.id")
+    url: str
+    published_at: datetime
+    catalyst_type: CatalystType
+    impact_summary: str = Field(
+        min_length=1, description="One Turkish sentence from the disclosure's text."
+    )
+
+
 class RadarSignal(StrictModel):
     """Rules that match right now. Describes the current state; it is not a forecast."""
 
@@ -69,6 +81,11 @@ class RadarSignal(StrictModel):
     summary: str = Field(min_length=1, description="Why it is on the radar: two Turkish sentences.")
     mode: Literal["llm", "template"]
     catalysts: list[RadarCatalyst] = Field(description="Strongest first; empty without news.")
+    kap_impact: RadarKapImpact | None = Field(
+        default=None,
+        description="Disclosure behind the signal, or the newest one (last two weeks by default) "
+        "of a followed or held asset; not necessarily the reason for the signal.",
+    )
     detected_at: datetime
     alert_at: datetime = Field(description="Detection, or when the priority last rose.")
     data_as_of: datetime | None = Field(description="Last price bar used by the technical rules.")

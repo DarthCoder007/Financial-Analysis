@@ -22,7 +22,10 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
   const mine = signal.in_portfolio ? 'Portföyünüzde' : signal.in_watchlist ? 'Takibinizde' : null;
   const footer = [onAsset ? null : mine, signal.mode === 'llm' ? 'Yapay zeka özeti' : 'Kural özeti'].filter(Boolean).join(' · ');
   const news = signal.catalysts[0];
-  const type = news?.catalyst_type && news.catalyst_type !== 'diger' ? CATALYST_WORD[news.catalyst_type] : null;
+  const kap = signal.kap_impact;
+  const kapLabel = kap
+    ? ['KAP', kap.catalyst_type === 'diger' ? null : CATALYST_WORD[kap.catalyst_type], relativeTime(kap.published_at)].filter(Boolean).join(' · ')
+    : '';
 
   const body = (
     <>
@@ -52,6 +55,14 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
       <AppText variant="body" tone="secondary">
         {signal.summary}
       </AppText>
+      {kap ? (
+        <View style={[styles.impact, { backgroundColor: t.surfaceAlt }]}>
+          <AppText variant="caption" tone="muted">
+            {kapLabel}
+          </AppText>
+          <AppText variant="footnote">{kap.impact_summary}</AppText>
+        </View>
+      ) : null}
     </>
   );
 
@@ -64,7 +75,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
         <Pressable
           onPress={() => router.push({ pathname: '/asset/[symbol]', params: { symbol: signal.symbol } })}
           accessibilityRole="button"
-          accessibilityLabel={`${code}, ${RADAR_WORD[signal.direction]}, ${triggers}${signal.priority === 'high' ? ', yüksek öncelik' : ''}. ${signal.summary}`}
+          accessibilityLabel={`${code}, ${RADAR_WORD[signal.direction]}, ${triggers}${signal.priority === 'high' ? ', yüksek öncelik' : ''}. ${signal.summary}${kap ? ` ${kapLabel}: ${kap.impact_summary}` : ''}`}
           style={({ pressed }) => ({ gap: space.md, opacity: pressed ? 0.6 : 1 })}>
           {body}
         </Pressable>
@@ -73,14 +84,14 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
         <Pressable
           onPress={() => void WebBrowser.openBrowserAsync(news.url)}
           accessibilityRole="link"
-          accessibilityLabel={`${news.source_name}: ${news.impact_summary ?? news.title}. Kaynağı aç`}
+          accessibilityLabel={`${news.source_name}: ${news.title}. Kaynağı aç`}
           style={({ pressed }) => [styles.news, { borderTopColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <AppText variant="caption" tone="muted">
-              {[news.source_name, type, relativeTime(news.published_at)].filter(Boolean).join(' · ')}
+              {news.source_name} · {relativeTime(news.published_at)}
             </AppText>
-            <AppText variant="footnote" numberOfLines={news.impact_summary ? 3 : 2}>
-              {news.impact_summary ?? news.title}
+            <AppText variant="footnote" numberOfLines={2}>
+              {news.title}
             </AppText>
           </View>
           <Icon name="external" size={16} color={t.textMuted} />
@@ -99,5 +110,6 @@ const styles = StyleSheet.create({
   direction: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   name: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  impact: { gap: 2, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm },
   news: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md },
 });

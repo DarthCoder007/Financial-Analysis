@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AnalysisReport, MarketRegime, ReportCatalyst } from '@/api/client';
 import { money, nf, period, shortDate, signed } from '@/lib/format';
@@ -24,9 +24,13 @@ export function RegimeBadge({ regime }: { regime: MarketRegime }) {
   );
 }
 
+/** Below this width the labels of the analysis card are shortened or wrap. */
+export const NARROW = 360;
+
 /** One line; the full sentence is in the "Senaryolar" panel. */
 export function InvalidationBox({ report }: { report: AnalysisReport }) {
   const t = useTheme();
+  const narrow = useWindowDimensions().width < NARROW;
   const { invalidation_level: level, invalidation_condition: condition, last_price: last } = report;
   if (level === null || !condition) return null;
   const above = last !== null && level > last;
@@ -36,7 +40,7 @@ export function InvalidationBox({ report }: { report: AnalysisReport }) {
       accessible
       accessibilityLabel={`Geçersiz kılma eşiği: ${condition}`}>
       <AppText variant="footnote" tone="secondary">
-        Geçersiz kılma · {above ? SCENARIO_WORD.bearish : SCENARIO_WORD.bullish}
+        {narrow ? 'Geçersiz' : 'Geçersiz kılma'} · {above ? SCENARIO_WORD.bearish : SCENARIO_WORD.bullish}
       </AppText>
       <AppText variant="footnote" numeric style={{ fontWeight: '600' }}>
         {money(level, report.currency, report.market)} {above ? 'üstü' : 'altı'}

@@ -1,7 +1,7 @@
 """Radar scan, deduplication, summaries and the /radar endpoint."""
 
 from collections.abc import Iterator
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import pandas as pd
@@ -241,9 +241,61 @@ def test_disclosure_text_reaches_the_signal(
     (after,) = items(client)
     (catalyst,) = after["catalysts"]
     assert (catalyst["catalyst_type"], catalyst["impact_summary"]) == ("yeni_is_iliskisi", impact)
+    assert after["kap_impact"] == {
+        "id": news_id,
+        "url": catalyst["url"],
+        "published_at": catalyst["published_at"],
+        "catalyst_type": "yeni_is_iliskisi",
+        "impact_summary": impact,
+    }
     assert (after["id"], after["alert_at"]) == (before["id"], before["alert_at"])  # not news
     assert f"<impact>{impact}</impact>" in llm.calls[-1][2]
     assert scan(client).updated == 0
+
+
+def test_followed_assets_show_their_newest_kap_impact(
+    client: TestClient, views: dict[str, TechnicalView], clock: MutableClock
+) -> None:
+    for symbol in (THYAO, GARAN):
+        views[symbol] = TechnicalView(0.0, (CROSS,), TRADING)
+    texts = {
+        store(client, 1, at=TRADING - timedelta(days=9)): "Eski sözleşme imzalandı.",
+        store(client, 2, at=TRADING - timedelta(days=3)): "100 milyon TL sözleşme imzalandı.",
+        store(client, 3, at=TRADING - timedelta(days=2)): None,
+        store(client, 4, THYAO, GARAN, "BIST:AKBNK", at=TRADING - timedelta(days=1)): "Ortak.",
+        store(client, 5, GARAN, at=TRADING - timedelta(days=3)): "Temettü kararı alındı.",
+    }
+    repo = _app(client).state.news_repository
+
+    async def save() -> None:
+        for news_id, text in texts.items():
+            await repo.save_detail(
+                news_id,
+                catalyst_type="yeni_is_iliskisi",
+                impact_summary=text,
+                extracted_at=TRADING,
+            )
+
+    assert client.portal is not None
+    client.portal.call(save)
+    scan(client)
+
+    def impacts() -> dict[str, Any]:
+        return {i["symbol"]: i["kap_impact"] for i in items(client, headers=DEV)}
+
+    assert impacts() == {THYAO: None, GARAN: None}  # nobody's assets
+    client.post("/api/v1/watchlist", json={"symbol": THYAO}, headers=DEV)
+    found = impacts()
+    assert found[GARAN] is None
+    assert found[THYAO]["impact_summary"] == "100 milyon TL sözleşme imzalandı."
+    assert found[THYAO]["catalyst_type"] == "yeni_is_iliskisi"
+    position = {"quantity": 1, "average_cost": 90}
+    client.put(f"/api/v1/portfolio/{GARAN}", json=position, headers=DEV)
+    assert impacts()[GARAN]["impact_summary"] == "Temettü kararı alındı."
+    assert all(i["kap_impact"] is None for i in items(client))  # without a device
+    clock.advance(days=12)
+    scan(client)
+    assert impacts() == {THYAO: None, GARAN: None}  # older than two weeks
 
 
 def test_filters(client: TestClient, views: dict[str, TechnicalView]) -> None:
