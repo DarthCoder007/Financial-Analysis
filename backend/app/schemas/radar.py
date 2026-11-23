@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.schemas.common import Market, StrictModel
-from app.schemas.news import SentimentLabel
+from app.schemas.news import CatalystType, SentimentLabel
 
 
 class RadarSetup(StrEnum):
@@ -44,6 +44,12 @@ class RadarCatalyst(StrictModel):
     published_at: datetime
     label: SentimentLabel
     score: float = Field(ge=-1, le=1)
+    catalyst_type: CatalystType | None = Field(
+        default=None, description="KAP disclosures only; null before their text was read."
+    )
+    impact_summary: str | None = Field(
+        default=None, description="One Turkish sentence from the disclosure's text."
+    )
 
 
 class RadarSignal(StrictModel):

@@ -64,6 +64,25 @@ class NewsItemSymbolRow(Base):
     item: Mapped[NewsItemRow] = relationship(back_populates="symbols")
 
 
+class KapDetailRow(Base):
+    """Body text of a KAP disclosure and the catalyst extracted from it, each obtained once."""
+
+    __tablename__ = "kap_details"
+
+    news_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("news_items.id", ondelete="CASCADE"), primary_key=True
+    )
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    catalyst_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    impact_summary: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    extracted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class FetchStateRow(Base):
     """Health/bookkeeping per collector source (shown in /health)."""
 

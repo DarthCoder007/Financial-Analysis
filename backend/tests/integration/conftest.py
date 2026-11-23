@@ -50,6 +50,7 @@ def fund_page() -> str:
     return (FIXTURES / "tefas_aft_page.html").read_text(encoding="utf-8")
 
 
+KAP_PAGE_REGEX = r"https://www\.kap\.org\.tr/tr/Bildirim/\d+"
 ARCHIVE_REGEX = r"https://www\.tcmb\.gov\.tr/kurlar/\d{6}/\d{8}\.xml"
 
 
@@ -95,4 +96,9 @@ def mocked() -> Iterator[respx.MockRouter]:
         router.get(url__regex=ARCHIVE_REGEX).mock(side_effect=tcmb_archive)
         router.get(FUND_PAGE_URL + "AFT").mock(return_value=httpx.Response(200, text=fund_page()))
         router.get(PAGE_URL).mock(return_value=httpx.Response(200, text=isyatirim_page()))
+        router.get(url__regex=KAP_PAGE_REGEX).mock(
+            return_value=httpx.Response(
+                200, text=(FIXTURES / "kap_disclosure_page.html").read_text(encoding="utf-8")
+            )
+        )
         yield router

@@ -9,6 +9,10 @@ Rules (a signal can satisfy several of them):
                   daily bars that has not been undone since
   catalyst        high-importance KAP disclosure, or material news with |score| >= 0.5
 
+v2: the technical score has the composite.v3 layers (relative strength, volume, regime). A
+breakout or crossover confirmed by volume has medium priority on its own; while the benchmark is
+in the bear_volatile regime an oversold reversal does not raise the priority.
+
 Any change to a constant or rule here MUST bump RULES_VERSION (stored with every signal).
 """
 
@@ -20,6 +24,7 @@ from typing import Literal
 
 import pandas as pd
 
+from app.analysis.factors import RelativeStrength, VolumeCheck, adjust_technical
 from app.analysis.scoring import technical_score
 from app.domain.indicators.atr import atr
 from app.domain.indicators.bollinger import bollinger
@@ -27,9 +32,11 @@ from app.domain.indicators.engine import snapshot
 from app.domain.indicators.macd import macd
 from app.domain.indicators.moving_averages import sma
 from app.domain.indicators.rsi import rsi
+from app.regime.rules import RegimeKind
+from app.schemas.news import CatalystType
 from app.schemas.radar import RadarDirection, RadarTrigger
 
-RULES_VERSION = "radar.v1"
+RULES_VERSION = "radar.v2"
 
 SCORE_MIN = 0.35
 NEWS_WINDOW = timedelta(hours=24)
@@ -59,6 +66,10 @@ class TechnicalView:
     score: float | None
     events: tuple[TechnicalEvent, ...]
     as_of: datetime | None
+    volume: VolumeCheck | None = None  # last completed session
+    strength: RelativeStrength | None = None
+    regime: RegimeKind | None = None
+    benchmark_name: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +85,8 @@ class Catalyst:
     label: RadarDirection
     score: float
     importance: str
+    catalyst_type: CatalystType | None = None  # from the text of a KAP disclosure
+    impact: str | None = None
 
     @property
     def is_kap(self) -> bool:
@@ -97,15 +110,25 @@ class Candidate:
     fingerprint: str  # what matched, including bar dates and the leading news
 
 
-def technical_view(bars: pd.DataFrame, *, now: datetime) -> TechnicalView:
+def technical_view(
+    bars: pd.DataFrame,
+    *,
+    now: datetime,
+    strength: RelativeStrength | None = None,
+    volume: VolumeCheck | None = None,
+    regime: RegimeKind | None = None,
+    benchmark_name: str = "",
+) -> TechnicalView:
     bars = bars.dropna(subset=["close"])
     if bars.empty:
         return TechnicalView(None, (), None)
     as_of = bars.index[-1].to_pydatetime()
     if now - as_of > DATA_MAX_AGE:
         return TechnicalView(None, (), as_of)
-    score = technical_score(snapshot(bars), bars).score
-    return TechnicalView(score, tuple(technical_events(bars)), as_of)
+    tech = technical_score(snapshot(bars), bars)
+    score = adjust_technical(tech, strength=strength, volume=volume, regime=regime).score
+    events = tuple(technical_events(bars))
+    return TechnicalView(score, events, as_of, volume, strength, regime, benchmark_name)
 
 
 def technical_events(bars: pd.DataFrame) -> list[TechnicalEvent]:
@@ -151,6 +174,19 @@ def technical_events(bars: pd.DataFrame) -> list[TechnicalEvent]:
     return sorted(found, key=lambda e: order.index(e.trigger))
 
 
+def _event_priority(view: TechnicalView, events: Sequence[TechnicalEvent], sign: int) -> int:
+    counted = [
+        e
+        for e in events
+        if not (
+            view.regime == "bear_volatile" and sign > 0 and e.trigger is RadarTrigger.RSI_REVERSAL
+        )
+    ]
+    moves = [e for e in counted if e.trigger is not RadarTrigger.RSI_REVERSAL]
+    confirmed = bool(moves) and view.volume is not None and view.volume.confirms(sign)
+    return MEDIUM if len(counted) > 1 or confirmed else LOW
+
+
 def evaluate(view: TechnicalView | None, catalysts: Sequence[Catalyst]) -> list[Candidate]:
     """At most one candidate per direction. `view` is None when prices are unavailable."""
     out: list[Candidate] = []
@@ -164,10 +200,11 @@ def evaluate(view: TechnicalView | None, catalysts: Sequence[Catalyst]) -> list[
         strong = any(c.strong for c in used)
         if not (agrees or events or strong):
             continue
+        by_events = _event_priority(view, events, sign) if view else LOW
         out.append(
             _candidate(
                 direction,
-                priority=HIGH if agrees else MEDIUM if strong or len(events) > 1 else LOW,
+                priority=HIGH if agrees else MEDIUM if strong else by_events,
                 technical_news=agrees,
                 catalyst=strong,
                 events=events,

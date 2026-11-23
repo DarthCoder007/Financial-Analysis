@@ -12,6 +12,7 @@ from app.analysis.backtest import (
     evaluate,
     fit,
     hit_rate,
+    market_history,
     probabilities,
     rank_ic,
     score_history,
@@ -34,6 +35,22 @@ def test_score_history_has_no_lookahead() -> None:
     other = score_history(changed, warmup=300, vol_window=60)
     pd.testing.assert_frame_equal(full.iloc[:-5], other.iloc[:-5])
     assert len(full) == 20
+
+
+def test_layers_have_no_lookahead() -> None:
+    bars, index = make_ohlcv(320, seed=3), make_ohlcv(320, seed=8)
+
+    def scores(b: pd.DataFrame, i: pd.DataFrame) -> pd.DataFrame:
+        return score_history(b, warmup=300, vol_window=60, market=market_history(i))
+
+    full = scores(bars, index)
+    changed, shocked = bars.copy(), index.copy()
+    changed.iloc[-5:] *= 3
+    shocked.iloc[-5:] /= 3
+    other = scores(changed, shocked)
+    pd.testing.assert_frame_equal(full.iloc[:-5], other.iloc[:-5])
+    assert set(full["regime"]) <= {"bull", "sideways", "bear_volatile"}
+    assert (full["base"] == score_history(bars, warmup=300, vol_window=60)["base"]).all()
 
 
 def test_outcomes_use_volatility_scaled_thresholds() -> None:

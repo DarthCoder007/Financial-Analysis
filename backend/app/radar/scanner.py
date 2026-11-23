@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 
 import structlog
 
+from app.analysis.context import layers
 from app.core.config import Settings
 from app.core.errors import AppError, RateLimitedError
 from app.domain.indicators.engine import SNAPSHOT_WARMUP
@@ -17,11 +18,13 @@ from app.domain.market_hours import price_refresh_due
 from app.domain.periods import fetch_start
 from app.domain.symbols import Symbol
 from app.llm.client import LLMError, StructuredLLM
+from app.news.kap_detail import KapDetailService
 from app.news.repository import NewsRepository
 from app.radar.repository import Evaluation, RadarRepository, ReconcileStats
 from app.radar.rules import NEWS_WINDOW, Catalyst, TechnicalView, evaluate, technical_view
 from app.radar.summaries import BATCH_SIZE, write_summaries
-from app.schemas.common import Interval, Range
+from app.regime.service import Benchmark, RegimeService
+from app.schemas.common import Interval, Market, Range
 from app.schemas.radar import RadarDirection
 from app.services.price_service import PriceService
 
@@ -46,6 +49,8 @@ class RadarScanner:
         followed: Callable[[], Awaitable[list[Symbol]]],
         prices: PriceService,
         news_repo: NewsRepository,
+        regimes: RegimeService,
+        kap_details: KapDetailService,
         llm: StructuredLLM | None,
         settings: Settings,
         name_for: Callable[[str], str | None],
@@ -56,6 +61,8 @@ class RadarScanner:
         self._followed = followed
         self._prices = prices
         self._news = news_repo
+        self._regimes = regimes
+        self._kap_details = kap_details
         self._llm = llm if settings.radar_llm_enabled else None
         self._settings = settings
         self._name_for = name_for
@@ -113,6 +120,8 @@ class RadarScanner:
             entry = self._views.get(s.canonical)
             if price_refresh_due(s.market, now, entry[1] if entry else None):
                 due.append(s)
+        markets = {s.market for s in due}
+        benchmarks = {m: await self._regimes.get(m) for m in markets}
         sem = asyncio.Semaphore(SCAN_CONCURRENCY)
         throttled: set[str] = set()  # providers that asked us to slow down
 
@@ -122,7 +131,7 @@ class RadarScanner:
                     provider = self._prices.provider_name(symbol, Interval.D1, bulk=True)
                     if provider in throttled:
                         return False
-                    await self._load_view(symbol)
+                    await self._load_view(symbol, benchmarks[symbol.market])
                 except RateLimitedError:
                     throttled.add(provider)
                     return False
@@ -137,7 +146,7 @@ class RadarScanner:
         done = sum(await asyncio.gather(*(load(s) for s in due)))
         return done, len(due) - done
 
-    async def _load_view(self, symbol: Symbol) -> None:
+    async def _load_view(self, symbol: Symbol, benchmark: Benchmark | None) -> None:
         today = self._prices.today()
         # The window of the short-horizon analysis report, so both show the same technical score.
         frame, _ = await self._prices.get_frame(
@@ -149,7 +158,19 @@ class RadarScanner:
             bulk=True,
         )
         now = self._clock()
-        view = await asyncio.to_thread(technical_view, frame.bars, now=now)
+        strength = volume = None
+        if symbol.market is not Market.TEFAS:
+            strength, volume = layers(symbol, frame.bars, benchmark, now=now)
+        regime = benchmark.regime if benchmark else None
+        view = await asyncio.to_thread(
+            technical_view,
+            frame.bars,
+            now=now,
+            strength=strength,
+            volume=volume,
+            regime=regime.kind if regime else None,
+            benchmark_name=benchmark.name if benchmark else "",
+        )
         self._views[symbol.canonical] = view, now
         if frame.name:
             self._names[symbol.canonical] = frame.name
@@ -158,6 +179,7 @@ class RadarScanner:
         found: dict[str, list[Catalyst]] = {}
         rows = await self._news.material_items(symbols, since=now - NEWS_WINDOW, until=now)
         mentions = await self._news.mention_counts([r.id for _, r in rows])
+        details = await self._kap_details.extracted([r for _, r in rows])
         for symbol, r in rows:
             limit = MAX_MENTIONS_KAP if r.kind == "kap_disclosure" else MAX_MENTIONS
             if mentions[r.id] > limit:
@@ -173,6 +195,8 @@ class RadarScanner:
                     label=_DIRECTION.get(r.sentiment_label or "", "neutral"),
                     score=r.sentiment_score or 0.0,
                     importance=r.importance,
+                    catalyst_type=details[r.id].catalyst_type if r.id in details else None,
+                    impact=details[r.id].impact_summary if r.id in details else None,
                 )
             )
         return found

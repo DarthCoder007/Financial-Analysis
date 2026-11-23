@@ -13,6 +13,12 @@ Pipeline:
 
 v2 (2026-11-23): scenario parameters were calibrated per horizon on historical prices, see
 docs/backtest/ and ADR 0002. T, S and C are unchanged from v1.
+
+v3 (2026-11-23): T is adjusted by relative strength, volume confirmation and the market regime,
+C by valuation (app/analysis/factors.py, app/regime/rules.py, app/analysis/invalidation.py; same
+version rule). The scenario parameters are unchanged: in the backtest the new layers add no skill
+(log-loss and rank IC are marginally worse than v2, ADR 0011). They are context, so every one of
+them is capped and probabilities stay close to v2.
 """
 
 import math
@@ -23,7 +29,7 @@ from typing import Literal
 
 import pandas as pd
 
-SCORING_VERSION = "composite.v2"
+SCORING_VERSION = "composite.v3"
 
 ScenarioKind = Literal["bullish", "base", "bearish"]
 SCENARIOS: tuple[ScenarioKind, ...] = ("bullish", "base", "bearish")
@@ -41,6 +47,9 @@ VOL_LOOKBACK = 120
 # ── sentiment ────────────────────────────────────────────
 IMPORTANCE_WEIGHT = {"low": 0.5, "medium": 1.0, "high": 1.5}
 SENTIMENT_SHRINK_K = 1.5  # S_eff = S * n_eff / (n_eff + K)
+
+# Extra uncertainty while the benchmark index is in the bear_volatile regime.
+BEAR_UNCERTAINTY = 0.15
 
 # ── composite & scenarios ────────────────────────────────
 W_TECH, W_SENT = 0.65, 0.35
@@ -224,18 +233,33 @@ def aggregate_sentiment(
 
 
 # ── composite, uncertainty, scenarios ────────────────────
-def composite(technical: float | None, sentiment: float | None) -> float:
-    if technical is None and sentiment is None:
-        return 0.0
-    if sentiment is None:
-        return round(_clip(technical or 0.0), 4)
-    if technical is None:
-        return round(_clip(sentiment), 4)
-    return round(_clip(W_TECH * technical + W_SENT * sentiment), 4)
+def composite(
+    technical: float | None,
+    sentiment: float | None,
+    *,
+    valuation: float = 0.0,
+    bullish_factor: float = 1.0,
+) -> float:
+    """`valuation` is added (already weighted); `bullish_factor` scales a positive score down
+    (oversold rebound in a bear_volatile market)."""
+    if technical is None or sentiment is None:
+        base = technical if sentiment is None else sentiment
+    else:
+        base = W_TECH * technical + W_SENT * sentiment
+    c = _clip((base or 0.0) + valuation)
+    return round(c * bullish_factor if c > 0 else c, 4)
 
 
-def uncertainty(tech: TechnicalScore, sentiment: float | None, *, expects_news: bool) -> float:
+def uncertainty(
+    tech: TechnicalScore,
+    sentiment: float | None,
+    *,
+    expects_news: bool,
+    bear_market: bool = False,
+) -> float:
     u = 0.12 * len(tech.missing)
+    if bear_market:
+        u += BEAR_UNCERTAINTY
     if tech.score is None:
         u += 0.5
     if sentiment is None:

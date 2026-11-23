@@ -7,6 +7,8 @@ Windows end later than the closing bell because free price feeds are delayed by 
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+import pandas as pd
+
 from app.schemas.common import Market
 
 _TR, _NY = ZoneInfo("Europe/Istanbul"), ZoneInfo("America/New_York")
@@ -38,3 +40,24 @@ def price_refresh_due(market: Market, now: datetime, last: datetime | None) -> b
     return (
         last is None or is_open(market, now) or is_open(market, last) or now - last >= IDLE_REFRESH
     )
+
+
+def last_session(market: Market, now: datetime) -> date:
+    """Local date of the last weekday whose session has ended (UTC date without sessions)."""
+    session = _SESSIONS.get(market)
+    if session is None:
+        return now.date()
+    zone, _, closes = session
+    local = now.astimezone(zone)
+    day = local.date() if local.time() > closes else local.date() - timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
+def completed_bars(bars: pd.DataFrame, market: Market, now: datetime) -> pd.DataFrame:
+    """Daily bars without the one of the session in progress (its volume is partial)."""
+    day = session_date(market, now)
+    if day is None or bars.empty or bars.index[-1].date() < day:
+        return bars
+    return bars.iloc[:-1]

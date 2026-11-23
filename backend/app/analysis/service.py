@@ -11,15 +11,33 @@ from datetime import datetime, timedelta
 import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.analysis.context import MarketContext, MarketContextLoader
+from app.analysis.factors import (
+    VALUATION_MEDIUM,
+    VALUATION_SHORT,
+    AdjustedTechnical,
+    adjust_technical,
+    bullish_factor,
+    valuation_score,
+)
 from app.analysis.facts import (
     FactInputs,
     Narrative,
     all_fact_lines,
     build_facts,
+    fdate,
     sentiment_label,
     template_narrative,
+    with_market_risk,
 )
-from app.analysis.narrative import GuardRejectedError, Headline, render_context, write_narrative
+from app.analysis.invalidation import invalidation
+from app.analysis.narrative import (
+    CatalystNote,
+    GuardRejectedError,
+    Headline,
+    render_context,
+    write_narrative,
+)
 from app.analysis.repository import AnalysisRepository
 from app.analysis.scoring import (
     SCENARIO_MEDIUM,
@@ -45,19 +63,26 @@ from app.domain.indicators.engine import SNAPSHOT_WARMUP, snapshot
 from app.domain.periods import fetch_start, validate_interval_range
 from app.domain.symbols import Symbol
 from app.llm.client import LLMError, StructuredLLM
+from app.news.kap_detail import KapCatalyst, KapDetailService
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
 from app.schemas.analysis import (
     AnalysisReport,
     Horizon,
     KeyLevels,
+    MarketRegime,
     ModelInfo,
+    RelativeStrengthInfo,
+    ReportCatalyst,
     Scenario,
     Scores,
+    ScoringFactors,
     SentimentDriver,
     SentimentSummary,
     TechnicalComponents,
     TechnicalSummary,
+    ValuationInfo,
+    VolumeInfo,
 )
 from app.schemas.common import Interval, Market, Range
 from app.schemas.indicators import IndicatorSnapshot
@@ -69,6 +94,17 @@ log = structlog.get_logger(__name__)
 
 FallbackReason = str  # Literal values documented on AnalysisReport.fallback_reason
 MAX_HEADLINES = 10
+MAX_CATALYSTS = 3
+CATALYST_TR = {
+    "yeni_is_iliskisi": "yeni iş ilişkisi",
+    "temettu": "temettü",
+    "bedelsiz_sermaye": "sermaye artırımı/azaltımı",
+    "bilanco": "bilanço",
+    "geri_alim": "pay geri alımı",
+    "ortaklik_pay": "ortaklık/pay işlemi",
+    "dava_ceza": "dava/ceza",
+    "diger": "diğer",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +117,7 @@ class HorizonConfig:
     text: str
     interval_label: str
     scenario: ScenarioParams
+    valuation_weight: float
 
 
 HORIZONS: dict[Horizon, HorizonConfig] = {
@@ -93,6 +130,7 @@ HORIZONS: dict[Horizon, HorizonConfig] = {
         text="kısa vade (yaklaşık 1–2 hafta)",
         interval_label="günlük",
         scenario=SCENARIO_SHORT,
+        valuation_weight=VALUATION_SHORT,
     ),
     Horizon.MEDIUM: HorizonConfig(
         Interval.W1,
@@ -103,6 +141,7 @@ HORIZONS: dict[Horizon, HorizonConfig] = {
         text="orta vade (yaklaşık 1–3 ay)",
         interval_label="haftalık",
         scenario=SCENARIO_MEDIUM,
+        valuation_weight=VALUATION_MEDIUM,
     ),
 }
 
@@ -124,6 +163,8 @@ class AnalysisService:
         news_repo: NewsRepository,
         reports: AnalysisRepository,
         sentiment: SentimentService,
+        context: MarketContextLoader,
+        kap_details: KapDetailService,
         llm: StructuredLLM | None,
         settings: Settings,
         clock: Callable[[], datetime],
@@ -133,6 +174,8 @@ class AnalysisService:
         self._repo = news_repo
         self._reports = reports
         self._sentiment = sentiment
+        self._context = context
+        self._kap_details = kap_details
         self._llm = llm
         self._settings = settings
         self._clock = clock
@@ -217,7 +260,11 @@ class AnalysisService:
 
         is_fund = symbol.market is Market.TEFAS
         since = now - timedelta(days=cfg.window_days)
-        rows = [] if is_fund else await self._news_rows(symbol, since)
+        market, rows = await asyncio.gather(
+            self._context.load(symbol, bars if cfg.interval is Interval.D1 else None),
+            self._news_rows(symbol, since),
+        )
+        catalysts = await self._catalysts(rows)
         scored = [r for r in rows if r.sentiment_scored_at and r.sentiment_score is not None]
         agg = aggregate_sentiment(
             [
@@ -235,8 +282,26 @@ class AnalysisService:
             half_life_days=cfg.half_life_days,
         )
 
-        comp = composite(tech.score, agg.score)
-        unc = uncertainty(tech, agg.score, expects_news=not is_fund)
+        adjusted = adjust_technical(
+            tech, strength=market.strength, volume=market.volume, regime=market.regime
+        )
+        key_figures = market.fundamentals
+        value = None
+        if key_figures is not None:
+            value = valuation_score(key_figures.pe, key_figures.pb, key_figures.not_meaningful)
+        valuation = round(cfg.valuation_weight * (value or 0.0), 4)
+        comp = composite(
+            adjusted.score,
+            agg.score,
+            valuation=valuation,
+            bullish_factor=bullish_factor(adjusted, market.regime),
+        )
+        unc = uncertainty(
+            tech,
+            agg.score,
+            expects_news=not is_fund,
+            bear_market=market.regime == "bear_volatile",
+        )
         probs = scenario_probabilities(comp, unc, cfg.scenario)
         dominant: ScenarioKind = max(SCENARIOS, key=lambda k: probs[k])
 
@@ -245,6 +310,18 @@ class AnalysisService:
         change = float(close.iloc[-1] / close.iloc[-1 - n] - 1) if len(close) > n else None
         last_t = bars.index[-1].to_pydatetime()
         display_name = frame.name or symbol.canonical
+        stop = invalidation(
+            close=snap.get("close"),
+            atr=snap.get("atr14"),
+            support=support,
+            resistance=resistance,
+            bullish=probs["bullish"],
+            bearish=probs["bearish"],
+            decimals=shown,
+            currency=frame.currency or "",
+            weekly=cfg.interval is Interval.W1,
+            nav=frame.price_kind == "nav",
+        )
         inputs = FactInputs(
             display_name=display_name,
             currency=frame.currency or "",
@@ -264,6 +341,19 @@ class AnalysisService:
             resistance=resistance,
             composite=comp,
             probabilities=probs,
+            adjusted=adjusted,
+            benchmark_name=market.benchmark.name if market.benchmark else "",
+            regime=market.benchmark.regime if market.benchmark else None,
+            strength=market.strength,
+            volume=market.volume,
+            fundamentals=key_figures if value is not None else None,
+            valuation_effect=valuation,
+            invalidation_condition=stop.condition if stop else None,
+            catalyst_lines=tuple(
+                f"KAP ({fdate(r.published_at)}): {c.impact_summary}"
+                for r, c in catalysts
+                if c.impact_summary
+            ),
         )
         facts = build_facts(inputs)
         by_id = {r.id: r for r in rows}
@@ -278,10 +368,10 @@ class AnalysisService:
             template=lambda: template_narrative(inputs, facts, dominant),
             dominant=dominant,
             unc=unc,
-            tech_score=tech.score,
             sent_score=agg.score,
-            support=support,
-            resistance=resistance,
+            market=market,
+            invalidation_level=stop.level if stop else None,
+            catalysts=catalysts,
         )
 
         snap_out = {
@@ -305,7 +395,7 @@ class AnalysisService:
             ],
             confidence=confidence_label(probs),
             scores=Scores(
-                technical=tech.score, sentiment=agg.score, composite=comp, uncertainty=unc
+                technical=adjusted.score, sentiment=agg.score, composite=comp, uncertainty=unc
             ),
             technical_summary=TechnicalSummary(
                 interval=cfg.interval.value,
@@ -338,9 +428,25 @@ class AnalysisService:
                     for r in drivers
                 ],
             ),
+            market_regime=_regime(market),
+            factors=_factors(market, adjusted, value, valuation),
+            catalysts=[
+                ReportCatalyst(
+                    id=r.id,
+                    title=r.title,
+                    url=r.url,
+                    published_at=r.published_at,
+                    importance=r.importance,
+                    catalyst_type=c.catalyst_type,
+                    impact_summary=c.impact_summary,
+                )
+                for r, c in catalysts
+            ],
+            invalidation_level=stop.level if stop else None,
+            invalidation_condition=stop.condition if stop else None,
             summary=narrative.summary,
             rationale=narrative.rationale,
-            risks=narrative.risks,
+            risks=with_market_risk(narrative.risks, inputs),
             mode="fallback" if reason else "llm",
             fallback_reason=reason,
             model=ModelInfo(
@@ -356,10 +462,13 @@ class AnalysisService:
 
     async def _news_rows(self, symbol: Symbol, since: datetime) -> list[NewsItemRow]:
         """Refresh the symbol's news and score what is new, within a time budget."""
+        if symbol.market is Market.TEFAS:
+            return []
 
         async def prepare() -> None:
             await self._news.ensure_fresh(symbol)
             await self._sentiment.score_symbol(symbol.canonical, since=since)
+            await self._kap_details.ensure(symbol, since=since)
 
         try:
             await asyncio.wait_for(
@@ -370,6 +479,22 @@ class AnalysisService:
         except Exception:
             log.exception("analysis_news_prep_failed", symbol=symbol.canonical)
         return await self._repo.items_for_symbol(symbol.canonical, since=since)
+
+    async def _catalysts(
+        self, rows: Sequence[NewsItemRow]
+    ) -> list[tuple[NewsItemRow, KapCatalyst]]:
+        """The most important disclosures of the window, newest first within an importance."""
+        candidates = [r for r in rows if r.sentiment_material is not False]
+        try:
+            found = await self._kap_details.catalysts(candidates)
+        except SQLAlchemyError:
+            log.exception("analysis_catalysts_failed")
+            return []
+        ranked = sorted(
+            (r for r in candidates if r.id in found), key=lambda r: r.published_at, reverse=True
+        )
+        ranked.sort(key=lambda r: (r.importance != "high", found[r.id].impact_summary is None))
+        return [(r, found[r.id]) for r in ranked[:MAX_CATALYSTS]]
 
     async def _narrative(
         self,
@@ -382,10 +507,10 @@ class AnalysisService:
         template: Callable[[], Narrative],
         dominant: ScenarioKind,
         unc: float,
-        tech_score: float | None,
         sent_score: float | None,
-        support: list[float],
-        resistance: list[float],
+        market: MarketContext,
+        invalidation_level: float | None,
+        catalysts: Sequence[tuple[NewsItemRow, KapCatalyst]],
     ) -> tuple[Narrative, str | None, str | None, FallbackReason | None]:
         if not self._settings.analysis_llm_enabled:
             return template(), None, None, "llm_disabled"
@@ -410,7 +535,7 @@ class AnalysisService:
                 "scenario_probabilities": inputs.probabilities,
                 "dominant_scenario": dominant,
                 "scores": {
-                    "technical": tech_score,
+                    "technical": inputs.technical,
                     "sentiment": sent_score,
                     "composite": inputs.composite,
                     "uncertainty": unc,
@@ -418,19 +543,31 @@ class AnalysisService:
                 "trend": inputs.tech.trend_label,
                 "momentum": inputs.tech.momentum_label,
                 "volatility": inputs.tech.volatility_label,
-                "support_levels": support,
-                "resistance_levels": resistance,
+                "support_levels": inputs.support,
+                "resistance_levels": inputs.resistance,
+                "market_regime": market.regime,
+                "invalidation_level": invalidation_level,
             },
             facts=facts,
             news=[
                 Headline(
                     id=r.id,
-                    date=r.published_at.date().isoformat(),
+                    date=fdate(r.published_at),  # as the text would quote it
                     source=r.source_name,
                     title=r.title,
                     label=r.sentiment_label,
                 )
                 for r in headlines
+            ],
+            catalysts=[
+                CatalystNote(
+                    id=r.id,
+                    date=fdate(r.published_at),
+                    type=CATALYST_TR[c.catalyst_type],
+                    impact=c.impact_summary,
+                )
+                for r, c in catalysts
+                if c.impact_summary
             ],
         )
         try:
@@ -444,3 +581,64 @@ class AnalysisService:
             )
             return template(), None, None, "guard_rejected"
         return result.narrative, result.model, result.prompt_version, None
+
+
+def _regime(market: MarketContext) -> MarketRegime | None:
+    benchmark = market.benchmark
+    if benchmark is None or benchmark.regime is None:
+        return None
+    regime = benchmark.regime
+    return MarketRegime(
+        kind=regime.kind,
+        benchmark=benchmark.symbol.canonical,
+        benchmark_name=benchmark.name,
+        as_of=regime.as_of,
+        return_20d=regime.return_20d,
+        volatility_percentile=regime.volatility_percentile,
+    )
+
+
+def _factors(
+    market: MarketContext, adjusted: AdjustedTechnical, value: float | None, valuation: float
+) -> ScoringFactors:
+    s, v, f = market.strength, market.volume, market.fundamentals
+    strength = volume = key_figures = None
+    if s is not None and market.benchmark is not None:
+        strength = RelativeStrengthInfo(
+            benchmark_name=market.benchmark.name,
+            as_of=s.as_of,
+            return_5d=round(s.return_5d, 6),
+            return_20d=round(s.return_20d, 6),
+            benchmark_5d=round(s.benchmark_5d, 6),
+            benchmark_20d=round(s.benchmark_20d, 6),
+            alpha_5d=round(s.alpha_5d, 6),
+            alpha_20d=round(s.alpha_20d, 6),
+            effect=adjusted.relative_strength,
+        )
+    if v is not None:
+        confirmed = adjusted.score is not None and v.confirms(adjusted.score)
+        volume = VolumeInfo(
+            as_of=v.as_of,
+            last=v.last,
+            average_20d=round(v.average, 2),
+            ratio=v.ratio,
+            confirmation="weak" if v.level == "low" else "confirmed" if confirmed else "neutral",
+            effect=adjusted.volume,
+        )
+    if f is not None and value is not None:
+        key_figures = ValuationInfo(
+            pe=f.pe,
+            pb=f.pb,
+            not_meaningful=f.not_meaningful,
+            period=f.period,
+            source=f.source,
+            score=value,
+            effect=valuation,
+        )
+    return ScoringFactors(
+        technical_base=adjusted.base,
+        regime_effect=adjusted.regime,
+        relative_strength=strength,
+        volume=volume,
+        valuation=key_figures,
+    )

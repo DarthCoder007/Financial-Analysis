@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { RadarSignal } from '@/api/client';
 import { codeOf, displayName, relativeTime } from '@/lib/format';
-import { directionColors, RADAR_ICON, RADAR_WORD, triggerText } from '@/lib/labels';
+import { CATALYST_WORD, directionColors, RADAR_ICON, RADAR_WORD, triggerText } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
@@ -22,6 +22,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
   const mine = signal.in_portfolio ? 'Portföyünüzde' : signal.in_watchlist ? 'Takibinizde' : null;
   const footer = [onAsset ? null : mine, signal.mode === 'llm' ? 'Yapay zeka özeti' : 'Kural özeti'].filter(Boolean).join(' · ');
   const news = signal.catalysts[0];
+  const type = news?.catalyst_type && news.catalyst_type !== 'diger' ? CATALYST_WORD[news.catalyst_type] : null;
 
   const body = (
     <>
@@ -72,14 +73,14 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
         <Pressable
           onPress={() => void WebBrowser.openBrowserAsync(news.url)}
           accessibilityRole="link"
-          accessibilityLabel={`${news.source_name}: ${news.title}. Kaynağı aç`}
+          accessibilityLabel={`${news.source_name}: ${news.impact_summary ?? news.title}. Kaynağı aç`}
           style={({ pressed }) => [styles.news, { borderTopColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <AppText variant="caption" tone="muted">
-              {news.source_name} · {relativeTime(news.published_at)}
+              {[news.source_name, type, relativeTime(news.published_at)].filter(Boolean).join(' · ')}
             </AppText>
-            <AppText variant="footnote" numberOfLines={2}>
-              {news.title}
+            <AppText variant="footnote" numberOfLines={news.impact_summary ? 3 : 2}>
+              {news.impact_summary ?? news.title}
             </AppText>
           </View>
           <Icon name="external" size={16} color={t.textMuted} />

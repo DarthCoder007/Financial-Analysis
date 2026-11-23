@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import raiseload
 
 from app.core.errors import ValidationAppError
-from app.db.models import FetchStateRow, NewsItemRow, NewsItemSymbolRow
+from app.db.models import FetchStateRow, KapDetailRow, NewsItemRow, NewsItemSymbolRow
 from app.news.normalize import canonical_url, sha256, title_hash
 from app.news.types import IMPORTANCE_RANK, Importance, RawNewsItem
 from app.schemas.common import Instant
@@ -369,6 +369,64 @@ class NewsRepository:
                 )
                 counts.update((row[0], row[1]) for row in await session.execute(stmt))
         return counts
+
+    # ── disclosure bodies ────────────────────────────────
+    async def pending_details(
+        self, symbols: Collection[str], *, since: datetime, max_attempts: int, limit: int
+    ) -> list[tuple[NewsItemRow, str | None]]:
+        """(disclosure, body if already read) without an extracted catalyst, newest first."""
+        stmt = (
+            select(NewsItemRow, KapDetailRow.body)
+            .outerjoin(KapDetailRow, KapDetailRow.news_id == NewsItemRow.id)
+            .where(
+                exists().where(
+                    NewsItemSymbolRow.news_id == NewsItemRow.id,
+                    NewsItemSymbolRow.symbol.in_(symbols),
+                ),
+                NewsItemRow.kind == "kap_disclosure",
+                NewsItemRow.importance.in_(("high", "medium")),
+                NewsItemRow.external_id.is_not(None),
+                NewsItemRow.published_at >= since,
+                KapDetailRow.extracted_at.is_(None),
+                func.coalesce(KapDetailRow.attempts, 0) < max_attempts,
+            )
+            .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc())
+            .limit(limit)
+        )
+        async with self._sessionmaker() as session:
+            return [(row, body) for row, body in (await session.execute(stmt)).all()]
+
+    async def save_detail(self, news_id: str, **values: object) -> None:
+        """Creates or updates the detail row of a disclosure."""
+        async with self._write_lock, self._sessionmaker() as session, session.begin():
+            row = await session.get(KapDetailRow, news_id)
+            if row is None:
+                row = KapDetailRow(news_id=news_id, attempts=0)
+                session.add(row)
+            for name, value in values.items():
+                setattr(row, name, value)
+
+    async def detail_failed(self, news_id: str, error: str) -> None:
+        async with self._write_lock, self._sessionmaker() as session, session.begin():
+            row = await session.get(KapDetailRow, news_id)
+            if row is None:
+                row = KapDetailRow(news_id=news_id, attempts=0)
+                session.add(row)
+            row.attempts += 1
+            row.error = error[:300]
+
+    async def details(self, news_ids: Collection[str]) -> dict[str, KapDetailRow]:
+        """Extracted catalysts by news id."""
+        ids = sorted(set(news_ids))
+        found: dict[str, KapDetailRow] = {}
+        async with self._sessionmaker() as session:
+            for i in range(0, len(ids), _CHUNK):
+                stmt = select(KapDetailRow).where(
+                    KapDetailRow.news_id.in_(ids[i : i + _CHUNK]),
+                    KapDetailRow.extracted_at.is_not(None),
+                )
+                found.update((r.news_id, r) for r in (await session.scalars(stmt)).all())
+        return found
 
     async def prune(self, older_than: datetime) -> int:
         async with self._write_lock, self._sessionmaker() as session, session.begin():

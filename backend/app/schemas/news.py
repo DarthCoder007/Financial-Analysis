@@ -19,6 +19,16 @@ class NewsKindFilter(StrEnum):
 
 
 SentimentLabel = Literal["bullish", "neutral", "bearish"]
+CatalystType = Literal[
+    "yeni_is_iliskisi",
+    "temettu",
+    "bedelsiz_sermaye",
+    "bilanco",
+    "geri_alim",
+    "ortaklik_pay",
+    "dava_ceza",
+    "diger",
+]
 
 
 class NewsSentiment(StrictModel):

@@ -68,7 +68,8 @@ class RadarRepository:
                         session.add(_new_row(ev, c, now))
                         created += 1
                         continue
-                    if row.fingerprint != c.fingerprint:
+                    changed = row.fingerprint != c.fingerprint or row.priority != c.priority
+                    if changed or _details_arrived(row, c):
                         _update_row(row, ev, c, now)
                         updated += 1
                     row.name = ev.name or row.name
@@ -186,6 +187,15 @@ class RadarRepository:
             return int(getattr(result, "rowcount", 0) or 0)
 
 
+def _details_arrived(row: RadarSignalRow, c: Candidate) -> bool:
+    """The text of a disclosure behind the signal has been read since the row was written."""
+    known = {x["id"]: x.get("impact_summary") for x in row.catalysts}
+    return any(
+        x.impact and x.id in known and known[x.id] != x.impact
+        for x in c.catalysts[:STORED_CATALYSTS]
+    )
+
+
 def _technical(row: RadarSignalRow) -> bool:
     return row.technical or row.technical_news
 
@@ -225,6 +235,8 @@ def _fill(row: RadarSignalRow, ev: Evaluation, c: Candidate) -> None:
             "published_at": x.published_at.isoformat(),
             "label": x.label,
             "score": x.score,
+            "catalyst_type": x.catalyst_type,
+            "impact_summary": x.impact,
         }
         for x in c.catalysts[:STORED_CATALYSTS]
     ]
@@ -237,7 +249,10 @@ def _fill(row: RadarSignalRow, ev: Evaluation, c: Candidate) -> None:
         name=ev.name,
         direction=c.direction,
         facts=fact_lines(c, ev.view),
-        news=[render_news(x.source_name, x.label, x.title) for x in c.catalysts[:STORED_CATALYSTS]],
+        news=[
+            render_news(x.source_name, x.label, x.title, x.impact)
+            for x in c.catalysts[:STORED_CATALYSTS]
+        ],
     )
     if context == row.summary_context:
         return  # e.g. the same event on a newer bar: the text still fits

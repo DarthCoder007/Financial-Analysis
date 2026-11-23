@@ -19,6 +19,7 @@ import {
   useRemoveFromWatchlist,
   useWatchlist,
 } from '@/api/hooks';
+import { CatalystRow, FactorRows, InvalidationBox, RegimeBadge } from '@/components/AnalysisFactors';
 import { AnalysisProgress } from '@/components/AnalysisProgress';
 import { BenchmarkCard } from '@/components/BenchmarkCard';
 import { ScoreBar, ShareBar } from '@/components/charts';
@@ -74,7 +75,7 @@ const RANGES: { value: PriceRange; label: string }[] = [
 const WEEKLY_CANDLES: readonly PriceRange[] = ['1y', '5y'];
 const CHART_HEIGHT = 220;
 
-type Section = 'scenarios' | 'scores' | 'technical' | 'risks' | 'drivers';
+type Section = 'scenarios' | 'scores' | 'technical' | 'risks' | 'drivers' | 'catalysts';
 
 function rsiZone(v: number): string {
   return v >= 70 ? 'aşırı alım bölgesi' : v <= 30 ? 'aşırı satım bölgesi' : 'nötr bölge';
@@ -114,9 +115,12 @@ function AnalysisBody({
   return (
     <>
       <View style={{ gap: space.sm }}>
-        <AppText variant="caption" tone="muted">
-          Kısa vadeli görünüm
-        </AppText>
+        <View style={styles.reportTop}>
+          <AppText variant="caption" tone="muted">
+            Kısa vadeli görünüm
+          </AppText>
+          {report.market_regime ? <RegimeBadge regime={report.market_regime} /> : null}
+        </View>
         <AppText variant="title" color={domText}>
           {SCENARIO_WORD[report.dominant_scenario]}
         </AppText>
@@ -127,7 +131,7 @@ function AnalysisBody({
       <View style={{ gap: space.sm }}>
         <ShareBar parts={parts} />
         <View
-          style={{ flexDirection: 'row', justifyContent: 'space-between' }}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.sm, rowGap: 4 }}
           accessible
           accessibilityLabel={report.scenarios.map((s) => `${SCENARIO_WORD[s.kind]} yüzde ${nf(s.probability * 100, 0)}`).join(', ')}>
           {report.scenarios.map((s) => (
@@ -139,6 +143,7 @@ function AnalysisBody({
             </View>
           ))}
         </View>
+        <InvalidationBox report={report} />
       </View>
       <AppText variant="body">{report.summary}</AppText>
       {report.mode === 'fallback' ? (
@@ -162,6 +167,11 @@ function AnalysisBody({
               </AppText>
             </View>
           ))}
+          {report.invalidation_condition ? (
+            <AppText variant="footnote" tone="secondary">
+              {report.invalidation_condition}.
+            </AppText>
+          ) : null}
         </Collapsible>
         <Collapsible title="Skorlar" hint="−1 düşüş · +1 yükseliş" open={open === 'scores'} onToggle={() => toggle('scores')}>
           {scores.map((s) => (
@@ -177,6 +187,7 @@ function AnalysisBody({
               <ScoreBar value={s.value} />
             </View>
           ))}
+          <FactorRows report={report} />
           <AppText variant="caption" tone="muted">
             Belirsizlik %{nf(report.scores.uncertainty * 100, 0)} · {ss.material_count} önemli haber / {ss.window_days} gün
           </AppText>
@@ -205,6 +216,17 @@ function AnalysisBody({
             </View>
           ))}
         </Collapsible>
+        {report.catalysts.length ? (
+          <Collapsible
+            title="KAP bildirimleri"
+            hint={`${report.catalysts.length} önemli bildirim`}
+            open={open === 'catalysts'}
+            onToggle={() => toggle('catalysts')}>
+            {report.catalysts.map((c) => (
+              <CatalystRow key={c.id} catalyst={c} />
+            ))}
+          </Collapsible>
+        ) : null}
         {ss.top_drivers.length ? (
           <Collapsible title="Skoru etkileyen haberler" hint={`${ss.news_count} haber tarandı`} open={open === 'drivers'} onToggle={() => toggle('drivers')}>
             {ss.top_drivers.map((d) => {
@@ -707,6 +729,7 @@ export default function AssetScreen() {
 }
 
 const styles = StyleSheet.create({
+  reportTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs, height: 56, gap: space.xs },
   feed: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 4 },
   notice: { paddingHorizontal: space.xl, paddingTop: space.lg },

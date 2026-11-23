@@ -1,7 +1,9 @@
 """Walk-forward backtest of the technical score and the scenario probabilities. Pure (no I/O).
 
 Every bar is scored with the production `technical_score` on bars up to and including itself.
-News has no stored history, so the composite equals the technical score (S = None).
+News and key figures have no stored history, so the composite equals the technical score (S and
+the valuation term are missing). With a benchmark the composite.v3 layers are applied as in
+production, on the daily bars known at the end of the scored bar.
 
 Outcome of a bar, h bars ahead: bullish / bearish when the log return exceeds
 ±OUTCOME_SIGMA * sigma * sqrt(h) (sigma = trailing volatility known on that bar), base otherwise.
@@ -14,8 +16,15 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
-from app.analysis.scoring import ScenarioParams, technical_score, uncertainty
+from app.analysis.factors import (
+    adjust_technical,
+    bullish_factor,
+    relative_strength,
+    volume_check,
+)
+from app.analysis.scoring import ScenarioParams, composite, technical_score, uncertainty
 from app.domain.indicators.engine import snapshot
+from app.regime.rules import RegimeKind, classify
 
 Floats = npt.NDArray[np.float64]
 Ints = npt.NDArray[np.int64]
@@ -35,15 +44,74 @@ class Prediction:
     mean: Floats  # mean predicted probability per class
 
 
-def score_history(bars: pd.DataFrame, *, warmup: int, vol_window: int) -> pd.DataFrame:
-    """One row per bar from `warmup` on: score T, uncertainty U and trailing volatility."""
+@dataclass(frozen=True, slots=True)
+class Market:
+    """What the v3 layers need: the benchmark's closes and the regime of every session."""
+
+    closes: pd.Series
+    regimes: pd.Series  # RegimeKind per session, "" before there is enough history
+
+
+def market_history(benchmark: pd.DataFrame) -> Market:
+    kinds = []
+    for i in range(len(benchmark)):
+        regime = classify(benchmark.iloc[max(0, i + 1 - SCORING_WINDOW) : i + 1])
+        kinds.append(regime.kind if regime else "")
+    return Market(benchmark["close"], pd.Series(kinds, index=benchmark.index, dtype=object))
+
+
+_COLUMNS = ["t", "base", "base_uncertainty", "score", "uncertainty", "regime", "strength", "volume"]
+_LAYER_WINDOW = 60  # daily bars handed to the layers
+
+
+def score_history(
+    bars: pd.DataFrame,
+    *,
+    warmup: int,
+    vol_window: int,
+    daily: pd.DataFrame | None = None,
+    market: Market | None = None,
+) -> pd.DataFrame:
+    """One row per bar from `warmup` on: v2 score (`base`), score with the v3 layers, their
+    uncertainties, the layers' state and trailing volatility. `daily` is given for weekly bars
+    (labelled with their first day)."""
     rows = []
+    span = pd.Timedelta(0) if daily is None else pd.Timedelta(days=6)
+    days = bars if daily is None else daily
     for i in range(warmup, len(bars)):
         window = bars.iloc[max(0, i + 1 - SCORING_WINDOW) : i + 1]
         tech = technical_score(snapshot(window), window)
-        if tech.score is not None:
-            rows.append((bars.index[i], tech.score, uncertainty(tech, None, expects_news=True)))
-    out = pd.DataFrame(rows, columns=["t", "score", "uncertainty"]).set_index("t")
+        if tech.score is None:
+            continue
+        strength = volume = None
+        regime: RegimeKind | None = None
+        if market is not None:
+            until = bars.index[i] + span
+            recent = days[:until].tail(_LAYER_WINDOW)
+            closes = market.closes[:until].tail(_LAYER_WINDOW)
+            if len(recent) and len(closes):
+                strength = relative_strength(recent["close"], closes)
+                volume = volume_check(recent)
+                regime = market.regimes[:until].iloc[-1] or None
+        adjusted = adjust_technical(tech, strength=strength, volume=volume, regime=regime)
+        score = composite(adjusted.score, None, bullish_factor=bullish_factor(adjusted, regime))
+        bear = regime == "bear_volatile"
+        check = "none"
+        if volume is not None:
+            check = "confirmed" if volume.confirms(score) else volume.level
+        rows.append(
+            (
+                bars.index[i],
+                tech.score,
+                uncertainty(tech, None, expects_news=True),
+                score,
+                uncertainty(tech, None, expects_news=True, bear_market=bear),
+                regime or "",
+                strength.score if strength else 0.0,
+                check,
+            )
+        )
+    out = pd.DataFrame(rows, columns=_COLUMNS).set_index("t")
     log_close = np.log(bars["close"])
     out["sigma"] = log_close.diff().rolling(vol_window).std().reindex(out.index)
     return out

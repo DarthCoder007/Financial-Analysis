@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from app.analysis.factors import VolumeCheck, relative_strength, volume_check
 from app.domain.symbols import parse_symbol
 from app.domain.us_names import US_NAMES
 from app.radar.facts import fact_lines, template_summary
@@ -77,6 +78,56 @@ def event(
 
 def view(score: float | None = 0.0, *events: TechnicalEvent) -> TechnicalView:
     return TechnicalView(score, events, NOW)
+
+
+def traded(ratio: float, move: float) -> VolumeCheck:
+    return VolumeCheck(as_of=NOW, last=ratio, average=1.0, ratio=ratio, move=move)
+
+
+# ── radar.v2: volume confirmation and market regime ──────
+@pytest.mark.parametrize(
+    ("trigger", "direction", "volume", "priority"),
+    [
+        (T.BOLLINGER_BREAK, "bullish", traded(1.5, 0.02), MEDIUM),
+        (T.SMA_CROSS, "bearish", traded(2.0, -0.02), MEDIUM),
+        (T.BOLLINGER_BREAK, "bullish", traded(1.49, 0.02), LOW),
+        (T.BOLLINGER_BREAK, "bullish", traded(3.0, -0.02), LOW),  # sold on that volume
+        (T.BOLLINGER_BREAK, "bullish", None, LOW),
+        (T.RSI_REVERSAL, "bullish", traded(3.0, 0.02), LOW),  # not a breakout
+    ],
+)
+def test_volume_confirms_breakouts(
+    trigger: RadarTrigger, direction: str, volume: VolumeCheck | None, priority: int
+) -> None:
+    seen = TechnicalView(0.0, (event(trigger, direction),), NOW, volume)
+    (candidate,) = evaluate(seen, [])
+    assert candidate.priority == priority
+
+
+def test_oversold_reversals_count_less_in_a_bear_market() -> None:
+    both = (event(T.RSI_REVERSAL), event(T.MACD_CROSS))
+    assert evaluate(TechnicalView(0.0, both, NOW), [])[0].priority == MEDIUM
+    (bear,) = evaluate(TechnicalView(0.0, both, NOW, regime="bear_volatile"), [])
+    assert bear.priority == LOW
+    assert {e.trigger for e in bear.events} == {T.RSI_REVERSAL, T.MACD_CROSS}  # still described
+    down = tuple(event(t, "bearish") for t in (T.RSI_REVERSAL, T.MACD_CROSS))
+    (bearish,) = evaluate(TechnicalView(0.0, down, NOW, regime="bear_volatile"), [])
+    assert bearish.priority == MEDIUM
+
+
+def test_view_score_has_the_v3_layers() -> None:
+    bars = make_ohlcv(300, seed=11)
+    index = bars["close"] * 0 + 100 * np.exp(-0.01 * np.arange(len(bars)))
+    strength = relative_strength(bars["close"], index)
+    assert strength is not None
+    assert strength.score > 0
+    now = bars.index[-1].to_pydatetime()
+    plain = technical_view(bars, now=now)
+    v3 = technical_view(bars, now=now, strength=strength, volume=volume_check(bars))
+    assert plain.score is not None
+    assert v3.score is not None
+    assert v3.score != plain.score
+    assert v3.events == plain.events
 
 
 # ── technical events ─────────────────────────────────────

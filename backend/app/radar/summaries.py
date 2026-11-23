@@ -1,7 +1,6 @@
 """Two-sentence "why is it on the radar" texts by Claude Haiku, guarded; the template text stays
 when the LLM is off, fails or breaks a rule."""
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -10,16 +9,14 @@ from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.llm.client import LLMError, StructuredLLM
-from app.llm.guards import allowed_numbers, check_text, predictions
+from app.llm.guards import allowed_numbers, check_text, predictions, sentence_count
 from app.llm.templates import load_prompt
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "radar.v1"
+PROMPT_VERSION = "radar.v2"
 BATCH_SIZE = 8
 MAX_CHARS = 400
-_SENTENCE_END = re.compile(r"[.!?…](?=\s|$)")
-_ABBREVIATIONS = re.compile(r"\b(a\.\s?ş\.|a\.\s?o\.|t\.\s?a\.\s?ş\.|inc\.|corp\.|co\.|vb\.)", re.I)
 
 
 class SignalSummary(BaseModel):
@@ -63,15 +60,16 @@ def render_context(
     return "\n".join(lines)
 
 
-def render_news(source: str, label: str, title: str) -> str:
-    return f'<news source="{_escape(source)}" sentiment="{label}">{_escape(title)}</news>'
+def render_news(source: str, label: str, title: str, impact: str | None = None) -> str:
+    news = f'<news source="{_escape(source)}" sentiment="{label}">{_escape(title)}</news>'
+    return f"{news}\n<impact>{_escape(impact)}</impact>" if impact else news
 
 
 def problems(summary: str, context: str) -> list[str]:
     found = check_text(summary, allowed_numbers([context]))
     if not summary or len(summary) > MAX_CHARS:
         found.append("uzunluk")
-    if len(_SENTENCE_END.findall(_ABBREVIATIONS.sub("", summary))) != 2:
+    if sentence_count(summary) != 2:
         found.append("iki cümle değil")
     found += [f"öngörü ifadesi: '{p}'" for p in predictions(summary)]
     return found

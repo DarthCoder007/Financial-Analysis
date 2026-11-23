@@ -1,0 +1,377 @@
+"""Body text of KAP disclosures and the catalyst Claude Haiku extracts from it.
+
+Only important disclosures of assets somebody follows, holds or asks an analysis for are read, each
+page once (paced together with the other KAP requests). Whenever the page, the LLM or a guard fails
+the disclosure keeps its title and the type its subject implies.
+"""
+
+import asyncio
+import re
+from collections.abc import Awaitable, Callable, Collection, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from html.parser import HTMLParser
+
+import structlog
+from pydantic import BaseModel
+
+from app.core.config import Settings
+from app.core.errors import AppError
+from app.db.models import KapDetailRow, NewsItemRow
+from app.domain.symbols import Symbol
+from app.llm.client import LLMError, StructuredLLM
+from app.llm.guards import allowed_numbers, check_text, predictions, sentence_count
+from app.llm.templates import load_prompt
+from app.news.collectors.kap import KapCollector
+from app.news.normalize import fold
+from app.news.repository import NewsRepository
+from app.schemas.common import Market
+from app.schemas.news import CatalystType
+from app.sentiment.rules import rule_judgement
+
+log = structlog.get_logger(__name__)
+
+PROMPT_VERSION = "kap.v1"
+BATCH_SIZE = 4
+MAX_BODY = 6000  # characters
+MAX_IMPACT = 240
+
+# Automatic or form-like notices whose page adds nothing to the subject.
+_NO_CONTENT = (
+    "pay bazinda devre kesici",
+    "sorumluluk beyani",
+    "yatirim kurulusu varant",
+    "bistech",
+    "viop",
+)
+# Type implied by the subject (folded), used without an extraction.
+_SUBJECT_TYPES: tuple[tuple[str, CatalystType], ...] = (
+    ("yeni is iliskisi", "yeni_is_iliskisi"),
+    ("ihale", "yeni_is_iliskisi"),
+    ("kar payi", "temettu"),
+    ("nakit odeme", "temettu"),
+    ("sermaye artirim", "bedelsiz_sermaye"),
+    ("bedelsiz", "bedelsiz_sermaye"),
+    ("finansal rapor", "bilanco"),
+    ("faaliyet raporu", "bilanco"),
+    ("geri alin", "geri_alim"),
+    ("geri alim", "geri_alim"),
+    ("pay alim satim", "ortaklik_pay"),
+    ("pay edinim", "ortaklik_pay"),
+    ("finansal duran varlik", "ortaklik_pay"),
+    ("dava", "dava_ceza"),
+    ("ceza", "dava_ceza"),
+)
+
+
+def relevant(row: NewsItemRow) -> bool:
+    """Important disclosure whose page is worth reading."""
+    subject = fold(row.category or "")
+    return (
+        row.kind == "kap_disclosure"
+        and row.importance in ("high", "medium")
+        and not any(subject.startswith(s) for s in _NO_CONTENT)
+        and rule_judgement(row) is None
+    )
+
+
+def subject_type(subject: str | None) -> CatalystType:
+    folded = fold(subject or "")
+    return next((kind for key, kind in _SUBJECT_TYPES if key in folded), "diger")
+
+
+# ── page ─────────────────────────────────────────────────
+_CONCEPT = "taxonomy-field-name"  # XBRL concept of a row
+_SKIPPED_CLASSES = frozenset({"content-en", "taxonomy-field-documentation"})
+_SKIPPED_TAGS = frozenset({"script", "style", "noscript"})
+_TOOLBAR_END = "YAZDIR"
+_BODY_END = "Yukarıdaki açıklamalarımız"
+_PLACEHOLDER = re.compile(r"\[[A-Z_]*\]|-")
+_BOILERPLATE = frozenset(
+    {"Özet Bilgi", "Türkçe", "Turkish", "İngilizce", "English", "Related Companies"}
+    | {"İlgili Şirketler", "İlgili Fonlar", "Related Funds", "Bildirim İçeriği", "Açıklamalar"}
+)
+_PERIOD = re.compile(r"\d{2}\.\d{2}\.\d{4} - \d{2}\.\d{2}\.\d{4}")
+_AMOUNT = re.compile(r"-?\d{1,3}(\.\d{3})*(,\d+)?")
+# Income statement lines of a financial report: XBRL concept -> heading in the extracted text.
+_CONCEPTS = {
+    "ifrs-full_Revenue": "Hasılat",
+    "kap-fr_InterestIncomeOrExpense": "Net faiz geliri (gideri)",
+    "ifrs-full_GrossProfit": "Brüt kâr (zarar)",
+    "ifrs-full_ProfitLossFromOperatingActivities": "Esas faaliyet kârı (zararı)",
+    "ifrs-full_ProfitLoss": "Net dönem kârı (zararı)",
+    "ifrs-full_ProfitLossAttributableToOwnersOfParent": "Ana ortaklığın payı",
+}
+
+
+class _Texts(HTMLParser):
+    """(is a concept, text) of every visible Turkish text node."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.chunks: list[tuple[bool, str]] = []
+        self._skipped: tuple[str, int] | None = None  # tag, nesting
+        self._concept: tuple[str, int] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self._skipped:
+            if tag == self._skipped[0]:
+                self._skipped = tag, self._skipped[1] + 1
+            return
+        classes = set((dict(attrs).get("class") or "").split())
+        if tag in _SKIPPED_TAGS or classes & _SKIPPED_CLASSES:
+            self._skipped = tag, 1
+        elif self._concept and tag == self._concept[0]:
+            self._concept = tag, self._concept[1] + 1
+        elif _CONCEPT in classes:
+            self._concept = tag, 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._skipped:
+            if tag == self._skipped[0]:
+                depth = self._skipped[1] - 1
+                self._skipped = (tag, depth) if depth else None
+        elif self._concept and tag == self._concept[0]:
+            depth = self._concept[1] - 1
+            self._concept = (tag, depth) if depth else None
+
+    def handle_data(self, data: str) -> None:
+        text = " ".join(data.split())
+        if text and self._skipped is None:
+            self.chunks.append((self._concept is not None, text))
+
+
+def parse_body(html: str) -> str | None:
+    """Text of the disclosure, None when the page does not have the known layout."""
+    parser = _Texts()
+    parser.feed(html)
+    parser.close()
+    texts = [text for _, text in parser.chunks]
+    if _TOOLBAR_END not in texts:
+        return None
+    start = len(texts) - texts[::-1].index(_TOOLBAR_END)
+    chunks = parser.chunks[start:]
+    statement = _income_statement(chunks)
+    lines = statement or _plain_lines(chunks)
+    body = "\n".join(lines)
+    if len(body) > MAX_BODY:
+        body = body[:MAX_BODY].rsplit("\n", 1)[0]
+    return body.strip() or None
+
+
+def _plain_lines(chunks: Sequence[tuple[bool, str]]) -> list[str]:
+    lines: list[str] = []
+    for concept, text in chunks:
+        if text.startswith(_BODY_END):
+            break
+        if concept or text in _BOILERPLATE or _PLACEHOLDER.fullmatch(text):
+            continue
+        lines.append(text)
+    return lines
+
+
+def _income_statement(chunks: Sequence[tuple[bool, str]]) -> list[str]:
+    """The main lines of a financial report's income statement; the report itself has thousands of
+    cells. Empty for other disclosures."""
+    unit = ""
+    periods: list[str] = []
+    found: dict[str, str] = {}
+    for i, (concept, text) in enumerate(chunks):
+        if not concept:
+            if text == "Sunum Para Birimi" and i + 1 < len(chunks):
+                unit, periods = chunks[i + 1][1], []
+            elif _PERIOD.fullmatch(text) and text not in periods:
+                periods.append(text)
+            continue
+        name = _CONCEPTS.get(text.split("|")[0])
+        if name is None or name in found or not periods:
+            continue
+        values: list[str] = []
+        for is_concept, cell in chunks[i + 1 :]:
+            if is_concept or (values and not _AMOUNT.fullmatch(cell)):
+                break
+            if _AMOUNT.fullmatch(cell):
+                values.append(cell)
+        if len(values) >= len(periods):  # a footnote column can come first
+            cells = zip(periods, values[-len(periods) :], strict=True)
+            found[name] = f"{name}: " + "; ".join(f"{p}: {v}" for p, v in cells)
+    if not found:
+        return []
+    head = ["Finansal rapor, gelir tablosu", f"Sunum para birimi (tutarların birimi): {unit}"]
+    return head + list(found.values())
+
+
+# ── extraction ───────────────────────────────────────────
+class CatalystJudgement(BaseModel):
+    id: str
+    catalyst_type: CatalystType
+    impact_summary: str | None
+
+
+class CatalystsOut(BaseModel):
+    results: list[CatalystJudgement]
+
+
+def impact_problems(text: str, source: str) -> list[str]:
+    found = check_text(text, allowed_numbers([source]))
+    found += [f"öngörü ifadesi: '{p}'" for p in predictions(text)]
+    if not text or len(text) > MAX_IMPACT:
+        found.append("uzunluk")
+    if sentence_count(text) != 1:
+        found.append("tek cümle değil")
+    return found
+
+
+def _escape(text: str) -> str:
+    return text.replace("<", "‹").replace(">", "›").replace('"', "'")
+
+
+def render(row: NewsItemRow, body: str) -> str:
+    return (
+        f'<disclosure id="{row.id}">\n'
+        f"title: {_escape(row.title)}\n"
+        f"summary: {_escape(row.summary or '-')}\n"
+        f"<body>\n{_escape(body)}\n</body>\n"
+        "</disclosure>"
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class KapCatalyst:
+    catalyst_type: CatalystType
+    impact_summary: str | None  # None: only the title is known
+
+
+def catalyst_of(row: NewsItemRow, detail: KapDetailRow | None) -> KapCatalyst:
+    if detail is None or detail.catalyst_type is None:
+        return KapCatalyst(subject_type(row.category), None)
+    return KapCatalyst(detail.catalyst_type, detail.impact_summary)  # type: ignore[arg-type]
+
+
+class KapDetailService:
+    def __init__(
+        self,
+        repo: NewsRepository,
+        kap: KapCollector,
+        llm: StructuredLLM | None,
+        settings: Settings,
+        *,
+        followed: Callable[[], Awaitable[list[Symbol]]],
+        clock: Callable[[], datetime],
+    ) -> None:
+        self._repo = repo
+        self._kap = kap
+        # Without an LLM the text would not be used: the pages are not requested at all.
+        self._llm = llm if settings.kap_detail_enabled else None
+        self._settings = settings
+        self._followed = followed
+        self._clock = clock
+        self._prompt = load_prompt(PROMPT_VERSION)
+        self._lock = asyncio.Lock()  # no page or extraction twice
+
+    async def run(self) -> int:
+        """Scheduler job: disclosures of every followed or held BIST stock."""
+        symbols = [s.canonical for s in await self._followed() if s.market is Market.BIST]
+        since = self._clock() - timedelta(days=self._settings.kap_detail_lookback_days)
+        done = await self._process(symbols, since, self._settings.kap_detail_max_per_run)
+        if done:
+            log.info("kap_details_extracted", count=done)
+        return done
+
+    async def ensure(self, symbol: Symbol, *, since: datetime) -> int:
+        """Before an analysis: the newest disclosures of one stock."""
+        if symbol.market is not Market.BIST:
+            return 0
+        return await self._process([symbol.canonical], since, self._settings.kap_detail_on_demand)
+
+    async def extracted(self, rows: Collection[NewsItemRow]) -> dict[str, KapCatalyst]:
+        """Catalysts whose text has been read (by news id)."""
+        ids = {r.id: r for r in rows if r.kind == "kap_disclosure"}
+        details = await self._repo.details(ids) if ids else {}
+        return {k: catalyst_of(ids[k], d) for k, d in details.items()}
+
+    async def catalysts(self, rows: Collection[NewsItemRow]) -> dict[str, KapCatalyst]:
+        """Catalyst of every relevant disclosure among the rows (by news id)."""
+        wanted = [r for r in rows if relevant(r)]
+        details = await self._repo.details([r.id for r in wanted]) if wanted else {}
+        return {r.id: catalyst_of(r, details.get(r.id)) for r in wanted}
+
+    async def _process(self, symbols: list[str], since: datetime, limit: int) -> int:
+        if self._llm is None or not symbols or limit <= 0:
+            return 0
+        done = 0
+        async with self._lock:
+            pending = await self._repo.pending_details(
+                symbols,
+                since=since,
+                max_attempts=self._settings.kap_detail_max_attempts,
+                limit=limit * 5,  # notices without content are filtered below
+            )
+            wanted = [(row, body) for row, body in pending if relevant(row)][:limit]
+            for i in range(0, len(wanted), BATCH_SIZE):
+                batch = []
+                for row, stored in wanted[i : i + BATCH_SIZE]:
+                    try:
+                        body = stored or await self._fetch(row)
+                    except AppError as exc:  # KAP is down or asks for a pause: the next run retries
+                        log.warning("kap_page_failed", news_id=row.id, error=exc.message)
+                        await self._repo.detail_failed(row.id, exc.message)
+                        wanted = []
+                        break
+                    if body:
+                        batch.append((row, body))
+                if batch:
+                    try:
+                        done += await self._extract(self._llm, batch)
+                    except LLMError as exc:
+                        log.warning("kap_extract_failed", error=exc.message, reason=exc.reason)
+                        if exc.reason in ("auth", "unavailable"):
+                            break  # nothing wrong with the disclosures: not an attempt
+                        for row, _ in batch:
+                            await self._repo.detail_failed(row.id, exc.message)
+                if not wanted:
+                    break
+        return done
+
+    async def _fetch(self, row: NewsItemRow) -> str | None:
+        html = await self._kap.fetch_page(row.external_id or "")
+        body = await asyncio.to_thread(parse_body, html) if html else None
+        if body is None:
+            await self._repo.detail_failed(row.id, "page not found" if html is None else "no body")
+            return None
+        await self._repo.save_detail(row.id, body=body, fetched_at=self._clock(), error=None)
+        return body
+
+    async def _extract(self, llm: StructuredLLM, batch: Sequence[tuple[NewsItemRow, str]]) -> int:
+        sources = {row.id: render(row, body) for row, body in batch}
+        result = await llm.parse(
+            model=self._settings.llm_model_sentiment,
+            system=self._prompt.text,
+            user=f"Extract the catalysts of these {len(batch)} disclosures. Return one result per "
+            "id.\n\n" + "\n\n".join(sources.values()),
+            output=CatalystsOut,
+            max_tokens=4000,
+            effort="low",
+        )
+        now = self._clock()
+        done: set[str] = set()
+        for j in result.value.results:
+            if j.id not in sources or j.id in done:
+                continue  # unknown or duplicate id
+            text = " ".join((j.impact_summary or "").split())
+            if text and (found := impact_problems(text, sources[j.id])):
+                log.info("kap_impact_rejected", news_id=j.id, problems=found[:5])
+                text = ""
+            await self._repo.save_detail(
+                j.id,
+                catalyst_type=j.catalyst_type,
+                impact_summary=text or None,
+                model=result.model,
+                prompt_version=self._prompt.version,
+                extracted_at=now,
+                error=None,
+            )
+            done.add(j.id)
+        for news_id in sources.keys() - done:
+            await self._repo.detail_failed(news_id, "missing from LLM output")
+        return len(done)

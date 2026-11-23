@@ -95,6 +95,18 @@ class Settings(BaseSettings):
     news_retention_days: int = Field(default=90, ge=7)
     news_on_demand_timeout_seconds: float = Field(default=10.0, gt=0)
 
+    # ── KAP disclosure bodies (followed, held or requested BIST stocks) ──
+    kap_detail_enabled: bool = True
+    kap_detail_poll_minutes: int = Field(default=10, ge=1)
+    kap_detail_max_per_run: int = Field(
+        default=20, ge=1, le=200, description="Disclosure pages read per scheduler run."
+    )
+    kap_detail_on_demand: int = Field(
+        default=4, ge=0, le=20, description="Disclosure pages read before an analysis."
+    )
+    kap_detail_lookback_days: int = Field(default=14, ge=1, le=90)
+    kap_detail_max_attempts: int = Field(default=3, ge=1, le=10)
+
     # ── LLM (sentiment + analysis narrative) ─────────────
     llm_model_sentiment: str = "claude-haiku-5-5"
     llm_model_analysis: str = "claude-sonnet-5-5"

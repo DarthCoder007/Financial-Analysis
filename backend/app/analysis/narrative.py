@@ -6,6 +6,7 @@ failure the caller falls back to the template narrative.
 """
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import structlog
@@ -19,7 +20,7 @@ from app.llm.templates import load_prompt
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "analysis.v1"
+PROMPT_VERSION = "analysis.v2"
 
 
 class NarrativeOut(BaseModel):
@@ -58,13 +59,31 @@ def _escape(text: str) -> str:
     return text.replace("<", "‹").replace(">", "›")
 
 
+@dataclass(frozen=True, slots=True)
+class CatalystNote:
+    """KAP disclosure with the effect stated in its text."""
+
+    id: str
+    date: str
+    type: str
+    impact: str
+
+
 def render_context(
-    asset: dict[str, str], computed: dict[str, object], facts: list[str], news: list[Headline]
+    asset: dict[str, str],
+    computed: dict[str, object],
+    facts: list[str],
+    news: list[Headline],
+    catalysts: Sequence[CatalystNote] = (),
 ) -> str:
     news_xml = "\n".join(
         f'<news id="{h.id}" date="{h.date}" source="{_escape(h.source)}" '
         f'sentiment="{h.label or "unscored"}">{_escape(h.title)}</news>'
         for h in news
+    )
+    catalyst_xml = "\n".join(
+        f'<catalyst id="{c.id}" date="{c.date}" type="{c.type}">{_escape(c.impact)}</catalyst>'
+        for c in catalysts
     )
     return (
         f"<asset>\n{json.dumps(asset, ensure_ascii=False, sort_keys=True)}\n</asset>\n\n"
@@ -72,6 +91,7 @@ def render_context(
         "<facts>\n"
         + "\n".join(f"{i}. {line}" for i, line in enumerate(facts, 1))
         + "\n</facts>"
+        + (f"\n\n{catalyst_xml}" if catalyst_xml else "")
         + (f"\n\n{news_xml}" if news_xml else "")
     )
 

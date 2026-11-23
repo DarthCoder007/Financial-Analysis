@@ -8,6 +8,8 @@ Endpoints (undocumented, verified 2026-11-22):
             "disclosureClass": ODA|DKB|FR|DG, "subject", "summary", "stockCodes", "relatedStocks"}]
        Empty member list = whole market. Responses are capped at ~2000 rows; keep windows short.
   GET  https://www.kap.org.tr/tr/api/company/items/IGS/A -> listed companies with OIDs.
+  GET  https://www.kap.org.tr/tr/Bildirim/{disclosureIndex} -> public page of one disclosure (HTML,
+       0.1 to 3 MB; parsed by app/news/kap_detail.py).
 
 KAP rate-limits and sits behind a WAF: calls are serialized and spaced (Pacer).
 """
@@ -148,6 +150,24 @@ class KapCollector:
         directory = BistDirectory.from_kap_rows(rows)
         log.info("kap_directory_loaded", companies=len(directory.companies))
         return directory
+
+    async def fetch_page(self, index: str) -> str | None:
+        """HTML of one disclosure, None when KAP does not have it. Raises when KAP is
+        unavailable or refuses the request."""
+        async with self._pacer:
+            response = await request_with_retry(
+                self._client,
+                "GET",
+                DISCLOSURE_PAGE.format(index=index),
+                provider="kap",
+                attempts=self._attempts,
+                backoff_seconds=self._backoff,
+            )
+        if response.status_code == 404:
+            return None
+        if response.status_code != 200:
+            raise ProviderUnavailableError(f"KAP returned HTTP {response.status_code}")
+        return response.text
 
     async def collect(
         self,

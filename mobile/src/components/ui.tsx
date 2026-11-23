@@ -145,9 +145,22 @@ export function Card({ children, style, daisy }: { children: ReactNode; style?: 
   );
 }
 
-export function Pill({ label, color, background }: { label: string; color: string; background: string }) {
+export function Pill({
+  label,
+  color,
+  background,
+  accessibilityLabel,
+}: {
+  label: string;
+  color: string;
+  background: string;
+  accessibilityLabel?: string;
+}) {
   return (
-    <View style={[styles.pill, { backgroundColor: background }]}>
+    <View
+      style={[styles.pill, { backgroundColor: background }]}
+      accessible={!!accessibilityLabel}
+      accessibilityLabel={accessibilityLabel}>
       <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
         {label}
       </AppText>

@@ -15,6 +15,7 @@ from app.analysis.service import AnalysisService
 from app.core.config import Settings
 from app.digest.facts import TZ_TR
 from app.digest.service import DigestService
+from app.news.kap_detail import KapDetailService
 from app.news.service import NewsService
 from app.price_alerts import PriceAlertService
 from app.radar.scanner import RadarScanner
@@ -43,6 +44,7 @@ def build_scheduler(
     radar: RadarScanner | None = None,
     price_alerts: PriceAlertService | None = None,
     digest: DigestService | None = None,
+    kap_details: KapDetailService | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -84,6 +86,14 @@ def build_scheduler(
             minutes=settings.sentiment_poll_minutes,
             next_run_time=now + timedelta(seconds=60),
             id="news_sentiment",
+        )
+    if kap_details is not None and settings.kap_detail_enabled:
+        scheduler.add_job(
+            _safe("kap_details", kap_details.run),
+            "interval",
+            minutes=settings.kap_detail_poll_minutes,
+            next_run_time=now + timedelta(seconds=75),  # after the first KAP refresh
+            id="kap_details",
         )
     if watchlist is not None:
         refresh = watchlist.run

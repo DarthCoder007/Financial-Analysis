@@ -7,7 +7,9 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from app.schemas.common import DataProvenance, Market, StrictModel
+from app.schemas.fundamentals import Ratio
 from app.schemas.indicators import IndicatorSnapshot
+from app.schemas.news import CatalystType
 
 ScenarioKind = Literal["bullish", "base", "bearish"]
 
@@ -77,6 +79,84 @@ class SentimentSummary(StrictModel):
     top_drivers: list[SentimentDriver]
 
 
+class MarketRegime(StrictModel):
+    """State of the benchmark index on its last completed session; not a forecast."""
+
+    kind: Literal["bull", "sideways", "bear_volatile"]
+    benchmark: str = Field(examples=["BIST:XU100", "NYSE:SPY"])
+    benchmark_name: str = Field(examples=["BIST 100", "S&P 500"])
+    as_of: datetime
+    return_20d: float = Field(description="Ratio, last 20 sessions.")
+    volatility_percentile: float = Field(
+        ge=0, le=1, description="Rank of the index's ATR% within its last year."
+    )
+
+
+class RelativeStrengthInfo(StrictModel):
+    """Returns of completed sessions against the benchmark index (ratios)."""
+
+    benchmark_name: str
+    as_of: datetime
+    return_5d: float
+    return_20d: float
+    benchmark_5d: float
+    benchmark_20d: float
+    alpha_5d: float
+    alpha_20d: float
+    effect: float = Field(description="Change of the technical score.")
+
+
+class VolumeInfo(StrictModel):
+    as_of: datetime
+    last: float
+    average_20d: float
+    ratio: float = Field(description="Volume of the last completed session / SMA20(volume).")
+    confirmation: Literal["confirmed", "neutral", "weak"] = Field(
+        description="'confirmed': at least 1.5 times the average in the direction of the score; "
+        "'weak': thin session."
+    )
+    effect: float = Field(description="Change of the technical score.")
+
+
+class ValuationInfo(StrictModel):
+    """Published key figures of a BIST company."""
+
+    pe: float | None
+    pb: float | None
+    not_meaningful: list[Ratio] = Field(description="Loss or above 40 (pe), negative equity (pb).")
+    period: str | None
+    source: str
+    score: float = Field(ge=-1, le=1)
+    effect: float = Field(description="Term of the composite score.")
+
+
+class ScoringFactors(StrictModel):
+    """Layers of the score on top of the chart; null when they do not apply or have no data."""
+
+    technical_base: float | None = Field(
+        ge=-1, le=1, description="Technical score before relative strength, volume and regime."
+    )
+    regime_effect: float = Field(description="Change of the technical score in a weak market.")
+    relative_strength: RelativeStrengthInfo | None
+    volume: VolumeInfo | None
+    valuation: ValuationInfo | None
+
+
+class ReportCatalyst(StrictModel):
+    """Important KAP disclosure in the news window."""
+
+    id: str = Field(description="NewsItem.id")
+    title: str
+    url: str
+    published_at: datetime
+    importance: Literal["low", "medium", "high"]
+    catalyst_type: CatalystType
+    impact_summary: str | None = Field(
+        description="One Turkish sentence from the disclosure's text; null when only its title is "
+        "known."
+    )
+
+
 class ModelInfo(StrictModel):
     llm: str | None = Field(description="Model that wrote the narrative; null in fallback mode.")
     prompt_version: str | None
@@ -101,6 +181,15 @@ class AnalysisReport(StrictModel):
     scores: Scores
     technical_summary: TechnicalSummary
     sentiment_summary: SentimentSummary
+    market_regime: MarketRegime | None = Field(description="Null for funds or without index data.")
+    factors: ScoringFactors
+    catalysts: list[ReportCatalyst] = Field(max_length=3)
+    invalidation_level: float | None = Field(
+        description="Price whose close invalidates the directional scenario (ATR and key levels)."
+    )
+    invalidation_condition: str | None = Field(
+        examples=["318,50 ₺ altında günlük kapanış yükseliş senaryosunu geçersiz kılar"]
+    )
     summary: str = Field(min_length=1)
     rationale: list[str] = Field(min_length=2, max_length=6)
     risks: list[str] = Field(min_length=1, max_length=5)
@@ -126,6 +215,8 @@ class AnalysisReport(StrictModel):
             raise ValueError("dominant_scenario must be the most probable scenario")
         if (self.mode == "fallback") != (self.fallback_reason is not None):
             raise ValueError("fallback_reason is set exactly when mode == 'fallback'")
+        if (self.invalidation_level is None) != (self.invalidation_condition is None):
+            raise ValueError("invalidation level and condition belong together")
         driver_ids = {d.id for d in self.sentiment_summary.top_drivers}
         if len(driver_ids) != len(self.sentiment_summary.top_drivers):
             raise ValueError("duplicate top_drivers")

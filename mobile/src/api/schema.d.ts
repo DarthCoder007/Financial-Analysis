@@ -535,6 +535,21 @@ export interface components {
             scores: components["schemas"]["Scores"];
             technical_summary: components["schemas"]["TechnicalSummary"];
             sentiment_summary: components["schemas"]["SentimentSummary"];
+            /** @description Null for funds or without index data. */
+            market_regime: components["schemas"]["MarketRegime"] | null;
+            factors: components["schemas"]["ScoringFactors"];
+            /** Catalysts */
+            catalysts: components["schemas"]["ReportCatalyst"][];
+            /**
+             * Invalidation Level
+             * @description Price whose close invalidates the directional scenario (ATR and key levels).
+             */
+            invalidation_level: number | null;
+            /**
+             * Invalidation Condition
+             * @example 318,50 ₺ altında günlük kapanış yükseliş senaryosunu geçersiz kılar
+             */
+            invalidation_condition: string | null;
             /** Summary */
             summary: string;
             /** Rationale */
@@ -1284,6 +1299,44 @@ export interface components {
          * @enum {string}
          */
         Market: "BIST" | "NASDAQ" | "NYSE" | "TEFAS";
+        /**
+         * MarketRegime
+         * @description State of the benchmark index on its last completed session; not a forecast.
+         */
+        MarketRegime: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bull" | "sideways" | "bear_volatile";
+            /**
+             * Benchmark
+             * @example BIST:XU100
+             * @example NYSE:SPY
+             */
+            benchmark: string;
+            /**
+             * Benchmark Name
+             * @example BIST 100
+             * @example S&P 500
+             */
+            benchmark_name: string;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Return 20D
+             * @description Ratio, last 20 sessions.
+             */
+            return_20d: number;
+            /**
+             * Volatility Percentile
+             * @description Rank of the index's ATR% within its last year.
+             */
+            volatility_percentile: number;
+        };
         /** ModelInfo */
         ModelInfo: {
             /**
@@ -1827,6 +1880,16 @@ export interface components {
             label: "bullish" | "neutral" | "bearish";
             /** Score */
             score: number;
+            /**
+             * Catalyst Type
+             * @description KAP disclosures only; null before their text was read.
+             */
+            catalyst_type?: ("yeni_is_iliskisi" | "temettu" | "bedelsiz_sermaye" | "bilanco" | "geri_alim" | "ortaklik_pay" | "dava_ceza" | "diger") | null;
+            /**
+             * Impact Summary
+             * @description One Turkish sentence from the disclosure's text.
+             */
+            impact_summary?: string | null;
         };
         /** RadarPage */
         RadarPage: {
@@ -1930,6 +1993,71 @@ export interface components {
          */
         Range: "1mo" | "3mo" | "6mo" | "1y" | "5y";
         /**
+         * RelativeStrengthInfo
+         * @description Returns of completed sessions against the benchmark index (ratios).
+         */
+        RelativeStrengthInfo: {
+            /** Benchmark Name */
+            benchmark_name: string;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Return 5D */
+            return_5d: number;
+            /** Return 20D */
+            return_20d: number;
+            /** Benchmark 5D */
+            benchmark_5d: number;
+            /** Benchmark 20D */
+            benchmark_20d: number;
+            /** Alpha 5D */
+            alpha_5d: number;
+            /** Alpha 20D */
+            alpha_20d: number;
+            /**
+             * Effect
+             * @description Change of the technical score.
+             */
+            effect: number;
+        };
+        /**
+         * ReportCatalyst
+         * @description Important KAP disclosure in the news window.
+         */
+        ReportCatalyst: {
+            /**
+             * Id
+             * @description NewsItem.id
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Importance
+             * @enum {string}
+             */
+            importance: "low" | "medium" | "high";
+            /**
+             * Catalyst Type
+             * @enum {string}
+             */
+            catalyst_type: "yeni_is_iliskisi" | "temettu" | "bedelsiz_sermaye" | "bilanco" | "geri_alim" | "ortaklik_pay" | "dava_ceza" | "diger";
+            /**
+             * Impact Summary
+             * @description One Turkish sentence from the disclosure's text; null when only its title is known.
+             */
+            impact_summary: string | null;
+        };
+        /**
          * RestoreResult
          * @description Nothing is deleted: other items stay, positions of the same asset are replaced.
          */
@@ -1974,6 +2102,25 @@ export interface components {
              * @description Higher = less reliable inputs (missing data, high volatility, conflict).
              */
             uncertainty: number;
+        };
+        /**
+         * ScoringFactors
+         * @description Layers of the score on top of the chart; null when they do not apply or have no data.
+         */
+        ScoringFactors: {
+            /**
+             * Technical Base
+             * @description Technical score before relative strength, volume and regime.
+             */
+            technical_base: number | null;
+            /**
+             * Regime Effect
+             * @description Change of the technical score in a weak market.
+             */
+            regime_effect: number;
+            relative_strength: components["schemas"]["RelativeStrengthInfo"] | null;
+            volume: components["schemas"]["VolumeInfo"] | null;
+            valuation: components["schemas"]["ValuationInfo"] | null;
         };
         /** SentimentDriver */
         SentimentDriver: {
@@ -2081,6 +2228,32 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * ValuationInfo
+         * @description Published key figures of a BIST company.
+         */
+        ValuationInfo: {
+            /** Pe */
+            pe: number | null;
+            /** Pb */
+            pb: number | null;
+            /**
+             * Not Meaningful
+             * @description Loss or above 40 (pe), negative equity (pb).
+             */
+            not_meaningful: ("pe" | "pb")[];
+            /** Period */
+            period: string | null;
+            /** Source */
+            source: string;
+            /** Score */
+            score: number;
+            /**
+             * Effect
+             * @description Term of the composite score.
+             */
+            effect: number;
+        };
         /** ValuePoint */
         ValuePoint: {
             /**
@@ -2090,6 +2263,34 @@ export interface components {
             t: string;
             /** Value */
             value: number | null;
+        };
+        /** VolumeInfo */
+        VolumeInfo: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Last */
+            last: number;
+            /** Average 20D */
+            average_20d: number;
+            /**
+             * Ratio
+             * @description Volume of the last completed session / SMA20(volume).
+             */
+            ratio: number;
+            /**
+             * Confirmation
+             * @description 'confirmed': at least 1.5 times the average in the direction of the score; 'weak': thin session.
+             * @enum {string}
+             */
+            confirmation: "confirmed" | "neutral" | "weak";
+            /**
+             * Effect
+             * @description Change of the technical score.
+             */
+            effect: number;
         };
         /** Watchlist */
         Watchlist: {

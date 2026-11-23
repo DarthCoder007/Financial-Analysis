@@ -2671,6 +2671,54 @@
           "sentiment_summary": {
             "$ref": "#/components/schemas/SentimentSummary"
           },
+          "market_regime": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketRegime"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for funds or without index data."
+          },
+          "factors": {
+            "$ref": "#/components/schemas/ScoringFactors"
+          },
+          "catalysts": {
+            "items": {
+              "$ref": "#/components/schemas/ReportCatalyst"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Catalysts"
+          },
+          "invalidation_level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalidation Level",
+            "description": "Price whose close invalidates the directional scenario (ATR and key levels)."
+          },
+          "invalidation_condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalidation Condition",
+            "examples": [
+              "318,50 ₺ altında günlük kapanış yükseliş senaryosunu geçersiz kılar"
+            ]
+          },
           "summary": {
             "type": "string",
             "minLength": 1,
@@ -2753,6 +2801,11 @@
           "scores",
           "technical_summary",
           "sentiment_summary",
+          "market_regime",
+          "factors",
+          "catalysts",
+          "invalidation_level",
+          "invalidation_condition",
           "summary",
           "rationale",
           "risks",
@@ -4452,6 +4505,64 @@
         ],
         "title": "Market"
       },
+      "MarketRegime": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bull",
+              "sideways",
+              "bear_volatile"
+            ],
+            "title": "Kind"
+          },
+          "benchmark": {
+            "type": "string",
+            "title": "Benchmark",
+            "examples": [
+              "BIST:XU100",
+              "NYSE:SPY"
+            ]
+          },
+          "benchmark_name": {
+            "type": "string",
+            "title": "Benchmark Name",
+            "examples": [
+              "BIST 100",
+              "S&P 500"
+            ]
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "return_20d": {
+            "type": "number",
+            "title": "Return 20D",
+            "description": "Ratio, last 20 sessions."
+          },
+          "volatility_percentile": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Volatility Percentile",
+            "description": "Rank of the index's ATR% within its last year."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "benchmark",
+          "benchmark_name",
+          "as_of",
+          "return_20d",
+          "volatility_percentile"
+        ],
+        "title": "MarketRegime",
+        "description": "State of the benchmark index on its last completed session; not a forecast."
+      },
       "ModelInfo": {
         "properties": {
           "llm": {
@@ -5672,6 +5783,40 @@
             "maximum": 1.0,
             "minimum": -1.0,
             "title": "Score"
+          },
+          "catalyst_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "yeni_is_iliskisi",
+                  "temettu",
+                  "bedelsiz_sermaye",
+                  "bilanco",
+                  "geri_alim",
+                  "ortaklik_pay",
+                  "dava_ceza",
+                  "diger"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalyst Type",
+            "description": "KAP disclosures only; null before their text was read."
+          },
+          "impact_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Summary",
+            "description": "One Turkish sentence from the disclosure's text."
           }
         },
         "additionalProperties": false,
@@ -5920,6 +6065,133 @@
         ],
         "title": "Range"
       },
+      "RelativeStrengthInfo": {
+        "properties": {
+          "benchmark_name": {
+            "type": "string",
+            "title": "Benchmark Name"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "return_5d": {
+            "type": "number",
+            "title": "Return 5D"
+          },
+          "return_20d": {
+            "type": "number",
+            "title": "Return 20D"
+          },
+          "benchmark_5d": {
+            "type": "number",
+            "title": "Benchmark 5D"
+          },
+          "benchmark_20d": {
+            "type": "number",
+            "title": "Benchmark 20D"
+          },
+          "alpha_5d": {
+            "type": "number",
+            "title": "Alpha 5D"
+          },
+          "alpha_20d": {
+            "type": "number",
+            "title": "Alpha 20D"
+          },
+          "effect": {
+            "type": "number",
+            "title": "Effect",
+            "description": "Change of the technical score."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "benchmark_name",
+          "as_of",
+          "return_5d",
+          "return_20d",
+          "benchmark_5d",
+          "benchmark_20d",
+          "alpha_5d",
+          "alpha_20d",
+          "effect"
+        ],
+        "title": "RelativeStrengthInfo",
+        "description": "Returns of completed sessions against the benchmark index (ratios)."
+      },
+      "ReportCatalyst": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "NewsItem.id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Importance"
+          },
+          "catalyst_type": {
+            "type": "string",
+            "enum": [
+              "yeni_is_iliskisi",
+              "temettu",
+              "bedelsiz_sermaye",
+              "bilanco",
+              "geri_alim",
+              "ortaklik_pay",
+              "dava_ceza",
+              "diger"
+            ],
+            "title": "Catalyst Type"
+          },
+          "impact_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Summary",
+            "description": "One Turkish sentence from the disclosure's text; null when only its title is known."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "url",
+          "published_at",
+          "importance",
+          "catalyst_type",
+          "impact_summary"
+        ],
+        "title": "ReportCatalyst",
+        "description": "Important KAP disclosure in the news window."
+      },
       "RestoreResult": {
         "properties": {
           "watchlist_added": {
@@ -6035,6 +6307,70 @@
           "uncertainty"
         ],
         "title": "Scores"
+      },
+      "ScoringFactors": {
+        "properties": {
+          "technical_base": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": -1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technical Base",
+            "description": "Technical score before relative strength, volume and regime."
+          },
+          "regime_effect": {
+            "type": "number",
+            "title": "Regime Effect",
+            "description": "Change of the technical score in a weak market."
+          },
+          "relative_strength": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RelativeStrengthInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VolumeInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valuation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "technical_base",
+          "regime_effect",
+          "relative_strength",
+          "volume",
+          "valuation"
+        ],
+        "title": "ScoringFactors",
+        "description": "Layers of the score on top of the chart; null when they do not apply or have no data."
       },
       "SentimentDriver": {
         "properties": {
@@ -6313,6 +6649,83 @@
         ],
         "title": "ValidationError"
       },
+      "ValuationInfo": {
+        "properties": {
+          "pe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pe"
+          },
+          "pb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pb"
+          },
+          "not_meaningful": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "pe",
+                "pb"
+              ]
+            },
+            "type": "array",
+            "title": "Not Meaningful",
+            "description": "Loss or above 40 (pe), negative equity (pb)."
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Score"
+          },
+          "effect": {
+            "type": "number",
+            "title": "Effect",
+            "description": "Term of the composite score."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pe",
+          "pb",
+          "not_meaningful",
+          "period",
+          "source",
+          "score",
+          "effect"
+        ],
+        "title": "ValuationInfo",
+        "description": "Published key figures of a BIST company."
+      },
       "ValuePoint": {
         "properties": {
           "t": {
@@ -6339,6 +6752,54 @@
           "value"
         ],
         "title": "ValuePoint"
+      },
+      "VolumeInfo": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "last": {
+            "type": "number",
+            "title": "Last"
+          },
+          "average_20d": {
+            "type": "number",
+            "title": "Average 20D"
+          },
+          "ratio": {
+            "type": "number",
+            "title": "Ratio",
+            "description": "Volume of the last completed session / SMA20(volume)."
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "neutral",
+              "weak"
+            ],
+            "title": "Confirmation",
+            "description": "'confirmed': at least 1.5 times the average in the direction of the score; 'weak': thin session."
+          },
+          "effect": {
+            "type": "number",
+            "title": "Effect",
+            "description": "Change of the technical score."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "as_of",
+          "last",
+          "average_20d",
+          "ratio",
+          "confirmation",
+          "effect"
+        ],
+        "title": "VolumeInfo"
       },
       "Watchlist": {
         "properties": {

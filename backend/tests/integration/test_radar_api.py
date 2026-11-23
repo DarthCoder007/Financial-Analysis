@@ -71,7 +71,7 @@ def views(monkeypatch: pytest.MonkeyPatch) -> dict[str, TechnicalView]:
     """Technical state per symbol; everything else is flat."""
     table: dict[str, TechnicalView] = {}
 
-    def fake(bars: pd.DataFrame, *, now: datetime) -> TechnicalView:
+    def fake(bars: pd.DataFrame, **_: object) -> TechnicalView:
         return table.get(bars.attrs["symbol"], TechnicalView(0.0, (), TRADING))
 
     monkeypatch.setattr("app.radar.scanner.technical_view", fake)
@@ -214,6 +214,38 @@ def test_scan_stores_and_explains_signals(
     assert AAPL not in user  # a single chart event keeps its template
 
 
+def test_disclosure_text_reaches_the_signal(
+    client: TestClient, views: dict[str, TechnicalView], llm: FakeLLM
+) -> None:
+    news_id = store(client, 1)
+    scan(client)
+    (before,) = items(client)
+    (known,) = before["catalysts"]
+    assert (known["catalyst_type"], known["impact_summary"]) == (None, None)
+
+    impact = "Konya Selçuklu Belediyesi ile 1.600.000 USD bedelli sözleşme imzalandı."
+    repo = _app(client).state.news_repository
+
+    async def save() -> None:
+        await repo.save_detail(
+            news_id,
+            catalyst_type="yeni_is_iliskisi",
+            impact_summary=impact,
+            extracted_at=TRADING,
+        )
+
+    assert client.portal is not None
+    client.portal.call(save)
+    stats = scan(client)
+    assert (stats.created, stats.updated) == (0, 1)
+    (after,) = items(client)
+    (catalyst,) = after["catalysts"]
+    assert (catalyst["catalyst_type"], catalyst["impact_summary"]) == ("yeni_is_iliskisi", impact)
+    assert (after["id"], after["alert_at"]) == (before["id"], before["alert_at"])  # not news
+    assert f"<impact>{impact}</impact>" in llm.calls[-1][2]
+    assert scan(client).updated == 0
+
+
 def test_filters(client: TestClient, views: dict[str, TechnicalView]) -> None:
     views[THYAO] = TechnicalView(0.42, (), TRADING)
     down = TechnicalEvent(RadarTrigger.SMA_CROSS, "bearish", date(2026, 11, 20))
@@ -347,7 +379,7 @@ def test_scan_follows_market_hours_and_stops_when_throttled(
     client: TestClient, provider: RadarProvider, clock: MutableClock
 ) -> None:
     scan(client)
-    assert len(provider.calls) == len(DEFAULT_UNIVERSE)
+    assert len(provider.calls) == len(DEFAULT_UNIVERSE) + 2  # and the two benchmarks
     provider.calls.clear()
     clock.advance(minutes=15)
     scan(client)

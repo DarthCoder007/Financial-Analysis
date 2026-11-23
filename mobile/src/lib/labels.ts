@@ -1,4 +1,4 @@
-import type { RadarDirection, RadarTrigger, TechnicalStatus } from '@/api/client';
+import type { MarketRegime, RadarDirection, RadarTrigger, ReportCatalyst, TechnicalStatus } from '@/api/client';
 import type { Theme } from '@/theme/tokens';
 
 export type Direction = 'bullish' | 'base' | 'bearish' | 'neutral';
@@ -34,6 +34,30 @@ export const CONFIDENCE_WORD: Record<'low' | 'medium' | 'high', string> = {
 export const TREND_WORD = { up: 'Yukarı', down: 'Aşağı', sideways: 'Yatay' } as const;
 export const MOMENTUM_WORD = { positive: 'Pozitif', negative: 'Negatif', neutral: 'Nötr' } as const;
 export const VOLATILITY_WORD = { low: 'Düşük', normal: 'Normal', high: 'Yüksek' } as const;
+
+/** State of the benchmark index, not a forecast: neutral or warning colours, never green/red. */
+export const REGIME_WORD: Record<MarketRegime['kind'], string> = {
+  bull: 'Boğa',
+  sideways: 'Yatay',
+  bear_volatile: 'Yüksek Volatilite',
+};
+
+export const CATALYST_WORD: Record<ReportCatalyst['catalyst_type'], string> = {
+  yeni_is_iliskisi: 'Yeni iş ilişkisi',
+  temettu: 'Temettü',
+  bedelsiz_sermaye: 'Sermaye artırımı',
+  bilanco: 'Bilanço',
+  geri_alim: 'Geri alım',
+  ortaklik_pay: 'Ortaklık / pay',
+  dava_ceza: 'Dava / ceza',
+  diger: 'Diğer',
+};
+
+export const VOLUME_WORD = {
+  confirmed: 'Hacim onaylı',
+  neutral: 'Hacim onayı yok',
+  weak: 'Zayıf teyit',
+} as const;
 
 export const FALLBACK_REASON: Record<string, string> = {
   no_api_key: 'API anahtarı yok',

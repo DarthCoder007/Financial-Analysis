@@ -317,7 +317,7 @@ def test_radar_badge(
     put(client, "BIST:THYAO")
     cross = TechnicalEvent(RadarTrigger.MACD_CROSS, "bearish", date(2026, 11, 20))
 
-    def fake(bars: pd.DataFrame, *, now: datetime) -> TechnicalView:
+    def fake(bars: pd.DataFrame, **_: object) -> TechnicalView:
         events = (cross,) if bars.attrs["symbol"] == "BIST:THYAO" else ()
         return TechnicalView(-0.5, events, NOW)
 
@@ -371,7 +371,7 @@ def test_alerts(client: TestClient, clock: MutableClock, monkeypatch: pytest.Mon
 
     cross = TechnicalEvent(RadarTrigger.MACD_CROSS, "bearish", date(2026, 11, 20))
 
-    def fake(bars: pd.DataFrame, *, now: datetime) -> TechnicalView:
+    def fake(bars: pd.DataFrame, **_: object) -> TechnicalView:
         followed = bars.attrs["symbol"] in ("BIST:THYAO", "BIST:GARAN")
         return TechnicalView(-0.5, (cross,) if followed else (), NOW)
 

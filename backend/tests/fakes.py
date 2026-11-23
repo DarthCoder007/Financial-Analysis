@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app.analysis.narrative import NarrativeOut
 from app.llm.client import Effort, LLMError, LLMResult
+from app.news.kap_detail import CatalystJudgement, CatalystsOut
 from app.sentiment.service import ItemJudgement, SentimentBatchOut
 
 Handler = Callable[[str], BaseModel | Exception]
@@ -66,16 +67,31 @@ def default_narrative(_user: str) -> BaseModel:
     )
 
 
+IMPACT = "Konya Selçuklu Belediyesi ile 1.600.000 USD bedelli sözleşme imzalandı."
+
+
+def default_catalysts(user: str) -> BaseModel:
+    ids = re.findall(r'<disclosure id="([^"]+)">', user)
+    return CatalystsOut(
+        results=[
+            CatalystJudgement(id=i, catalyst_type="yeni_is_iliskisi", impact_summary=IMPACT)
+            for i in ids
+        ]
+    )
+
+
 class FakeLLM:
     def __init__(
         self,
         *,
         sentiment: Handler | None = default_sentiment,
         narrative: Handler | None = default_narrative,
+        catalysts: Handler | None = default_catalysts,
     ) -> None:
         self.handlers: dict[type[BaseModel], Handler | None] = {
             SentimentBatchOut: sentiment,
             NarrativeOut: narrative,
+            CatalystsOut: catalysts,
         }
         self.calls: list[tuple[str, str, str]] = []  # (output type, model, user message)
 

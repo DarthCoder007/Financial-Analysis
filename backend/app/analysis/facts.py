@@ -7,8 +7,16 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from app.analysis.factors import AdjustedTechnical, RelativeStrength, VolumeCheck
 from app.analysis.scoring import ScenarioKind, SentimentAggregate, TechnicalScore
+from app.regime.rules import Regime, RegimeKind
+from app.schemas.fundamentals import Fundamentals
 
+REGIME_TR: dict[RegimeKind, str] = {
+    "bull": "boğa",
+    "sideways": "yatay",
+    "bear_volatile": "ayı / yüksek volatilite",
+}
 SCENARIO_TR: dict[ScenarioKind, str] = {
     "bullish": "yükseliş",
     "base": "yatay/baz",
@@ -65,11 +73,27 @@ class FactInputs:
     resistance: list[float]
     composite: float
     probabilities: dict[ScenarioKind, float]
+    # composite.v3 layers, None when they do not apply
+    adjusted: AdjustedTechnical | None = None
+    benchmark_name: str = ""
+    regime: Regime | None = None
+    strength: RelativeStrength | None = None
+    volume: VolumeCheck | None = None
+    fundamentals: Fundamentals | None = None
+    valuation_effect: float = 0.0
+    invalidation_condition: str | None = None
+    catalyst_lines: tuple[str, ...] = ()  # extracted from KAP disclosures, third-party text
+
+    @property
+    def technical(self) -> float | None:
+        return self.adjusted.score if self.adjusted else self.tech.score
 
 
 @dataclass(slots=True)
 class Facts:
     lines: list[str] = field(default_factory=list)
+    market: list[str] = field(default_factory=list)
+    layers: list[str] = field(default_factory=list)
     trend: list[str] = field(default_factory=list)
     momentum: list[str] = field(default_factory=list)
     news: list[str] = field(default_factory=list)
@@ -77,6 +101,71 @@ class Facts:
 
 def _side(r: float) -> str:
     return "üzerinde" if r >= 0 else "altında"
+
+
+def _moved(ratio: float) -> str:
+    return f"{fpct(ratio)} {'yükseldi' if ratio >= 0 else 'geriledi'}"
+
+
+def _effect(value: float, what: str = "teknik skora") -> str:
+    return f" Bu katmanın {what} etkisi {fsigned(value)}." if abs(value) >= 0.005 else ""
+
+
+def regime_line(regime: Regime, benchmark: str) -> str:
+    return (
+        f"Genel piyasa ({benchmark}, {fdate(regime.as_of)} kapanışı): {REGIME_TR[regime.kind]} "
+        f"rejimi; endeks son 20 işlem gününde {_moved(regime.return_20d)}, oynaklığı son bir "
+        f"yıldaki günlerin {fpct(regime.volatility_percentile, 0)} kadarından yüksek ya da onlara "
+        "eşit."
+    )
+
+
+def strength_lines(s: RelativeStrength, benchmark: str, effect: float = 0.0) -> list[str]:
+    return [
+        f"Son 5 işlem gününde varlık {_moved(s.return_5d)}, {benchmark} {_moved(s.benchmark_5d)}; "
+        f"son 20 işlem gününde varlık {_moved(s.return_20d)}, {benchmark} "
+        f"{_moved(s.benchmark_20d)}.",
+        f"Endekse göre fark 5 günde {fsigned(s.alpha_5d * 100, 1)} puan, 20 günde "
+        f"{fsigned(s.alpha_20d * 100, 1)} puan.{_effect(effect)}",
+    ]
+
+
+def volume_line(v: VolumeCheck, score: float | None, effect: float = 0.0) -> str:
+    text = f"Son tamamlanan seansta hacim 20 günlük ortalamanın {fnum(v.ratio)} katı"
+    if v.level == "low":
+        text += "; hareketin hacim teyidi zayıf"
+    elif score is not None and v.confirms(score):
+        text += "; teknik görünüm yönündeki hareket hacimle teyitli"
+    elif v.level == "high":
+        text += "; yüksek hacim teknik görünümle aynı yönde değil"
+    return f"{text}.{_effect(effect)}"
+
+
+def valuation_line(v: Fundamentals, effect: float = 0.0) -> str:
+    def ratio(value: float | None, name: str, label: str, why: str) -> str:
+        if value is not None:
+            return f"{label} {fnum(value)}"
+        return f"{label} anlamlı değil ({why})" if name in v.not_meaningful else f"{label} yok"
+
+    pe = ratio(v.pe, "pe", "F/K", "zarar ya da 40 üzeri")
+    pb = ratio(v.pb, "pb", "PD/DD", "negatif özkaynak ya da 40 üzeri")
+    text = f"Temel göstergeler ({v.source}): {pe}, {pb}."
+    return text + _effect(effect, "birleşik skora")
+
+
+def market_risk(regime: Regime | None, benchmark: str) -> str | None:
+    """Added to the risks of every report written in a bear_volatile market."""
+    if regime is None or regime.kind != "bear_volatile":
+        return None
+    return (
+        f"Genel piyasa baskısı: {benchmark} ayı / yüksek volatilite rejiminde; endeksteki "
+        "hareketler tekil görünümü hızla bozabilir, dönüş sinyalleri daha az güvenilirdir."
+    )
+
+
+def with_market_risk(risks: list[str], f: FactInputs) -> list[str]:
+    risk = market_risk(f.regime, f.benchmark_name)
+    return [risk, *risks][:5] if risk else risks
 
 
 def build_facts(f: FactInputs) -> Facts:
@@ -137,6 +226,23 @@ def build_facts(f: FactInputs) -> Facts:
         res = " / ".join(fnum(v, d) for v in f.resistance) or "yok"
         out.lines.append(f"Yakın destek seviyeleri: {sup}; yakın direnç seviyeleri: {res}.")
 
+    adjusted = f.adjusted
+    if f.regime is not None:
+        out.market.append(regime_line(f.regime, f.benchmark_name))
+    if f.strength is not None:
+        effect = adjusted.relative_strength if adjusted else 0.0
+        out.layers += strength_lines(f.strength, f.benchmark_name, effect)
+    if f.volume is not None:
+        effect = adjusted.volume if adjusted else 0.0
+        out.layers.append(volume_line(f.volume, f.technical, effect))
+    if adjusted is not None and adjusted.regime:
+        out.layers.append(
+            "Zayıf piyasa rejiminde aşırı satım sinyali yarım ağırlıkla sayıldı."
+            + _effect(adjusted.regime)
+        )
+    if f.fundamentals is not None:
+        out.layers.append(valuation_line(f.fundamentals, f.valuation_effect))
+
     agg = f.sentiment
     if agg.score is not None:
         label = _LABEL_TR[sentiment_label(agg.score) or "neutral"]
@@ -154,7 +260,7 @@ def build_facts(f: FactInputs) -> Facts:
             f"Son {f.window_days} günde finansal açıdan önemli haber/bildirim bulunamadı "
             f"({f.news_count} etiketli kayıt); skor ağırlıklı olarak teknik verilere dayanıyor."
         )
-    tech = "yok" if f.tech.score is None else fsigned(f.tech.score)
+    tech = "yok" if f.technical is None else fsigned(f.technical)
     sent = "yok" if agg.score is None else fsigned(agg.score)
     out.lines.append(
         f"Teknik skor {tech}, haber skoru {sent}, birleşik skor {fsigned(f.composite)} "
@@ -165,6 +271,8 @@ def build_facts(f: FactInputs) -> Facts:
         f"Senaryo olasılıkları: yükseliş {fpct(p['bullish'])}, baz {fpct(p['base'])}, "
         f"düşüş {fpct(p['bearish'])}."
     )
+    if f.invalidation_condition:
+        out.lines.append(f"Geçersiz kılma seviyesi: {f.invalidation_condition}.")
     if f.is_fund:
         out.lines.append(
             "Fon fiyatı günde bir kez açıklanan birim pay değeridir; gün içi aralık yoktur."
@@ -173,7 +281,15 @@ def build_facts(f: FactInputs) -> Facts:
 
 
 def all_fact_lines(facts: Facts) -> list[str]:
-    return [*facts.lines[:2], *facts.trend, *facts.momentum, *facts.news, *facts.lines[2:]]
+    return [
+        *facts.lines[:2],
+        *facts.market,
+        *facts.trend,
+        *facts.momentum,
+        *facts.layers,
+        *facts.news,
+        *facts.lines[2:],
+    ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,20 +332,24 @@ def template_narrative(f: FactInputs, facts: Facts, dominant: ScenarioKind) -> N
             "ağırlık kazanabilir."
         ),
     }
-    rationale = [*facts.trend[:2], *facts.momentum[:2], *facts.news[:1]]
+    momentum = facts.momentum[: 1 if facts.layers else 2]
+    layers = [ln for ln in facts.layers[1:] if "etkisi" in ln or "hacim" in ln][:1]
+    rationale = [*facts.trend[:2], *momentum, *layers, *f.catalyst_lines[:1], *facts.news[:1]]
     if len(rationale) < 2:
         rationale += [ln for ln in facts.lines if ln not in rationale][: 2 - len(rationale)]
     risks: list[str] = []
     if t.volatility_label == "high":
         risks.append("Oynaklık yüksek; kısa sürede sert fiyat hareketleri görülebilir.")
+    if f.volume is not None and f.volume.level == "low":
+        risks.append("Son seansın hacmi düşük; fiyat hareketinin teyidi zayıf.")
     if f.sentiment.score is None and not f.is_fund:
         risks.append("Haber akışı sınırlı; skor ağırlıklı olarak teknik verilere dayanıyor.")
     if (
         f.sentiment.score is not None
-        and t.score is not None
+        and f.technical is not None
         and abs(f.sentiment.score) > 0.2
-        and abs(t.score) > 0.2
-        and (f.sentiment.score > 0) != (t.score > 0)
+        and abs(f.technical) > 0.2
+        and (f.sentiment.score > 0) != (f.technical > 0)
     ):
         risks.append("Teknik göstergeler ile haber akışı farklı yönleri işaret ediyor.")
     if f.is_fund:

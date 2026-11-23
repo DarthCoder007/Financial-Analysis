@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.alerts import AlertService
+from app.analysis.context import MarketContextLoader
 from app.analysis.repository import AnalysisRepository
 from app.analysis.service import AnalysisService
 from app.api.v1.router import api_router
@@ -28,6 +29,7 @@ from app.llm.client import StructuredLLM, build_llm
 from app.news.collectors.eodhd import EodhdNewsCollector
 from app.news.collectors.kap import KapCollector
 from app.news.collectors.rss import RssCollector
+from app.news.kap_detail import KapDetailService
 from app.news.repository import NewsRepository
 from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
@@ -44,6 +46,7 @@ from app.radar.repository import RadarRepository
 from app.radar.scanner import RadarScanner
 from app.radar.service import RadarService
 from app.radar.universe import DEFAULT_UNIVERSE
+from app.regime.service import RegimeService
 from app.search import AssetSearchService
 from app.sentiment.service import SentimentService
 from app.services.fund_service import FundBenchmarkService, FundProfileService
@@ -103,6 +106,13 @@ def create_app(
         found = [*await followed(), *await price_alert_repo.waiting_symbols()]
         return list({s.canonical: s for s in found}.values())
 
+    kap = KapCollector(
+        http,
+        attempts=settings.http_retry_attempts,
+        backoff_seconds=settings.http_backoff_seconds,
+        min_interval_seconds=settings.kap_min_interval_seconds,
+        clock=clock,
+    )
     news_service = NewsService(
         news_repo,
         RssCollector(
@@ -111,13 +121,7 @@ def create_app(
             backoff_seconds=settings.http_backoff_seconds,
             clock=clock,
         ),
-        KapCollector(
-            http,
-            attempts=settings.http_retry_attempts,
-            backoff_seconds=settings.http_backoff_seconds,
-            min_interval_seconds=settings.kap_min_interval_seconds,
-            clock=clock,
-        ),
+        kap,
         settings,
         watched=followed,
         eodhd=eodhd_news,
@@ -137,12 +141,30 @@ def create_app(
     sentiment_service = SentimentService(
         news_repo, llm_client, settings, name_for=company_name, clock=clock
     )
+    kap_details = KapDetailService(
+        news_repo, kap, llm_client, settings, followed=followed, clock=clock
+    )
+    regime_service = RegimeService(price_service, clock=clock)
+    fundamentals_service = FundamentalsService(
+        IsYatirimClient(
+            http,
+            attempts=settings.http_retry_attempts,
+            backoff_seconds=settings.http_backoff_seconds,
+        ),
+        YFinanceFundamentals(timeout_seconds=settings.provider_timeout_seconds),
+        ttl_seconds=settings.fundamentals_cache_ttl_seconds,
+        clock=clock,
+    )
     analysis_service = AnalysisService(
         prices=price_service,
         news=news_service,
         news_repo=news_repo,
         reports=AnalysisRepository(sessionmaker),
         sentiment=sentiment_service,
+        context=MarketContextLoader(
+            price_service, regime_service, fundamentals_service, clock=clock
+        ),
+        kap_details=kap_details,
         llm=llm_client,
         settings=settings,
         clock=clock,
@@ -172,6 +194,8 @@ def create_app(
         followed=followed,
         prices=price_service,
         news_repo=news_repo,
+        regimes=regime_service,
+        kap_details=kap_details,
         llm=llm_client,
         settings=settings,
         name_for=lambda s: company_name(s) or US_NAMES.get(s),
@@ -224,6 +248,7 @@ def create_app(
                 radar_scanner,
                 price_alert_service,
                 digest_service,
+                kap_details,
             )
             scheduler.start()
             app.state.scheduler = scheduler
@@ -252,16 +277,7 @@ def create_app(
     app.state.registry = registry
     app.state.price_service = price_service
     app.state.indicator_service = IndicatorService(price_service)
-    app.state.fundamentals_service = FundamentalsService(
-        IsYatirimClient(
-            http,
-            attempts=settings.http_retry_attempts,
-            backoff_seconds=settings.http_backoff_seconds,
-        ),
-        YFinanceFundamentals(timeout_seconds=settings.provider_timeout_seconds),
-        ttl_seconds=settings.fundamentals_cache_ttl_seconds,
-        clock=clock,
-    )
+    app.state.fundamentals_service = fundamentals_service
     app.state.fund_profile_service = FundProfileService(
         TefasFundPages(
             http,
@@ -275,6 +291,8 @@ def create_app(
     app.state.news_repository = news_repo
     app.state.news_service = news_service
     app.state.sentiment_service = sentiment_service
+    app.state.regime_service = regime_service
+    app.state.kap_detail_service = kap_details
     app.state.analysis_service = analysis_service
     app.state.watchlist_service = watchlist_service
     app.state.watchlist_refresher = watchlist_refresher

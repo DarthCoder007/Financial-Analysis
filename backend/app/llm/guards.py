@@ -66,6 +66,9 @@ _PREDICTION = re.compile(
     r"(ecek|acak)\w*)\b"
 )
 
+_SENTENCE_END = re.compile(r"[.!?…](?=\s|$)")
+_ABBREVIATIONS = re.compile(r"\b(a\.\s?ş\.|a\.\s?o\.|t\.\s?a\.\s?ş\.|inc\.|corp\.|co\.|vb\.)", re.I)
+
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 ALWAYS_ALLOWED = frozenset(float(i) for i in range(11))  # "3 senaryo", "1-4 hafta"...
 
@@ -79,6 +82,10 @@ def forbidden_phrases(text: str) -> list[str]:
 
 def predictions(text: str) -> list[str]:
     return [m.group(0) for m in _PREDICTION.finditer(fold(text))]
+
+
+def sentence_count(text: str) -> int:
+    return len(_SENTENCE_END.findall(_ABBREVIATIONS.sub("", text)))
 
 
 def _readings(token: str) -> set[float]:

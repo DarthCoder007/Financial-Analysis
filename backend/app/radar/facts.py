@@ -3,7 +3,7 @@
 Built from computed values only: the facts are the only source of numbers for the LLM summary.
 """
 
-from app.analysis.facts import fnum, fsigned
+from app.analysis.facts import fnum, fsigned, strength_lines, volume_line
 from app.radar.rules import Candidate, TechnicalEvent, TechnicalView
 from app.schemas.radar import RadarTrigger
 
@@ -13,6 +13,9 @@ _CAVEAT = {
     "fiyat hareketini tek başına göstermez.",
     "catalyst": "Haberin fiyata ne ölçüde yansıyacağı belirsizdir; etki sınırlı kalabilir ya da "
     "önceden fiyatlanmış olabilir.",
+    "bear_reversal": "Genel piyasa ayı / yüksek volatilite rejiminde; bu ortamda aşırı satımdan "
+    "dönüşler daha az güvenilirdir.",
+    "thin_volume": "Son seansın hacmi ortalamanın altında kaldı; hareketin hacim teyidi zayıf.",
     "technical": "Göstergeler şu an aynı yönde, ancak bu tablo sonraki fiyat hareketini tek başına "
     "göstermez.",
 }
@@ -70,7 +73,28 @@ def _news(c: Candidate) -> str | None:
 
 def fact_lines(c: Candidate, view: TechnicalView | None) -> list[str]:
     raw = [_score(c, view), *(_event(e) for e in c.events), _news(c)]
-    return [f"{_capital(line)}." for line in raw if line]
+    lines = [f"{_capital(line)}." for line in raw if line]
+    if view is None or not (c.technical or c.technical_news):
+        return lines
+    if view.volume is not None:
+        lines.append(volume_line(view.volume, 1.0 if c.direction == "bullish" else -1.0))
+    if view.strength is not None:
+        lines.append(strength_lines(view.strength, view.benchmark_name)[1])
+    if view.regime == "bear_volatile":
+        lines.append(f"Genel piyasa ({view.benchmark_name}) ayı / yüksek volatilite rejiminde.")
+    return lines
+
+
+def _context_caveat(c: Candidate, view: TechnicalView | None) -> str | None:
+    """What the market context says about a purely technical signal."""
+    if view is None:
+        return None
+    reversal = any(e.trigger is RadarTrigger.RSI_REVERSAL for e in c.events)
+    if reversal and c.direction == "bullish" and view.regime == "bear_volatile":
+        return _CAVEAT["bear_reversal"]
+    if view.volume is not None and view.volume.level == "low":
+        return _CAVEAT["thin_volume"]
+    return None
 
 
 def template_summary(c: Candidate, view: TechnicalView | None) -> str:
@@ -78,12 +102,16 @@ def template_summary(c: Candidate, view: TechnicalView | None) -> str:
     news = _news(c)
     if chart:
         first = "Günlük grafikte " + _join(chart) + (f"; {news}" if news else "")
+    elif impact := next((x.impact for x in c.catalysts if x.impact), None):
+        first = f"KAP bildirimi: {impact.rstrip('.')}"
     else:
         first = news or ""
     kind = "technical_news" if c.technical_news else "catalyst" if c.catalyst else "technical"
     caveat = _CAVEAT[kind]
     if kind == "technical" and len(c.events) == 1:
         caveat = _EVENT_CAVEAT[c.events[0].trigger]
+    if kind == "technical":
+        caveat = _context_caveat(c, view) or caveat
     return f"{_capital(first)}. {caveat}"
 
 

@@ -17,12 +17,14 @@ import structlog
 
 from app.analysis.backtest import (
     SCENARIO_V1,
+    Market,
     bucket_table,
     drift_adjusted_gain,
     evaluate,
     fit,
     frequencies,
     hit_rate,
+    market_history,
     probabilities,
     rank_ic,
     score_history,
@@ -35,9 +37,10 @@ from app.analysis.scoring import (
     ScenarioParams,
 )
 from app.core.config import Settings
-from app.domain.symbols import parse_symbol
+from app.domain.symbols import Symbol, parse_symbol
 from app.providers.http import build_http_client
 from app.providers.registry import build_registry
+from app.regime.service import BENCHMARKS
 from app.schemas.common import Interval
 
 log = structlog.get_logger(__name__)
@@ -93,10 +96,25 @@ STUDIES = (
 )
 
 
-def _rows(args: tuple[str, Study, pd.DataFrame]) -> pd.DataFrame:
+@dataclass(frozen=True, slots=True)
+class Job:
+    symbol: str
+    study: Study
+    bars: pd.DataFrame
+    daily: pd.DataFrame | None
+    market: Market
+
+
+def _rows(job: Job) -> pd.DataFrame:
     """Scored bars of one asset for every horizon of the study (runs in a worker process)."""
-    symbol, study, bars = args
-    scored = score_history(bars, warmup=study.warmup, vol_window=study.vol_window)
+    symbol, study, bars = job.symbol, job.study, job.bars
+    scored = score_history(
+        bars,
+        warmup=study.warmup,
+        vol_window=study.vol_window,
+        daily=job.daily,
+        market=job.market,
+    )
     parts = [
         with_outcomes(scored, bars["close"], h).assign(horizon=h, symbol=symbol)
         for h in study.horizons
@@ -104,20 +122,29 @@ def _rows(args: tuple[str, Study, pd.DataFrame]) -> pd.DataFrame:
     return pd.concat(parts)
 
 
-async def _fetch(study: Study, end: date) -> list[tuple[str, Study, pd.DataFrame]]:
+async def _fetch(study: Study, end: date) -> list[Job]:
     settings = Settings(
         _env_file=None, primary_market_provider="yfinance"
     )  # public price data only: no secrets needed
     jobs = []
     async with build_http_client(settings) as http:
         registry = build_registry(settings, http)
+
+        async def load(symbol: Symbol, interval: Interval) -> pd.DataFrame:
+            provider = registry.price_provider_for(symbol, interval)
+            frame = await provider.get_bars(symbol, interval, study.start, end)
+            bars = frame.bars[frame.bars["close"] > 0]
+            log.info("backtest_bars", symbol=symbol.canonical, bars=len(bars))
+            return bars
+
+        markets = {
+            s: market_history(await load(s, Interval.D1)) for s, _ in set(BENCHMARKS.values())
+        }
         for name in SYMBOLS:
             symbol = parse_symbol(name)
-            provider = registry.price_provider_for(symbol, study.interval)
-            frame = await provider.get_bars(symbol, study.interval, study.start, end)
-            bars = frame.bars[frame.bars["close"] > 0]
-            log.info("backtest_bars", symbol=name, bars=len(bars))
-            jobs.append((name, study, bars))
+            bars = await load(symbol, study.interval)
+            daily = None if study.interval is Interval.D1 else await load(symbol, Interval.D1)
+            jobs.append(Job(name, study, bars, daily, markets[BENCHMARKS[symbol.market][0]]))
     return jobs
 
 
@@ -151,6 +178,12 @@ def _models_section(rows: pd.DataFrame, study: Study) -> list[str]:
             np.tile(frequencies(train_outcome), (len(test), 1)),
         ),
         ("Eğitimde bulunan en iyi katsayılar", probabilities(score, unc, fitted)),
+        (
+            "composite.v2 (katmansız)",
+            probabilities(
+                test["base"].to_numpy(), test["base_uncertainty"].to_numpy(), study.published
+            ),
+        ),
         (f"**{SCORING_VERSION}** (yayımlanan)", probabilities(score, unc, study.published)),
     ]
     body = []
@@ -188,6 +221,82 @@ def _symbol_row(name: str, d: pd.DataFrame) -> list[str]:
     ]
 
 
+_REGIME_TR = {"bull": "Boğa", "sideways": "Yatay", "bear_volatile": "Ayı / yüksek volatilite"}
+_VOLUME_TR = {
+    "confirmed": "Skor yönünde ≥ 1,5 kat hacim",
+    "high": "Skora ters ≥ 1,5 kat hacim",
+    "normal": "Normal hacim",
+    "low": "Düşük hacim (< 0,75 kat)",
+    "none": "Hacim verisi yok",
+}
+
+
+def _layers_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str]:
+    """What the composite.v3 layers do to the score, on all rows of one horizon."""
+    data = rows[rows["horizon"] == horizon]
+    outcome = data["outcome"].to_numpy()
+    versions = [
+        [
+            label,
+            f"{rank_ic(data[score], data['ret']):+.4f}",
+            f"{hit_rate(data[score], data['ret'], min_score=MIN_SCORE):.3f}",
+            f"{evaluate(probs, outcome).log_loss:.4f}",
+        ]
+        for label, score, probs in (
+            (
+                "composite.v2",
+                "base",
+                probabilities(
+                    data["base"].to_numpy(), data["base_uncertainty"].to_numpy(), study.published
+                ),
+            ),
+            (
+                SCORING_VERSION,
+                "score",
+                probabilities(
+                    data["score"].to_numpy(), data["uncertainty"].to_numpy(), study.published
+                ),
+            ),
+        )
+    ]
+    groups: list[tuple[str, pd.DataFrame]] = [
+        *((f"Rejim: {name}", data[data["regime"] == kind]) for kind, name in _REGIME_TR.items()),
+        ("Göreceli güç > +0,1 (düşen endekste önde)", data[data["strength"] > 0.1]),
+        ("Göreceli güç < -0,1 (yükselen endekste geride)", data[data["strength"] < -0.1]),
+        *((name, data[data["volume"] == kind]) for kind, name in _VOLUME_TR.items()),
+    ]
+    body = [
+        [
+            name,
+            f"{len(d):,}",
+            f"{(d['ret'] > 0).mean():.3f}",
+            _triple(frequencies(d["outcome"].to_numpy())),
+            f"{rank_ic(d['score'], d['ret']):+.3f}",
+            f"{hit_rate(d['score'], d['ret'], min_score=MIN_SCORE):.3f}",
+        ]
+        for name, d in groups
+        if len(d) > 100
+    ]
+    return [
+        "Katmanların etkisi (tüm dönem):",
+        "",
+        _table(["Sürüm", "Rank IC", "Yön isabeti", "Log-loss ↓"], versions),
+        "",
+        _table(
+            [
+                "Alt küme",
+                "n",
+                "Getiri > 0",
+                "Yükseliş / dengeli / düşüş",
+                "Rank IC (v3 skoru)",
+                "Yön isabeti",
+            ],
+            body,
+        ),
+        "",
+    ]
+
+
 def _horizon_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str]:
     data = rows[rows["horizon"] == horizon]
     table = bucket_table(data, [SCENARIO_V1, study.published])
@@ -213,7 +322,7 @@ def _horizon_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str
                 "Dengeli",
                 "Düşüş",
                 "v1 tahmin yükseliş / düşüş",
-                "v2 tahmin yükseliş / düşüş",
+                "v3 tahmin yükseliş / düşüş",
             ],
             buckets,
         ),
@@ -234,7 +343,9 @@ def render(results: list[tuple[Study, pd.DataFrame]], end: date) -> str:
         "",
         "Her bar, yalnızca o ana kadarki veriyle üretim `technical_score` fonksiyonundan",
         "geçirilir. Haber geçmişi saklanmadığı için birleşik skor = teknik skordur; haber",
-        "bileşeni bu testte **ölçülmemiştir**. Sınıf eşiği: log getiri ±0,5 · oynaklık · √bar.",
+        "bileşeni ve temel değerleme terimi bu testte **ölçülmemiştir**; göreceli güç, hacim ve",
+        "piyasa rejimi katmanları üretimdeki gibi uygulanır. Sınıf eşiği: log getiri ±0,5 ·",
+        "oynaklık · √bar.",
         "Pencereler örtüştüğü ve varlıklar birlikte hareket ettiği için n bağımsız gözlem sayısı",
         "değildir. Örneklem bugün hâlâ işlem gören büyük şirketlerdir (hayatta kalma yanlılığı).",
         "Geçmiş performans geleceğin göstergesi değildir; bu rapor yatırım tavsiyesi içermez.",
@@ -246,6 +357,7 @@ def render(results: list[tuple[Study, pd.DataFrame]], end: date) -> str:
         out += [f"## {study.title}", "", *_models_section(rows, study), ""]
         for horizon in study.horizons:
             out += _horizon_section(rows, study, horizon)
+            out += _layers_section(rows, study, horizon)
     return "\n".join(out).rstrip() + "\n"
 
 
