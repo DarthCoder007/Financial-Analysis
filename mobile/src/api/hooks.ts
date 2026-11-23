@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { $api, fetchClient, type KapAlert, type PriceInterval, type PriceRange, type Watchlist, type WatchlistEntry } from './client';
 import { useDeviceId } from './device';
 
+/** A real-time feed is polled while its market is open (the server caches it just as long). */
+const LIVE_MS = 60_000;
 const WATCHLIST_KEY = ['get', '/api/v1/watchlist'] as const;
 /** Add and remove answer with the whole list: run them one at a time so the last answer is complete. */
 const WATCHLIST_WRITES = { id: 'watchlist' };
@@ -103,7 +105,12 @@ export function usePrices(symbol: string, range: PriceRange, interval: PriceInte
     'get',
     '/api/v1/assets/{symbol}/prices',
     { params: { path: { symbol }, query: { interval, range } } },
-    { enabled, staleTime: 5 * 60_000, placeholderData: keepPreviousData },
+    {
+      enabled,
+      staleTime: (q) => (q.state.data?.provenance.is_realtime ? LIVE_MS : 5 * 60_000),
+      refetchInterval: (q) => (q.state.data?.provenance.is_realtime ? LIVE_MS : false),
+      placeholderData: keepPreviousData,
+    },
   );
 }
 

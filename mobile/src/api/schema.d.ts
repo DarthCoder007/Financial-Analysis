@@ -367,6 +367,18 @@ export interface components {
              */
             source: string;
             /**
+             * Provider Source
+             * @description Display name of the provider; null in reports stored before it existed.
+             * @example Twelve Data
+             */
+            provider_source?: string | null;
+            /**
+             * Is Realtime
+             * @description True when a real-time feed served the data during the trading session (as of `fetched_at`).
+             * @default false
+             */
+            is_realtime: boolean;
+            /**
              * Delayed Minutes
              * @description Known delay of the data feed in minutes; null when unknown.
              */

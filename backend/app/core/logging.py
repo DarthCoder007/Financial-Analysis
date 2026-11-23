@@ -36,6 +36,9 @@ def configure_logging(level: str = "INFO", *, json_logs: bool = False) -> None:
         cache_logger_on_first_use=True,
     )
     logging.basicConfig(level=level.upper(), stream=sys.stdout, format="%(name)s %(message)s")
+    # httpx logs full URLs at INFO, and some providers take their API key as a query parameter.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     # yfinance logs missing symbols loudly; we report those ourselves via the error envelope.
     logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 

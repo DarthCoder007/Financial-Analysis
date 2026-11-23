@@ -25,23 +25,14 @@ from app.core.errors import (
     SymbolNotFoundError,
 )
 from app.domain.symbols import Symbol
-from app.providers.base import OHLCV_COLUMNS, PriceFrame
+from app.providers.base import CURRENCY, OHLCV_COLUMNS, TIMEZONE, PriceFrame
 from app.schemas.common import Interval, Market
 
 log = structlog.get_logger(__name__)
 
 _YF_INTERVAL: dict[Interval, str] = {Interval.H1: "1h", Interval.D1: "1d", Interval.W1: "1wk"}
-_DEFAULT_CURRENCY: dict[Market, str] = {
-    Market.BIST: "TRY",
-    Market.NASDAQ: "USD",
-    Market.NYSE: "USD",
-}
-_DEFAULT_TZ: dict[Market, str] = {
-    Market.BIST: "Europe/Istanbul",
-    Market.NASDAQ: "America/New_York",
-    Market.NYSE: "America/New_York",
-}
-# Yahoo serves BIST with a 15-minute delay; US quotes are near real time.
+# Yahoo serves BIST with a 15-minute delay. US quotes are usually near real time, but the feed
+# is unofficial, so it is never reported as real time.
 _DELAY_MINUTES: dict[Market, int] = {Market.BIST: 15, Market.NASDAQ: 0, Market.NYSE: 0}
 _FINAL_ERRORS = (
     yf_exc.YFRateLimitError,
@@ -103,8 +94,8 @@ class YFinancePriceProvider:
             symbol=symbol,
             provider_symbol=ticker,
             bars=_normalize(raw, interval),
-            currency=meta.get("currency") or _DEFAULT_CURRENCY.get(symbol.market),
-            exchange_timezone=meta.get("exchangeTimezoneName") or _DEFAULT_TZ.get(symbol.market),
+            currency=meta.get("currency") or CURRENCY.get(symbol.market),
+            exchange_timezone=meta.get("exchangeTimezoneName") or TIMEZONE.get(symbol.market),
             source=self.name,
             delayed_minutes=_DELAY_MINUTES.get(symbol.market),
             adjusted=True,

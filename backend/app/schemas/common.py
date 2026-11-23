@@ -77,6 +77,18 @@ class DataProvenance(StrictModel):
     """Source transparency block attached to every data response."""
 
     source: str = Field(description="Provider that served the data, e.g. 'yfinance'.")
+    provider_source: str | None = Field(
+        default=None,
+        description="Display name of the provider; null in reports stored before it existed.",
+        examples=["Twelve Data"],
+    )
+    is_realtime: bool = Field(
+        default=False,
+        description=(
+            "True when a real-time feed served the data during the trading session "
+            "(as of `fetched_at`)."
+        ),
+    )
     delayed_minutes: int | None = Field(
         description="Known delay of the data feed in minutes; null when unknown."
     )

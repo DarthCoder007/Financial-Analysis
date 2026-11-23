@@ -22,7 +22,7 @@ import { MacdPanel, RsiPanel } from '@/components/IndicatorPanels';
 import { type ChartKind, PriceChart } from '@/components/PriceChart';
 import { Disclaimer, Screen } from '@/components/Screen';
 import { ChartSkeleton, PriceSkeleton } from '@/components/Skeleton';
-import { AppText, Card, Collapsible, Dot, IconButton, Notice, Pill, PrimaryButton, QueryNotice, Segmented } from '@/components/ui';
+import { AppText, Card, Collapsible, Dot, FeedTag, IconButton, Notice, Pill, PrimaryButton, QueryNotice, Segmented } from '@/components/ui';
 import { useChartView } from '@/components/useChartView';
 import { codeOf, displayName, marketOf, money, nf, pct, priceDecimals, relativeTime, shortDate, signed } from '@/lib/format';
 import { isStale, staleNotice } from '@/lib/freshness';
@@ -408,10 +408,14 @@ export default function AssetScreen() {
                   ? `${pct(rangeChange)} · ${shortDate(focus.t)}${interval === '1wk' ? ' haftası' : ''}`
                   : `${pct(dayChange)} günlük · ${pct(rangeChange)} ${RANGES.find((r) => r.value === range)?.label}`}
               </AppText>
-              <AppText variant="caption" tone="muted">
-                {isNav ? 'TEFAS birim pay değeri · günde tek fiyat' : `${prices.data?.provenance.source} · ${prices.data?.provenance.delayed_minutes ?? 0} dk gecikmeli`}
-                {last ? ` · ${shortDate(last.t)}` : ''}
-              </AppText>
+              <View style={styles.feed}>
+                <FeedTag provenance={prices.data.provenance} />
+                {last ? (
+                  <AppText variant="caption" tone="muted">
+                    {shortDate(last.t)}
+                  </AppText>
+                ) : null}
+              </View>
             </>
           )}
         </View>
@@ -569,6 +573,7 @@ export default function AssetScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs, height: 56, gap: space.xs },
+  feed: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 4 },
   notice: { paddingHorizontal: space.xl, paddingTop: space.lg },
   kap: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   ohlc: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, minHeight: 16 },

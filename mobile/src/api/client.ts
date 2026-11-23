@@ -15,6 +15,7 @@ export type TechnicalStatus = Schemas['TechnicalStatus'];
 export type NewsItem = Schemas['NewsItem'];
 export type AnalysisReport = Schemas['AnalysisReport'];
 export type PriceSeries = Schemas['PriceSeries'];
+export type Provenance = Schemas['DataProvenance'];
 export type AssetSearchItem = Schemas['AssetSearchItem'];
 export type PriceRange = Schemas['Range'];
 export type PriceInterval = Schemas['Interval'];

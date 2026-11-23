@@ -4,7 +4,7 @@ Weekends are known, public holidays are not: on a holiday a refresh just returns
 Windows end later than the closing bell because free price feeds are delayed by about 15 minutes.
 """
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app.schemas.common import Market
@@ -26,6 +26,11 @@ def is_open(market: Market, now: datetime) -> bool:
     zone, opens, closes = session
     local = now.astimezone(zone)
     return local.weekday() < 5 and opens <= local.time() <= closes
+
+
+def session_date(market: Market, now: datetime) -> date | None:
+    """Local date of the session in progress; None while the market is closed."""
+    return now.astimezone(_SESSIONS[market][0]).date() if is_open(market, now) else None
 
 
 def price_refresh_due(market: Market, now: datetime, last: datetime | None) -> bool:

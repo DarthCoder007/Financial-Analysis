@@ -57,14 +57,17 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   └── symbols.py    # Sembol normalizasyonu (bkz. §3)
 │   │   ├── providers/        # Fiyat kaynakları — her biri PriceProvider Protocol'ünü uygular
 │   │   │   ├── base.py       # PriceProvider Protocol, PriceFrame (price_kind: ohlcv | nav)
-│   │   │   ├── registry.py   # piyasa+interval → sağlayıcı seçimi (config ile)
+│   │   │   ├── registry.py   # piyasa+interval → sağlayıcı seçimi (config ile), ProviderChain (yedeğe düşme)
 │   │   │   ├── http.py       # paylaşılan httpx istemcisi, request_with_retry, Pacer (oran sınırı)
 │   │   │   ├── yfinance_provider.py  # BIST (.IS), NASDAQ, NYSE
 │   │   │   ├── tefas_provider.py     # TEFAS fon birim fiyatı (NAV)
-│   │   │   └── eodhd_provider.py     # (ileride) opsiyonel / üretim için
+│   │   │   ├── twelve_data.py        # ABD, gerçek zamanlı (anahtar gerekir)
+│   │   │   ├── eodhd.py              # ABD, 15–20 dk gecikmeli (anahtar gerekir); haber de aynı istemciyi kullanır
+│   │   │   ├── licensed.py           # anahtarlı sağlayıcıların ortak istemcisi: kısa zaman aşımı, kota/anahtar/ağ molası
+│   │   │   └── frames.py             # satır → normalize OHLCV, haftalık toplama (saf)
 │   │   ├── news/             # Haber pipeline'ı (bkz. §5.1)
 │   │   │   ├── sources.py    # RSS kaynak listesi (GENERAL_FEEDS, SYMBOL_FEEDS) — Python modülü
-│   │   │   ├── collectors/   # rss.py (koşullu GET), kap.py (KAP bildirimleri + şirket listesi)
+│   │   │   ├── collectors/   # rss.py (koşullu GET), kap.py (KAP bildirimleri + şirket listesi), eodhd.py (şirket haberi)
 │   │   │   ├── normalize.py  # URL kanonikleştirme, Türkçe fold, başlık hash, HTML temizleme
 │   │   │   ├── directory.py  # BIST şirket dizini (ticker ↔ KAP OID, isim/marka alias'ları)
 │   │   │   ├── tagger.py     # Haber → sembol etiketleme
@@ -133,7 +136,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Fon | TEFAS uç noktasına `httpx` | Günlük birim fiyat (bkz. §3 TEFAS) |
 | KAP | `httpx` (JSON API) | Bildirim listesi + şirket dizini; `Pacer` ile ≥1 sn aralık |
 | Haber | `feedparser`, `httpx` | RSS kaynak listesi `app/news/sources.py` |
-| Üretim veri (ops.) | EODHD API | Fiyat, haber + sentiment, BIST desteği |
+| Lisanslı veri (ops.) | Twelve Data, EODHD (`httpx`) | Bkz. §3 Sağlayıcı zinciri; ADR 0004 |
 | LLM | `anthropic` SDK (2.x, `httpx2` tabanlı) | Bkz. §6 |
 | HTTP istemci | `httpx` (async) + `tenacity` (retry) | |
 | DB | `SQLAlchemy` 2.x async + `aiosqlite` + `alembic`; dev: SQLite (WAL), prod: PostgreSQL | |
@@ -169,7 +172,7 @@ Yeni bir bağımlılık eklemeden önce: (1) bu tabloda karşılığı var mı b
 - **Kanonik sembol formatı:** `{PİYASA}:{KOD}` — örn. `BIST:THYAO`, `NASDAQ:AAPL`, `NYSE:KO`, `TEFAS:AFT`, `FX:USDTRY`.
   Sağlayıcıya özgü format (`THYAO.IS`) yalnızca `providers/` içinde görülür; `domain/symbols.py` dönüşümü yapar.
 - `asset_type`: `stock` | `fund` | `index` | `fx`.
-- **Desteklenen piyasalar:** `BIST`, `NASDAQ`, `NYSE` (yfinance), `TEFAS` (TEFAS sağlayıcısı). Sembol büyük/küçük harf duyarsızdır; `BIST:THYAO.IS` → `BIST:THYAO` olarak normalize edilir.
+- **Desteklenen piyasalar:** `BIST`, `NASDAQ`, `NYSE` (yfinance; ABD için isteğe bağlı Twelve Data/EODHD), `TEFAS` (TEFAS sağlayıcısı). Sembol büyük/küçük harf duyarsızdır; `BIST:THYAO.IS` → `BIST:THYAO` olarak normalize edilir.
   yfinance eşlemesi: `BIST:THYAO`→`THYAO.IS`, `NASDAQ:AAPL`→`AAPL`, `NYSE:BRK.B`→`BRK-B`. Yolda `:` düz veya `%3A` olabilir.
 - **Zaman:** Tüm zaman damgaları API'de **ISO-8601 UTC** (`2026-11-22T14:30:00Z`). Gösterimde `Europe/Istanbul`.
   **Günlük/haftalık barlar** borsanın yerel seans tarihinin `00:00Z` değeriyle damgalanır (gün kaymasını önler);
@@ -184,12 +187,26 @@ Yeni bir bağımlılık eklemeden önce: (1) bu tabloda karşılığı var mı b
   Uç nokta (resmi olmayan, 2026-11 doğrulandı): `POST https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir`,
   gövde `{"fonKodu":"AFT","dil":"TR","periyod":N}`, `N ∈ {1,3,6,12,36,60}` ay (başka değer → "Sistem Hatası");
   bilinmeyen fon → boş `resultList` → `SYMBOL_NOT_FOUND`.
+- **Sağlayıcı zinciri (ADR 0004):** `PRIMARY_MARKET_PROVIDER` = `auto` | `twelve_data` | `eodhd` | `yfinance`. `auto`:
+  anahtarı varsa Twelve Data, yoksa anahtarı varsa EODHD. Zincir her zaman birincil → `yfinance`; birincinin hatası
+  (kota, anahtar, ağ, bulunamayan sembol, bozuk veri) kullanıcıya yansımaz. Veri **eksikse** de yedeğe düşülür: istenen
+  geçmişin 30 günden fazlası yoksa (ücretsiz planlar 1 yıl verir) ya da açık seansın barı gelmemişse.
+  - Anahtarlı sağlayıcılar hata sonrası dinlenir (istek atılmaz): ağ 30 sn, dakikalık kota 60 sn, günlük kota/geçersiz
+    anahtar 1 saat; plan dışı sembol (403) yalnızca kendisini. `/health` bu sürede `degraded` der.
+  - **BIST yalnızca yfinance'ten gelir** (15 dk): EODHD'nin borsa listesinde İstanbul yok (`EODHD_BIST_EXCHANGE` boş),
+    Twelve Data'da BIST yalnızca gün sonu.
+  - Twelve Data ABD gerçek zamanlı; EODHD günlük veri + 15–20 dk gecikmeli anlık fiyat, saatlik veri kapanıştan 2–3 saat
+    sonra (seans içinde saatlik grafik yfinance'e düşer). Düzeltme üçünde de split + temettü; haftalık barlar günlükten.
+  - Fiyat ucu gerçek zamanlı veriyi seans içinde `PRICE_REALTIME_TTL_SECONDS` (60 sn) sonra yeniler; liste, kotayı
+    tüketmemek için 10 dakikalık arka plan yenilemesini kullanır.
+  - API anahtarı loglanmaz: EODHD anahtarı sorgu parametresindedir, bu yüzden `httpx`/`httpcore` logları WARNING'dir.
 - **Eksik veri:** `null` döner, `0` ile doldurulmaz.
 - **Isınma (warm-up):** İndikatör servisi istenen aralıktan önce ek geçmiş çeker (`warmup_bars`), hesaplar ve sonra
   aralığa kırpar; böylece görünen aralıkta EMA200 dahil `null` olmaz. Kurallar `domain/indicators/spec.py::warmup_bars`.
 - **İndikatör konvansiyonları** (TA-Lib/TradingView ile aynı): EMA α=2/(n+1), RSI ve ATR Wilder α=1/n; özyinelemeli
   ortalamalar ilk `n` değerin SMA'sı ile tohumlanır. Bollinger popülasyon std (ddof=0). Değişiklik = `scoring_version` artışı.
-- Her veri yanıtında `provenance` bloğu bulunur: `source`, `delayed_minutes`, `adjusted`, `price_kind` (`ohlcv` | `nav`),
+- Her veri yanıtında `provenance` bloğu bulunur: `source`, `provider_source` (görünen ad), `is_realtime` (gerçek zamanlı
+  akış **ve** veri seans içinde çekildi; yfinance ve TEFAS'ta hep `false`), `delayed_minutes`, `adjusted`, `price_kind` (`ohlcv` | `nav`),
   `data_as_of` (son bar), `fetched_at` (backend'in veriyi çektiği an).
 - `interval=1h` yalnızca `range ≤ 1y` ile kullanılabilir (kaynakta ~730 gün saatlik geçmiş var).
 
@@ -270,7 +287,7 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
 
 **DataProvenance** (tüm veri yanıtlarında `provenance` alanı)
 ```json
-{ "source": "yfinance", "delayed_minutes": 15, "adjusted": true, "price_kind": "ohlcv",
+{ "source": "yfinance", "provider_source": "Yahoo Finance", "is_realtime": false, "delayed_minutes": 15, "adjusted": true, "price_kind": "ohlcv",
   "data_as_of": "2026-11-20T00:00:00Z", "fetched_at": "2026-11-22T18:47:41Z" }
 ```
 
@@ -457,7 +474,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 ### 5.1 Haber pipeline'ı (uygulandı)
 
 - **Kaynaklar** (`news/sources.py`): TR — Bloomberg HT, Dünya, Investing TR, AA Ekonomi, Ekonomim, Habertürk Ekonomi;
-  US — CNBC Markets, MarketWatch; sembol bazlı — Yahoo Finance ve Nasdaq RSS (`{ticker}`); KAP JSON API.
+  US — CNBC Markets, MarketWatch; sembol bazlı — Yahoo Finance ve Nasdaq RSS (`{ticker}`); KAP JSON API; anahtar varsa EODHD
+  şirket haberi (ABD; sembol başına `EODHD_NEWS_MINUTES`, 6'dan çok şirketi anan derlemeler atlanır).
   KAP (resmi olmayan, 2026-11 doğrulandı): `POST /tr/api/disclosure/members/byCriteria`
   (`fromDate`, `toDate`, `mkkMemberOidList`), şirket dizini `GET /tr/api/company/items/IGS/A`. KAP saati
   `Europe/Istanbul` → UTC'ye çevrilir. Tüm dış isteklerde genel User-Agent; kişisel veri gönderilmez.
@@ -614,7 +632,9 @@ APP_ENV=development
 CORS_ORIGINS=http://localhost:8081
 RATE_LIMIT_PER_MINUTE=300
 RATE_LIMIT_ANALYSIS_PER_MINUTE=20
-PRICE_PROVIDER=yfinance          # yfinance | eodhd
+PRIMARY_MARKET_PROVIDER=auto     # auto | twelve_data | eodhd | yfinance
+TWELVE_DATA_API_KEY=             # boşsa kullanılmaz
+EODHD_API_KEY=                   # boşsa kullanılmaz (fiyat + haber)
 PRICE_REFRESH_MINUTES=10
 FUND_PROVIDER=tefas
 DATABASE_URL=sqlite+aiosqlite:///./dev.db
@@ -634,7 +654,6 @@ ANALYSIS_LLM_ENABLED=true
 ANALYSIS_CACHE_TTL_SECONDS=1800
 ANALYSIS_RETENTION_DAYS=365
 WATCHLIST_MAX_ITEMS=50
-EODHD_API_KEY=
 # tam liste ve açıklamalar: .env.example
 # mobile
 EXPO_PUBLIC_API_URL=             # boş: LAN IP'si otomatik; yalnızca uzak backend için (mobile/.env)
@@ -660,5 +679,7 @@ Bir iş "bitti" sayılmadan önce:
   rozeti (migration `0004`), skeleton/aşamalı bekleme/uyarı kartları, istek sınırı, sözleşme testleri (disclaimer, hatalı
   girdi). Web'de (mobil görünüm, koyu + açık) canlı backend ile doğrulandı.
 - **Karar (2026-11-23):** listedeki senaryo rozeti yerine betimleyici teknik durum etiketi (`technical_status`).
+- **Faz 4A:** Twelve Data + EODHD sağlayıcıları, yfinance'e otomatik düşme, `provider_source`/`is_realtime` ve detay
+  ekranındaki kaynak etiketi (`FeedTag`) tamam. Sırada 4B (sinyal radarı + portföy) ve 4C (EAS APK).
 - **Sonraki adım:** kimlik doğrulama + günlük LLM bütçesi (genel yayından önce), `/assets/{symbol}`, i18n dosyaları, mobil
   test altyapısı (`jest-expo`), saklanan raporlarla haber skorunun ölçülmesi.

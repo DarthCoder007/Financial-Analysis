@@ -4,7 +4,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,9 +37,21 @@ class Settings(BaseSettings):
     )
 
     # ── Market data ──────────────────────────────────────
-    price_provider: str = "yfinance"
+    primary_market_provider: Literal["auto", "eodhd", "twelve_data", "yfinance"] = Field(
+        default="auto",
+        description="First price source for US equities; without its key yfinance is used.",
+    )
     fund_provider: str = "tefas"
     price_cache_ttl_seconds: int = Field(default=900, ge=0)
+    price_realtime_ttl_seconds: int = Field(
+        default=60, ge=10, description="Cache time of a real-time feed while its market is open."
+    )
+    primary_provider_timeout_seconds: float = Field(
+        default=6.0, gt=0, description="Per request; afterwards the fallback provider answers."
+    )
+    eodhd_bist_exchange: str = Field(
+        default="", description="EODHD exchange code of Borsa Istanbul, if the account has one."
+    )
     price_refresh_minutes: int = Field(
         default=10, ge=1, description="Background refresh of watched symbols (market hours)."
     )
@@ -66,6 +78,9 @@ class Settings(BaseSettings):
     news_tracked_symbols: str = Field(
         default="BIST:THYAO,NASDAQ:AAPL",
         description="Symbols refreshed by the scheduler (plus symbols requested via the API).",
+    )
+    eodhd_news_minutes: int = Field(
+        default=60, ge=5, description="EODHD news refresh per symbol (10 API calls each)."
     )
     news_symbol_lookback_days: int = Field(default=30, ge=1, le=90)
     news_retention_days: int = Field(default=90, ge=7)
@@ -99,6 +114,12 @@ class Settings(BaseSettings):
     # ── Secrets ──────────────────────────────────────────
     anthropic_api_key: SecretStr | None = None
     eodhd_api_key: SecretStr | None = None
+    twelve_data_api_key: SecretStr | None = None
+
+    @field_validator("primary_market_provider", mode="before")
+    @classmethod
+    def _blank_is_auto(cls, value: object) -> object:
+        return (value.strip().lower() or "auto") if isinstance(value, str) else value
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -105,7 +105,9 @@ def _rows(args: tuple[str, Study, pd.DataFrame]) -> pd.DataFrame:
 
 
 async def _fetch(study: Study, end: date) -> list[tuple[str, Study, pd.DataFrame]]:
-    settings = Settings(_env_file=None)  # public price data only: no secrets needed
+    settings = Settings(
+        _env_file=None, primary_market_provider="yfinance"
+    )  # public price data only: no secrets needed
     jobs = []
     async with build_http_client(settings) as http:
         registry = build_registry(settings, http)

@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import Literal
 
 import httpx
@@ -19,13 +20,14 @@ from app.core.rate_limit import RateLimiter, rate_limit_middleware
 from app.db.session import build_engine, build_sessionmaker, init_schema
 from app.domain.symbols import parse_symbol
 from app.llm.client import StructuredLLM, build_llm
+from app.news.collectors.eodhd import EodhdNewsCollector
 from app.news.collectors.kap import KapCollector
 from app.news.collectors.rss import RssCollector
 from app.news.repository import NewsRepository
 from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
 from app.providers.http import build_http_client
-from app.providers.registry import ProviderRegistry, build_registry
+from app.providers.registry import ProviderRegistry, build_eodhd_client, build_registry
 from app.search import AssetSearchService
 from app.sentiment.service import SentimentService
 from app.services.indicator_service import IndicatorService
@@ -51,10 +53,22 @@ def create_app(
     http = http_client or build_http_client(settings)
     engine = build_engine(settings.database_url)
     sessionmaker = build_sessionmaker(engine)
-    registry = registry or build_registry(settings, http)
+    eodhd = build_eodhd_client(settings, http)
+    registry = registry or build_registry(settings, http, eodhd=eodhd, clock=clock)
     price_service = PriceService(
-        registry, cache_ttl_seconds=settings.price_cache_ttl_seconds, clock=clock
+        registry,
+        cache_ttl_seconds=settings.price_cache_ttl_seconds,
+        realtime_ttl_seconds=settings.price_realtime_ttl_seconds,
+        clock=clock,
     )
+    eodhd_news = None
+    if eodhd is not None:
+        eodhd_news = EodhdNewsCollector(
+            eodhd,
+            min_interval=timedelta(minutes=settings.eodhd_news_minutes),
+            lookback=timedelta(days=settings.news_symbol_lookback_days),
+            clock=clock,
+        )
     news_repo = NewsRepository(sessionmaker)
     watchlist_repo = WatchlistRepository(sessionmaker)
     news_service = NewsService(
@@ -74,6 +88,7 @@ def create_app(
         ),
         settings,
         watched=watchlist_repo.all_symbols,
+        eodhd=eodhd_news,
         clock=clock,
     )
     for raw in settings.tracked_symbol_list:

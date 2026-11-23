@@ -89,6 +89,8 @@ def test_settings(**overrides: object) -> Settings:
         "kap_min_interval_seconds": 0.0,
         "news_tracked_symbols": "",
         "anthropic_api_key": None,  # never reach the real LLM from tests (see FakeLLM)
+        "eodhd_api_key": None,
+        "twelve_data_api_key": None,
     }
     base.update(overrides)
     # _env_file=None: ignore the developer's .env (it may hold a real ANTHROPIC_API_KEY)

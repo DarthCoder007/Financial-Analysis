@@ -10,9 +10,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import type { TechnicalStatus } from '@/api/client';
+import type { Provenance, TechnicalStatus } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { clockTime } from '@/lib/format';
+import { feedInfo } from '@/lib/freshness';
 import { STATUS_WORD, statusStyle } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space, type } from '@/theme/tokens';
@@ -157,6 +158,20 @@ export function StatusPill({ status }: { status: TechnicalStatus }) {
   );
 }
 
+/** Small data-source tag; the dot (and the word "Anlık") mark a live feed. */
+export function FeedTag({ provenance }: { provenance: Provenance }) {
+  const t = useTheme();
+  const { label, live } = feedInfo(provenance);
+  return (
+    <View accessible accessibilityLabel={`Veri kaynağı: ${label}`} style={[styles.feedTag, { borderColor: t.border }]}>
+      {live ? <Dot color={t.text} size={6} /> : null}
+      <AppText variant="caption" tone={live ? 'primary' : 'secondary'} numberOfLines={1} style={{ flexShrink: 1 }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
 export function Dot({ color, size = 8 }: { color: string; size?: number }) {
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
 }
@@ -290,6 +305,16 @@ const styles = StyleSheet.create({
   segment: { minWidth: 44, height: 34, paddingHorizontal: space.md, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: radius.xl, borderWidth: StyleSheet.hairlineWidth, padding: space.xl },
   pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
+  feedTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+  },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1508,6 +1508,27 @@
             "title": "Source",
             "description": "Provider that served the data, e.g. 'yfinance'."
           },
+          "provider_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Source",
+            "description": "Display name of the provider; null in reports stored before it existed.",
+            "examples": [
+              "Twelve Data"
+            ]
+          },
+          "is_realtime": {
+            "type": "boolean",
+            "title": "Is Realtime",
+            "description": "True when a real-time feed served the data during the trading session (as of `fetched_at`).",
+            "default": false
+          },
           "delayed_minutes": {
             "anyOf": [
               {

@@ -21,6 +21,7 @@ import structlog
 
 from app.core.errors import AppError
 from app.domain.symbols import Symbol
+from app.domain.us_names import US_NAMES
 from app.news.normalize import fold
 from app.news.service import NewsService
 from app.news.tagger import US_ALIASES
@@ -33,37 +34,6 @@ log = structlog.get_logger(__name__)
 TEFAS_SEED = Path(__file__).parent / "data" / "tefas_funds.json"
 _FUND_CODE = re.compile(r"^[A-Z0-9]{3}$")
 DIRECTORY_RETRY_SECONDS = 300.0
-
-# Display names for the curated US universe (same symbols the news tagger knows).
-US_NAMES: dict[str, str] = {
-    "NASDAQ:AAPL": "Apple Inc.",
-    "NASDAQ:MSFT": "Microsoft Corporation",
-    "NASDAQ:NVDA": "NVIDIA Corporation",
-    "NASDAQ:GOOGL": "Alphabet Inc. (Class A)",
-    "NASDAQ:AMZN": "Amazon.com Inc.",
-    "NASDAQ:META": "Meta Platforms Inc.",
-    "NASDAQ:TSLA": "Tesla Inc.",
-    "NASDAQ:AVGO": "Broadcom Inc.",
-    "NASDAQ:AMD": "Advanced Micro Devices Inc.",
-    "NASDAQ:NFLX": "Netflix Inc.",
-    "NASDAQ:INTC": "Intel Corporation",
-    "NASDAQ:COST": "Costco Wholesale Corporation",
-    "NASDAQ:ADBE": "Adobe Inc.",
-    "NASDAQ:PEP": "PepsiCo Inc.",
-    "NASDAQ:PLTR": "Palantir Technologies Inc.",
-    "NYSE:BRK.B": "Berkshire Hathaway Inc. (Class B)",
-    "NYSE:JPM": "JPMorgan Chase & Co.",
-    "NYSE:KO": "The Coca-Cola Company",
-    "NYSE:WMT": "Walmart Inc.",
-    "NYSE:XOM": "Exxon Mobil Corporation",
-    "NYSE:DIS": "The Walt Disney Company",
-    "NYSE:BA": "The Boeing Company",
-    "NYSE:ORCL": "Oracle Corporation",
-    "NYSE:CRM": "Salesforce Inc.",
-    "NYSE:NKE": "Nike Inc.",
-    "NYSE:GS": "The Goldman Sachs Group Inc.",
-    "NYSE:MS": "Morgan Stanley",
-}
 
 _MARKET_ORDER = {Market.BIST: 0, Market.TEFAS: 1, Market.NASDAQ: 2, Market.NYSE: 3}
 

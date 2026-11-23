@@ -13,7 +13,12 @@ async def health(
     request: Request, settings: SettingsDep, registry: RegistryDep, repo: NewsRepositoryDep
 ) -> HealthResponse:
     providers = [
-        ProviderStatus(name=p.name, kind="price", markets=sorted(p.markets), status="configured")
+        ProviderStatus(
+            name=p.name,
+            kind="price",
+            markets=sorted(p.markets),
+            status="configured" if registry.is_available(p) else "degraded",
+        )
         for p in registry.price_providers
     ]
     providers.append(

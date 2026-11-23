@@ -2,15 +2,16 @@
 
 import math
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any  # itertuples rows are dynamically typed namedtuples
 
 import pandas as pd
 
 from app.core.cache import AsyncTTLCache
+from app.domain.market_hours import is_open
 from app.domain.periods import fetch_start, range_start, validate_interval_range
 from app.domain.symbols import Symbol
-from app.providers.base import PriceFrame
+from app.providers.base import SOURCE_LABEL, PriceFrame
 from app.providers.registry import ProviderRegistry
 from app.schemas.common import DataProvenance, Interval, Range
 from app.schemas.prices import PriceBar, PriceSeries
@@ -31,12 +32,18 @@ def price_decimals(frame: PriceFrame) -> int:
 
 class PriceService:
     def __init__(
-        self, registry: ProviderRegistry, *, cache_ttl_seconds: float, clock: Clock = utc_now
+        self,
+        registry: ProviderRegistry,
+        *,
+        cache_ttl_seconds: float,
+        realtime_ttl_seconds: float = 60,
+        clock: Clock = utc_now,
     ) -> None:
         self._registry = registry
         self._cache: AsyncTTLCache[tuple[PriceFrame, datetime]] = AsyncTTLCache(
             ttl_seconds=cache_ttl_seconds
         )
+        self._realtime_ttl = timedelta(seconds=realtime_ttl_seconds)
         self._clock = clock
 
     def today(self) -> date:
@@ -46,9 +53,20 @@ class PriceService:
         return self._registry.price_provider_for(symbol, interval).name
 
     async def get_frame(
-        self, symbol: Symbol, interval: Interval, start: date, end: date, *, refresh: bool = False
+        self,
+        symbol: Symbol,
+        interval: Interval,
+        start: date,
+        end: date,
+        *,
+        refresh: bool = False,
+        live: bool = False,
     ) -> tuple[PriceFrame, datetime]:
-        """Returns the provider frame and the time it was fetched (cached per window)."""
+        """Returns the provider frame and the time it was fetched (cached per window).
+
+        `live` reloads a real-time frame older than the real-time TTL. Lists do not ask for it:
+        one request per row would exhaust a per-minute quota.
+        """
         provider = self._registry.price_provider_for(symbol, interval)
 
         async def load() -> tuple[PriceFrame, datetime]:
@@ -58,7 +76,15 @@ class PriceService:
         key = (provider.name, symbol.canonical, interval.value, start, end)
         if refresh:
             return await self._cache.refresh(key, load)
+        if live:
+            return await self._cache.get_or_set(key, load, fresh=self._is_live)
         return await self._cache.get_or_set(key, load)
+
+    def _is_live(self, cached: tuple[PriceFrame, datetime]) -> bool:
+        frame, fetched_at = cached
+        now = self._clock()
+        ticking = frame.realtime and is_open(frame.symbol.market, now)
+        return not ticking or now - fetched_at <= self._realtime_ttl
 
     async def get_recent(self, symbol: Symbol, *, refresh: bool = False) -> PriceFrame:
         """Daily bars of the window every short daily chart (sparklines too) is cut from."""
@@ -73,7 +99,7 @@ class PriceService:
         # Short daily ranges share one download with the watchlist.
         window = RECENT if interval is Interval.D1 and range_ in (Range.M1, Range.M3) else range_
         frame, fetched_at = await self.get_frame(
-            symbol, interval, fetch_start(today, interval, window, warmup=0), today
+            symbol, interval, fetch_start(today, interval, window, warmup=0), today, live=True
         )
         bars = trim_to_range(frame.bars, range_start(today, range_))
         return PriceSeries(
@@ -99,6 +125,8 @@ def provenance(frame: PriceFrame, bars: pd.DataFrame, fetched_at: datetime) -> D
     last = bars.index[-1].to_pydatetime() if not bars.empty else None
     return DataProvenance(
         source=frame.source,
+        provider_source=SOURCE_LABEL.get(frame.source, frame.source),
+        is_realtime=frame.realtime and is_open(frame.symbol.market, fetched_at),
         delayed_minutes=frame.delayed_minutes,
         adjusted=frame.adjusted,
         price_kind=frame.price_kind,

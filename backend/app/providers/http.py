@@ -2,7 +2,7 @@
 
 Transient failures (network errors, timeouts, 5xx, 429) are retried with exponential backoff.
 After the last attempt a 429 becomes RateLimitedError and everything else ProviderUnavailableError.
-Other 4xx responses are returned to the caller unchanged.
+Other 4xx responses are returned to the caller unchanged, as is a 429 if retry_throttled=False.
 """
 
 import asyncio
@@ -67,6 +67,7 @@ async def request_with_retry(
     provider: str,
     attempts: int = 3,
     backoff_seconds: float = 0.5,
+    retry_throttled: bool = True,
     **kwargs: Any,
 ) -> httpx.Response:
     try:
@@ -80,7 +81,8 @@ async def request_with_retry(
                 if n > 1:
                     log.info("http_retry", provider=provider, url=url, attempt=n)
                 response = await client.request(method, url, **kwargs)
-                if response.status_code == 429 or response.status_code >= 500:
+                throttled = retry_throttled and response.status_code == 429
+                if throttled or response.status_code >= 500:
                     raise _RetryableStatusError(response)
                 return response
     except RetryError as err:

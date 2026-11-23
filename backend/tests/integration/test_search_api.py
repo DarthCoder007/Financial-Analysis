@@ -6,11 +6,12 @@ import httpx
 import respx
 from fastapi.testclient import TestClient
 
+from app.domain.us_names import US_NAMES
 from app.main import create_app
 from app.news.tagger import US_ALIASES
 from app.providers.registry import ProviderRegistry
 from app.providers.tefas_provider import PRICE_URL
-from app.search import US_NAMES, tefas_seed
+from app.search import tefas_seed
 from tests.conftest import FakePriceProvider, test_settings
 from tests.integration.conftest import NOW, load_json
 

@@ -13,6 +13,21 @@ OHLCV_COLUMNS = ("open", "high", "low", "close", "volume")
 
 PriceKind = Literal["ohlcv", "nav"]
 
+# Exchange facts shared by the equity adapters.
+CURRENCY: dict[Market, str] = {Market.BIST: "TRY", Market.NASDAQ: "USD", Market.NYSE: "USD"}
+TIMEZONE: dict[Market, str] = {
+    Market.BIST: "Europe/Istanbul",
+    Market.NASDAQ: "America/New_York",
+    Market.NYSE: "America/New_York",
+}
+# Names shown to users; an unknown source shows its key.
+SOURCE_LABEL: dict[str, str] = {
+    "yfinance": "Yahoo Finance",
+    "eodhd": "EODHD",
+    "twelve_data": "Twelve Data",
+    "tefas": "TEFAS",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class PriceFrame:
@@ -35,6 +50,7 @@ class PriceFrame:
     adjusted: bool
     name: str | None = None
     price_kind: PriceKind = "ohlcv"
+    realtime: bool = False  # the feed itself is real time (not merely "usually fast")
 
 
 @runtime_checkable

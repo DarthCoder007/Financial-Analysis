@@ -2,7 +2,8 @@
 
 - General sweep (scheduler): all general RSS feeds + market-wide KAP for today/yesterday.
 - Symbol refresh (scheduler for tracked symbols, and read-through on /assets/{symbol}/news):
-  BIST -> KAP disclosures of that company (lookback window); NASDAQ/NYSE -> per-ticker feeds.
+  BIST -> KAP disclosures of that company (lookback window); NASDAQ/NYSE -> per-ticker feeds;
+  plus EODHD company news when an API key is set.
 """
 
 import asyncio
@@ -19,6 +20,7 @@ from app.core.disclaimer import get_disclaimer
 from app.core.errors import AppError
 from app.db.models import NewsItemRow
 from app.domain.symbols import Symbol
+from app.news.collectors.eodhd import EodhdNewsCollector
 from app.news.collectors.kap import KapCollector
 from app.news.collectors.rss import RssCollector
 from app.news.directory import BistDirectory
@@ -53,6 +55,7 @@ class NewsService:
         settings: Settings,
         *,
         watched: Callable[[], Awaitable[list[Symbol]]],
+        eodhd: EodhdNewsCollector | None = None,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._repo = repo
@@ -60,6 +63,7 @@ class NewsService:
         self._kap = kap
         self._settings = settings
         self._load_watched = watched
+        self._eodhd = eodhd
         self._clock = clock
         self._directory = BistDirectory()
         self._tagger = SymbolTagger(self._directory, settings.tracked_symbol_list)
@@ -149,6 +153,14 @@ class NewsService:
         return removed
 
     async def _collect_symbol(self, symbol: Symbol) -> list[CollectResult]:
+        if self._eodhd is None or not self._eodhd.due(symbol):
+            return await self._collect_public(symbol)
+        public, licensed = await asyncio.gather(
+            self._collect_public(symbol), self._eodhd.collect(symbol)
+        )
+        return [*public, licensed]
+
+    async def _collect_public(self, symbol: Symbol) -> list[CollectResult]:
         match symbol.market:
             case Market.BIST:
                 if not self._directory.companies:
