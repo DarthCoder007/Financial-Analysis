@@ -45,6 +45,7 @@ class Feed(FakePriceProvider):
         super().__init__(data)
         self.name = name
         self.realtime = realtime
+        self.available = True
         self.error: Exception | None = None
         self.first: str | None = None
         self.last: str | None = None
@@ -222,6 +223,26 @@ async def test_missing_session_falls_back_only_while_it_runs(primary: Feed, back
     assert (await _chain(primary, backup, opening, start)).source == "twelve_data"
 
 
+@pytest.mark.parametrize("range_", ["1mo", "3mo", "6mo", "1y"])
+@pytest.mark.parametrize(
+    "now",
+    [
+        "2026-11-20T12:00:00+00:00",  # Friday 07:00 New York: before the opening bell
+        "2026-11-20T14:40:00+00:00",  # 10 minutes into the session
+        "2026-11-20T22:00:00+00:00",  # after the close
+        "2026-11-22T12:00:00+00:00",  # Sunday
+    ],
+)
+def test_a_bar_that_cannot_exist_yet_is_no_reason_to_fall_back(
+    client: TestClient, primary: Feed, backup: Feed, clock: MutableClock, now: str, range_: str
+) -> None:
+    clock.now = datetime.fromisoformat(now)
+    primary.last = "2026-11-19"
+    body = _provenance(client, f"/api/v1/assets/NASDAQ:AAPL/prices?interval=1d&range={range_}")
+    assert body["source"] == "twelve_data"
+    assert backup.calls == []
+
+
 async def test_young_listing_or_holiday_keeps_the_primary(primary: Feed, backup: Feed) -> None:
     for feed in (primary, backup):  # both lack the same data: nothing better exists
         feed.first, feed.last = "2026-06-01", "2026-11-19"
@@ -257,6 +278,48 @@ def test_failed_reload_keeps_the_last_prices(
     clock.advance(seconds=90)
     primary.error = backup.error = ProviderUnavailableError("down")
     assert _provenance(client) == first
+
+
+@pytest.mark.parametrize("now", [OPEN, CLOSED])
+def test_primary_takes_over_again_after_a_pause(
+    client: TestClient, primary: Feed, backup: Feed, clock: MutableClock, now: datetime
+) -> None:
+    clock.now = now
+    primary.error, primary.available = RateLimitedError("quota"), False
+    assert _provenance(client)["source"] == "yfinance"
+    clock.advance(seconds=90)
+    assert _provenance(client)["source"] == "yfinance"
+    assert (len(primary.calls), len(backup.calls)) == (1, 1)  # still paused: cached
+
+    primary.error, primary.available = None, True
+    assert _provenance(client)["source"] == "twelve_data"
+
+
+def test_primary_takes_over_again_when_the_session_bar_arrives(
+    client: TestClient, primary: Feed, clock: MutableClock
+) -> None:
+    primary.last = "2026-11-19"
+    assert _provenance(client)["source"] == "yfinance"
+    primary.last = None
+    clock.advance(seconds=50)
+    assert _provenance(client)["source"] == "yfinance"
+    clock.advance(seconds=20)
+    assert _provenance(client)["source"] == "twelve_data"
+
+
+@pytest.mark.parametrize("gap", ["symbol", "history"])
+def test_lasting_fallback_is_not_retried_every_minute(
+    client: TestClient, primary: Feed, clock: MutableClock, gap: str
+) -> None:
+    if gap == "symbol":  # not in the plan: only this symbol is refused
+        primary.error = ProviderUnavailableError("plan does not include this symbol")
+    else:
+        primary.first = "2026-10-20"
+    url = "/api/v1/assets/NASDAQ:AAPL/prices?range=1y"
+    assert _provenance(client, url)["source"] == "yfinance"
+    clock.advance(minutes=5)
+    assert _provenance(client, url)["source"] == "yfinance"
+    assert len(primary.calls) == 1
 
 
 def test_closed_market_is_not_real_time_and_stays_cached(

@@ -65,8 +65,9 @@ class PriceService:
     ) -> tuple[PriceFrame, datetime]:
         """Returns the provider frame and the time it was fetched (cached per window).
 
-        `live` reloads a real-time frame older than the real-time TTL. Lists do not ask for it:
-        one request per row would exhaust a per-minute quota. `bulk` (background scans) avoids
+        `live` reloads a real-time frame older than the real-time TTL, and a fallback's frame
+        once the preferred provider can be asked again. Lists do not ask for it: one request per
+        row would exhaust a per-minute quota. `bulk` (background scans) avoids
         providers with a quota altogether.
         """
         provider = self._registry.price_provider_for(symbol, interval, bulk=bulk)
@@ -79,14 +80,18 @@ class PriceService:
         if refresh:
             return await self._cache.refresh(key, load)
         if live:
-            return await self._cache.get_or_set(key, load, fresh=self._is_live)
+            recovered = self._registry.is_available(provider)
+            return await self._cache.get_or_set(
+                key, load, fresh=lambda cached: self._is_fresh(cached, recovered)
+            )
         return await self._cache.get_or_set(key, load)
 
-    def _is_live(self, cached: tuple[PriceFrame, datetime]) -> bool:
+    def _is_fresh(self, cached: tuple[PriceFrame, datetime], recovered: bool) -> bool:
         frame, fetched_at = cached
         now = self._clock()
         ticking = frame.realtime and is_open(frame.symbol.market, now)
-        return not ticking or now - fetched_at <= self._realtime_ttl
+        replaceable = frame.provisional and recovered
+        return not (ticking or replaceable) or now - fetched_at <= self._realtime_ttl
 
     async def get_recent(self, symbol: Symbol, *, refresh: bool = False) -> PriceFrame:
         """Daily bars of the window every short daily chart (sparklines too) is cut from."""

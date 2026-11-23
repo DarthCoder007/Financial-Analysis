@@ -1,6 +1,7 @@
 """Resolves which provider serves a symbol, and falls back when the first choice cannot."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import ClassVar, Protocol, runtime_checkable
 
@@ -50,6 +51,11 @@ class Metered(Protocol):
     metered: ClassVar[bool]
 
 
+def is_available(provider: PriceProvider) -> bool:
+    """False while a provider is paused after a quota, key or network error."""
+    return provider.available if isinstance(provider, Pausable) else True
+
+
 class ProviderChain:
     """A PriceProvider that asks the next provider when one fails or returns incomplete data."""
 
@@ -68,17 +74,26 @@ class ProviderChain:
     def provider_symbol(self, symbol: Symbol) -> str:
         return self._providers[0].provider_symbol(symbol)
 
+    @property
+    def available(self) -> bool:
+        """Whether the preferred provider can be asked (it is not paused)."""
+        return is_available(self._providers[0])
+
     async def get_bars(
         self, symbol: Symbol, interval: Interval, start: date, end: date
     ) -> PriceFrame:
         best: tuple[int, PriceFrame] | None = None
         error: AppError | None = None
+        recovers = False  # what the preferred provider lacks is a matter of minutes
         for provider in self._providers:
+            preferred = provider is self._providers[0]
             try:
                 frame = await provider.get_bars(symbol, interval, start, end)
             except (ProviderUnavailableError, RateLimitedError, SymbolNotFoundError) as exc:
                 _log(provider, symbol, exc.message)
                 error = exc
+                # A refused symbol pauses only itself, and stays refused.
+                recovers |= preferred and not is_available(provider)
                 continue
             except AppError:
                 raise  # a problem of the request itself: every provider would refuse it
@@ -89,9 +104,12 @@ class ProviderChain:
                 )
                 continue
             gaps = self._gaps(frame, interval, start, end)
+            if not preferred:
+                frame = replace(frame, provisional=recovers)
             if not gaps:
                 return frame
             _log(provider, symbol, "incomplete: " + ", ".join(gaps))
+            recovers |= preferred and gaps == ["session"]
             if best is None or len(gaps) < best[0]:  # ties: the earlier provider
                 best = len(gaps), frame
         if best is not None:
@@ -142,8 +160,7 @@ class ProviderRegistry:
 
     @staticmethod
     def is_available(provider: PriceProvider) -> bool:
-        """False while a provider is paused after a quota, key or network error."""
-        return provider.available if isinstance(provider, Pausable) else True
+        return is_available(provider)
 
     def price_provider_for(
         self, symbol: Symbol, interval: Interval, *, bulk: bool = False

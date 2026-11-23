@@ -221,7 +221,9 @@ Yeni bir bağımlılık eklemeden önce: (1) bu tabloda karşılığı var mı b
 - **Sağlayıcı zinciri (ADR 0004):** `PRIMARY_MARKET_PROVIDER` = `auto` | `twelve_data` | `eodhd` | `yfinance`. `auto`:
   anahtarı varsa Twelve Data, yoksa anahtarı varsa EODHD. Zincir her zaman birincil → `yfinance`; birincinin hatası
   (kota, anahtar, ağ, bulunamayan sembol, bozuk veri) kullanıcıya yansımaz. Veri **eksikse** de yedeğe düşülür: istenen
-  geçmişin 30 günden fazlası yoksa (ücretsiz planlar 1 yıl verir) ya da açık seansın barı gelmemişse.
+  geçmişin 30 günden fazlası yoksa (ücretsiz planlar 1 yıl verir) ya da açık seansın barı gelmemişse (seans kapalıyken ve ilk 45 dk içinde eksik bar sayılmaz).
+  Geçici nedenle (kota, ağ, gelmeyen seans barı) alınan yedek veri `provisional`dır: birincil kaynak yeniden
+  sorulabildiğinde fiyat ucu ~60 sn içinde ona döner.
   - Anahtarlı sağlayıcılar hata sonrası dinlenir (istek atılmaz): ağ 30 sn, dakikalık kota 60 sn, günlük kota/geçersiz
     anahtar 1 saat; plan dışı sembol (403) yalnızca kendisini. `/health` bu sürede `degraded` der.
   - **BIST yalnızca yfinance'ten gelir** (15 dk): EODHD'nin borsa listesinde İstanbul yok (`EODHD_BIST_EXCHANGE` boş),

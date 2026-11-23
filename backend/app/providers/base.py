@@ -58,6 +58,7 @@ class PriceFrame:
     name: str | None = None
     price_kind: PriceKind = "ohlcv"
     realtime: bool = False  # the feed itself is real time (not merely "usually fast")
+    provisional: bool = False  # from a fallback, while the preferred provider should recover
 
 
 @runtime_checkable
