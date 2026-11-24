@@ -29,9 +29,12 @@ from app.digest.service import DigestService
 from app.domain.symbols import Symbol, parse_symbol
 from app.domain.us_names import US_NAMES
 from app.llm.client import StructuredLLM, build_llm
+from app.macro.repository import MacroRepository
+from app.macro.service import MacroService
 from app.news.collectors.eodhd import EodhdNewsCollector
 from app.news.collectors.kap import KapCollector
 from app.news.collectors.rss import RssCollector
+from app.news.flow import NewsFlowService
 from app.news.kap_detail import KapDetailService
 from app.news.repository import NewsRepository
 from app.news.scheduler import build_scheduler
@@ -47,10 +50,12 @@ from app.providers.tcmb import TcmbClient
 from app.providers.tefas_provider import TefasFundPages
 from app.providers.yfinance_fundamentals import YFinanceFundamentals
 from app.radar.repository import RadarRepository
+from app.radar.rules import HIGH
 from app.radar.scanner import RadarScanner
-from app.radar.service import RadarService
+from app.radar.service import OPEN_MAX_AGE, RadarService
 from app.radar.universe import DEFAULT_UNIVERSE
 from app.regime.service import RegimeService
+from app.schemas.common import Market
 from app.search import AssetSearchService
 from app.sentiment.service import SentimentService
 from app.services.fund_service import FundBenchmarkService, FundProfileService
@@ -142,11 +147,31 @@ def create_app(
             return company.title if company else None
         return None
 
+    def asset_name(symbol: str) -> str | None:
+        return company_name(symbol) or US_NAMES.get(symbol)
+
+    news_flow = NewsFlowService(news_repo, name_for=asset_name, clock=clock)
     sentiment_service = SentimentService(
         news_repo, llm_client, settings, name_for=company_name, clock=clock
     )
+    radar_repo = RadarRepository(sessionmaker)
+
+    async def noteworthy() -> list[Symbol]:
+        """BIST 30 and the stocks with an open high-priority radar signal."""
+        rows = await radar_repo.open_signals(
+            seen_since=clock() - OPEN_MAX_AGE, min_priority=HIGH, market=(Market.BIST.value,)
+        )
+        index = [s for s in DEFAULT_UNIVERSE if s.market is Market.BIST]
+        return [*index, *(parse_symbol(r.symbol) for r in rows)]
+
     kap_details = KapDetailService(
-        news_repo, kap, llm_client, settings, followed=followed, clock=clock
+        news_repo,
+        kap,
+        llm_client,
+        settings,
+        followed=followed,
+        universe=noteworthy,
+        clock=clock,
     )
     regime_service = RegimeService(price_service, clock=clock)
     fundamentals_service = FundamentalsService(
@@ -159,6 +184,18 @@ def create_app(
         ttl_seconds=settings.fundamentals_cache_ttl_seconds,
         clock=clock,
     )
+    tcmb = TcmbClient(
+        http, attempts=settings.http_retry_attempts, backoff_seconds=settings.http_backoff_seconds
+    )
+    macro_service = MacroService(
+        MacroRepository(sessionmaker),
+        news_repo=news_repo,
+        regimes=regime_service,
+        tcmb=tcmb,
+        llm=llm_client,
+        settings=settings,
+        clock=clock,
+    )
     analysis_service = AnalysisService(
         prices=price_service,
         news=news_service,
@@ -169,6 +206,8 @@ def create_app(
             price_service, regime_service, fundamentals_service, clock=clock
         ),
         kap_details=kap_details,
+        news_flow=news_flow,
+        macro=macro_service,
         llm=llm_client,
         settings=settings,
         clock=clock,
@@ -191,7 +230,6 @@ def create_app(
     async def held_symbols(device_id: str) -> list[str]:
         return [r.symbol for r in await portfolio_repo.list_positions(device_id)]
 
-    radar_repo = RadarRepository(sessionmaker)
     radar_scanner = RadarScanner(
         radar_repo,
         universe=DEFAULT_UNIVERSE,
@@ -200,23 +238,22 @@ def create_app(
         news_repo=news_repo,
         regimes=regime_service,
         kap_details=kap_details,
+        flow=news_flow,
         llm=llm_client,
         settings=settings,
-        name_for=lambda s: company_name(s) or US_NAMES.get(s),
+        name_for=asset_name,
         clock=clock,
     )
     radar_service = RadarService(
         radar_repo,
         radar_scanner,
         kap_details=kap_details,
+        flow=news_flow,
         watched=watched_symbols,
         held=held_symbols,
         clock=clock,
     )
     audit_service = AuditService(AuditRepository(sessionmaker), prices=price_service, clock=clock)
-    tcmb = TcmbClient(
-        http, attempts=settings.http_retry_attempts, backoff_seconds=settings.http_backoff_seconds
-    )
     portfolio_service = PortfolioService(
         portfolio_repo,
         prices=price_service,
@@ -268,6 +305,7 @@ def create_app(
                 digest_service,
                 kap_details,
                 audit_service,
+                macro_service,
             )
             scheduler.start()
             app.state.scheduler = scheduler
@@ -312,6 +350,7 @@ def create_app(
     app.state.sentiment_service = sentiment_service
     app.state.regime_service = regime_service
     app.state.kap_detail_service = kap_details
+    app.state.macro_service = macro_service
     app.state.analysis_service = analysis_service
     app.state.watchlist_service = watchlist_service
     app.state.watchlist_refresher = watchlist_refresher

@@ -3031,6 +3031,28 @@
             "maxItems": 3,
             "title": "Catalysts"
           },
+          "news_flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewsFlowInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without financially material news in the last 72 hours."
+          },
+          "macro": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MacroInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Market-wide context; null when it is not available."
+          },
           "invalidation_level": {
             "anyOf": [
               {
@@ -5187,6 +5209,131 @@
         ],
         "title": "MacdSeries"
       },
+      "MacroBullet": {
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "tr",
+              "us"
+            ],
+            "title": "Section",
+            "description": "Türkiye or the USA."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text",
+            "description": "One or two Turkish sentences."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section",
+          "text"
+        ],
+        "title": "MacroBullet"
+      },
+      "MacroHeadlineInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "NewsItem.id"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "tcmb_faiz",
+              "tuik_enflasyon",
+              "fed_faiz"
+            ],
+            "title": "Category"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "source_name": {
+            "type": "string",
+            "title": "Source Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "category",
+          "title",
+          "source_name",
+          "url",
+          "published_at"
+        ],
+        "title": "MacroHeadlineInfo",
+        "description": "Headline of a trusted economy feed about a rate decision or an inflation release."
+      },
+      "MacroInfo": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of",
+            "description": "When the inputs were last checked."
+          },
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/MacroBullet"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Bullets"
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "description": "Index moves and USD/TRY, computed by code."
+          },
+          "headlines": {
+            "items": {
+              "$ref": "#/components/schemas/MacroHeadlineInfo"
+            },
+            "type": "array",
+            "title": "Headlines"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "template"
+            ],
+            "title": "Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "as_of",
+          "bullets",
+          "facts",
+          "headlines",
+          "mode"
+        ],
+        "title": "MacroInfo",
+        "description": "State of the markets as a whole when the report was written; not a forecast."
+      },
       "Market": {
         "type": "string",
         "enum": [
@@ -5405,6 +5552,73 @@
         ],
         "title": "NegativeKap",
         "description": "Newest unopened KAP disclosure scored as financially material and negative."
+      },
+      "NewsFlowInfo": {
+        "properties": {
+          "window_hours": {
+            "type": "integer",
+            "title": "Window Hours",
+            "examples": [
+              72
+            ]
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Item Count"
+          },
+          "story_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Story Count",
+            "description": "Copies and follow-ups of a story count once."
+          },
+          "news_momentum": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "News Momentum",
+            "description": "Weighted direction of the stories, shrunk and scaled by `streak_days` / 3."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "bullish",
+              "neutral",
+              "bearish"
+            ],
+            "title": "Direction"
+          },
+          "streak_days": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Streak Days",
+            "description": "Consecutive days with new stories of this direction."
+          },
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/NewsStory"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Stories",
+            "description": "Weightiest first."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "window_hours",
+          "item_count",
+          "story_count",
+          "news_momentum",
+          "direction",
+          "streak_days",
+          "stories"
+        ],
+        "title": "NewsFlowInfo",
+        "description": "Financially material news of the last hours about one asset, grouped into stories.\nDescribes what was published; it is not part of any score and not a forecast."
       },
       "NewsItem": {
         "properties": {
@@ -5737,6 +5951,55 @@
           "items_new"
         ],
         "title": "NewsSourceStatus"
+      },
+      "NewsStory": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "NewsItem.id of the leading item (a disclosure if there is one)."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Item Count"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "bullish",
+              "neutral",
+              "bearish"
+            ],
+            "title": "Direction"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "item_count",
+          "direction",
+          "started_at",
+          "updated_at"
+        ],
+        "title": "NewsStory",
+        "description": "News and disclosures about the same event."
       },
       "Portfolio": {
         "properties": {
@@ -6845,7 +7108,18 @@
                 "type": "null"
               }
             ],
-            "description": "Disclosure behind the signal, or the newest one (last two weeks by default) of a followed or held asset; not necessarily the reason for the signal."
+            "description": "Disclosure behind the signal, or the newest one of the asset (last two weeks by default); not necessarily the reason for the signal."
+          },
+          "news_flow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewsFlowInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null without financially material news in the last 72 hours."
           },
           "detected_at": {
             "type": "string",

@@ -5,7 +5,7 @@ composite -> scenario probabilities (code), then narrative (LLM, guarded) or tem
 import asyncio
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 import structlog
@@ -46,12 +46,12 @@ from app.analysis.scoring import (
     SCORING_VERSION,
     ScenarioKind,
     ScenarioParams,
-    ScoredItem,
     aggregate_sentiment,
     composite,
     confidence_label,
     key_levels,
     scenario_probabilities,
+    story_items,
     technical_score,
     uncertainty,
 )
@@ -63,9 +63,12 @@ from app.domain.indicators.engine import SNAPSHOT_WARMUP, snapshot
 from app.domain.periods import fetch_start, validate_interval_range
 from app.domain.symbols import Symbol
 from app.llm.client import LLMError, StructuredLLM
+from app.macro.service import MacroService
+from app.news.flow import NewsFlowService, flow_info, flow_line, story_item
 from app.news.kap_detail import KapCatalyst, KapDetailService
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
+from app.news.stories import cluster
 from app.schemas.analysis import (
     AnalysisReport,
     Horizon,
@@ -86,6 +89,7 @@ from app.schemas.analysis import (
 )
 from app.schemas.common import Interval, Market, Range
 from app.schemas.indicators import IndicatorSnapshot
+from app.schemas.macro import MacroInfo
 from app.sentiment.service import SentimentService
 from app.services.indicator_service import INDICATOR_DECIMALS
 from app.services.price_service import PriceService, price_decimals, provenance
@@ -165,6 +169,8 @@ class AnalysisService:
         sentiment: SentimentService,
         context: MarketContextLoader,
         kap_details: KapDetailService,
+        news_flow: NewsFlowService,
+        macro: MacroService,
         llm: StructuredLLM | None,
         settings: Settings,
         clock: Callable[[], datetime],
@@ -176,6 +182,8 @@ class AnalysisService:
         self._sentiment = sentiment
         self._context = context
         self._kap_details = kap_details
+        self._news_flow = news_flow
+        self._macro = macro
         self._llm = llm
         self._settings = settings
         self._clock = clock
@@ -264,23 +272,18 @@ class AnalysisService:
             self._context.load(symbol, bars if cfg.interval is Interval.D1 else None),
             self._news_rows(symbol, since),
         )
+        macro = await self._macro.context(symbol.market)  # on the index prices just loaded
         catalysts = await self._catalysts(rows)
         scored = [r for r in rows if r.sentiment_scored_at and r.sentiment_score is not None]
-        agg = aggregate_sentiment(
-            [
-                ScoredItem(
-                    id=r.id,
-                    published_at=r.published_at,
-                    score=r.sentiment_score or 0.0,
-                    confidence=r.sentiment_confidence or 0.0,
-                    importance=r.importance,
-                    material=bool(r.sentiment_material),
-                )
-                for r in scored
-            ],
-            now=now,
-            half_life_days=cfg.half_life_days,
+        material = [r for r in scored if r.sentiment_material]
+        names = (symbol.code, frame.name or "")
+        stories = await asyncio.to_thread(cluster, [story_item(r) for r in material], names=names)
+        agg = replace(
+            aggregate_sentiment(story_items(stories), now=now, half_life_days=cfg.half_life_days),
+            material_count=len(material),
         )
+        # all stored news, also beyond the number of rows read above: as on the radar
+        flow = (await self._news_flow.flows([symbol.canonical])).get(symbol.canonical)
 
         adjusted = adjust_technical(
             tech, strength=market.strength, volume=market.volume, regime=market.regime
@@ -349,6 +352,7 @@ class AnalysisService:
             fundamentals=key_figures if value is not None else None,
             valuation_effect=valuation,
             invalidation_condition=stop.condition if stop else None,
+            flow_line=flow_line(flow),
             catalyst_lines=tuple(
                 f"KAP ({fdate(r.published_at)}): {c.impact_summary}"
                 for r, c in catalysts
@@ -372,6 +376,7 @@ class AnalysisService:
             market=market,
             invalidation_level=stop.level if stop else None,
             catalysts=catalysts,
+            macro=macro,
         )
 
         snap_out = {
@@ -442,6 +447,8 @@ class AnalysisService:
                 )
                 for r, c in catalysts
             ],
+            news_flow=flow_info(flow),
+            macro=macro,
             invalidation_level=stop.level if stop else None,
             invalidation_condition=stop.condition if stop else None,
             summary=narrative.summary,
@@ -511,6 +518,7 @@ class AnalysisService:
         market: MarketContext,
         invalidation_level: float | None,
         catalysts: Sequence[tuple[NewsItemRow, KapCatalyst]],
+        macro: MacroInfo | None,
     ) -> tuple[Narrative, str | None, str | None, FallbackReason | None]:
         if not self._settings.analysis_llm_enabled:
             return template(), None, None, "llm_disabled"
@@ -569,6 +577,7 @@ class AnalysisService:
                 for r, c in catalysts
                 if c.impact_summary
             ],
+            macro=[*macro.facts, *(b.text for b in macro.bullets)] if macro else [],
         )
         try:
             result = await write_narrative(self._llm, self._settings, context)

@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.schemas.common import Market, StrictModel
-from app.schemas.news import CatalystType, SentimentLabel
+from app.schemas.news import CatalystType, NewsFlowInfo, SentimentLabel
 
 
 class RadarSetup(StrEnum):
@@ -83,8 +83,11 @@ class RadarSignal(StrictModel):
     catalysts: list[RadarCatalyst] = Field(description="Strongest first; empty without news.")
     kap_impact: RadarKapImpact | None = Field(
         default=None,
-        description="Disclosure behind the signal, or the newest one (last two weeks by default) "
-        "of a followed or held asset; not necessarily the reason for the signal.",
+        description="Disclosure behind the signal, or the newest one of the asset (last two weeks "
+        "by default); not necessarily the reason for the signal.",
+    )
+    news_flow: NewsFlowInfo | None = Field(
+        default=None, description="Null without financially material news in the last 72 hours."
     )
     detected_at: datetime
     alert_at: datetime = Field(description="Detection, or when the priority last rose.")

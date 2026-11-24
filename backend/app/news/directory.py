@@ -7,8 +7,9 @@ Alias policy — precision over recall (a wrong company tag poisons sentiment):
 - the full company name without legal suffixes ("destek finans faktoring") when it has 2+ words,
   or is one distinctive word;
 - curated brand nicknames (BIST_ALIASES);
-- NOT bare first words of titles: on live data (2026-11-22) these matched everyday Turkish words
-  ("destek", "lider", "gelecek", "büyük", "doğru", "değer") and personal names ("Rodrigo").
+- title roots of every company ("kontrolmatik", "zorlu enerji"), only as weak aliases: see
+  app/news/company_context.py. Used without its filter they matched everyday Turkish words
+  ("destek", "lider", "gelecek", "büyük", "doğru", "değer") and names ("Rodrigo") on 2026-11-22.
 """
 
 import re
@@ -16,6 +17,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.news.company_context import weak_aliases
 from app.news.normalize import fold
 
 _TICKER_RE = re.compile(r"^[A-Z0-9]{4,6}$")
@@ -148,6 +150,8 @@ class BistDirectory:
     companies: dict[str, Company] = field(default_factory=dict)  # ticker -> company
     # folded phrase -> tickers (only unambiguous phrases are kept)
     aliases: dict[tuple[str, ...], frozenset[str]] = field(default_factory=dict)
+    # folded title root -> ticker, valid only in a business context
+    weak_aliases: dict[tuple[str, ...], str] = field(default_factory=dict)
 
     @property
     def tickers(self) -> frozenset[str]:
@@ -161,6 +165,7 @@ class BistDirectory:
     def from_kap_rows(cls, rows: list[dict[str, Any]]) -> "BistDirectory":
         directory = cls()
         phrases: dict[tuple[str, ...], set[str]] = defaultdict(set)
+        names: dict[str, tuple[str, ...]] = {}
 
         for row in rows:
             codes = tuple(
@@ -174,7 +179,7 @@ class BistDirectory:
             company = Company(tickers=codes, oid=row.get("mkkMemberOid"), title=title)
             for code in codes:
                 directory.companies[code] = company
-            name = company_name_tokens(title)
+            name = names[codes[0]] = company_name_tokens(title)
             single_ok = len(name) == 1 and len(name[0]) >= 5 and name[0] not in _GENERIC_WORDS
             if len(name) >= 2 or single_ok:
                 phrases[name].add(codes[0])
@@ -186,6 +191,7 @@ class BistDirectory:
 
         # Phrases shared by several companies are ambiguous and dropped.
         directory.aliases = {k: frozenset(v) for k, v in phrases.items() if len(v) == 1}
+        directory.weak_aliases = {k: v for k, v in weak_aliases(names).items() if k not in phrases}
         return directory
 
 

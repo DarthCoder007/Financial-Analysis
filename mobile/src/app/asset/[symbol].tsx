@@ -19,7 +19,7 @@ import {
   useRemoveFromWatchlist,
   useWatchlist,
 } from '@/api/hooks';
-import { CatalystRow, FactorRows, InvalidationBox, NARROW, RegimeBadge } from '@/components/AnalysisFactors';
+import { CatalystRow, FactorRows, flowHint, InvalidationBox, MacroRows, NARROW, RegimeBadge, StoryRows } from '@/components/AnalysisFactors';
 import { AnalysisProgress } from '@/components/AnalysisProgress';
 import { BenchmarkCard } from '@/components/BenchmarkCard';
 import { ScoreBar, ShareBar } from '@/components/charts';
@@ -94,7 +94,7 @@ function intervalOf(range: PriceRange, kind: ChartKind, fund: boolean): PriceInt
   return range === '1y' && kind === 'candle' ? '1wk' : '1d';
 }
 
-type Section = 'scenarios' | 'scores' | 'technical' | 'risks' | 'drivers' | 'catalysts';
+type Section = 'scenarios' | 'scores' | 'technical' | 'risks' | 'drivers' | 'catalysts' | 'macro';
 
 function rsiZone(v: number): string {
   return v >= 70 ? 'aşırı alım bölgesi' : v <= 30 ? 'aşırı satım bölgesi' : 'nötr bölge';
@@ -128,6 +128,7 @@ function AnalysisBody({
   }));
   const ts = report.technical_summary;
   const ss = report.sentiment_summary;
+  const shown = new Set(report.catalysts.map((c) => c.id));
   const scores = [
     { label: 'Teknik', value: report.scores.technical },
     { label: 'Haber', value: report.scores.sentiment },
@@ -239,15 +240,21 @@ function AnalysisBody({
             </View>
           ))}
         </Collapsible>
-        {report.catalysts.length ? (
+        {report.catalysts.length || report.news_flow ? (
           <Collapsible
-            title="KAP bildirimleri"
-            hint={`${report.catalysts.length} önemli bildirim`}
+            title="Haber & KAP katalizör özeti"
+            hint={report.news_flow ? flowHint(report.news_flow) : `${report.catalysts.length} önemli bildirim`}
             open={open === 'catalysts'}
             onToggle={() => toggle('catalysts')}>
             {report.catalysts.map((c) => (
               <CatalystRow key={c.id} catalyst={c} />
             ))}
+            {report.news_flow ? <StoryRows flow={{ ...report.news_flow, stories: report.news_flow.stories.filter((s) => !shown.has(s.id)) }} /> : null}
+          </Collapsible>
+        ) : null}
+        {report.macro?.bullets.length ? (
+          <Collapsible title="Makro bağlam" hint="Piyasa geneli: faiz, enflasyon, endeksler" open={open === 'macro'} onToggle={() => toggle('macro')}>
+            <MacroRows macro={report.macro} />
           </Collapsible>
         ) : null}
         {ss.top_drivers.length ? (

@@ -9,10 +9,10 @@ from datetime import datetime, timedelta
 from app.core.disclaimer import get_disclaimer
 from app.digest.service import DigestService
 from app.domain.symbols import parse_symbol
+from app.news.flow import MAX_MENTIONS_KAP
 from app.news.repository import NewsRepository
 from app.portfolio.repository import PortfolioRepository
 from app.price_alerts import PriceAlertRepository, to_schema
-from app.radar.scanner import MAX_MENTIONS_KAP
 from app.radar.service import RadarService
 from app.schemas.alerts import Alert, AlertPage
 from app.schemas.radar import RadarPriority

@@ -20,7 +20,7 @@ from app.llm.templates import load_prompt
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "analysis.v2"
+PROMPT_VERSION = "analysis.v3"
 
 
 class NarrativeOut(BaseModel):
@@ -75,6 +75,7 @@ def render_context(
     facts: list[str],
     news: list[Headline],
     catalysts: Sequence[CatalystNote] = (),
+    macro: Sequence[str] = (),
 ) -> str:
     news_xml = "\n".join(
         f'<news id="{h.id}" date="{h.date}" source="{_escape(h.source)}" '
@@ -91,6 +92,11 @@ def render_context(
         "<facts>\n"
         + "\n".join(f"{i}. {line}" for i, line in enumerate(facts, 1))
         + "\n</facts>"
+        + (
+            "\n\n<macro>\n" + "\n".join(f"- {_escape(m)}" for m in macro) + "\n</macro>"
+            if macro
+            else ""
+        )
         + (f"\n\n{catalyst_xml}" if catalyst_xml else "")
         + (f"\n\n{news_xml}" if news_xml else "")
     )
@@ -153,8 +159,8 @@ async def write_narrative(llm: StructuredLLM, settings: Settings, context: str) 
             context
             + "\n\n<correction>Önceki yanıtın şu kuralları ihlal etti:\n- "
             + "\n- ".join(problems[:15])
-            + "\nYanıtı bu sorunlar olmadan yeniden yaz; sayıları yalnızca <facts> ve <computed>"
-            " içinden aynen kopyala ya da hiç kullanma.</correction>"
+            + "\nYanıtı bu sorunlar olmadan yeniden yaz; sayıları yalnızca <facts>, <macro> ve"
+            " <computed> içinden aynen kopyala ya da hiç kullanma.</correction>"
         )
     raise GuardRejectedError(problems)
 

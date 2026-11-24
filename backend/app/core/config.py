@@ -95,7 +95,9 @@ class Settings(BaseSettings):
     news_retention_days: int = Field(default=90, ge=7)
     news_on_demand_timeout_seconds: float = Field(default=10.0, gt=0)
 
-    # ── KAP disclosure bodies (followed, held or requested BIST stocks) ──
+    # ── KAP disclosure bodies and PDF attachments ────────
+    # Followed, held or requested BIST stocks first, then important disclosures of BIST 30 and of
+    # stocks with an open high-priority radar signal.
     kap_detail_enabled: bool = True
     kap_detail_poll_minutes: int = Field(default=10, ge=1)
     kap_detail_max_per_run: int = Field(
@@ -106,6 +108,21 @@ class Settings(BaseSettings):
     )
     kap_detail_lookback_days: int = Field(default=14, ge=1, le=90)
     kap_detail_max_attempts: int = Field(default=3, ge=1, le=10)
+    kap_detail_radar_universe: bool = True
+    kap_detail_max_per_hour: int = Field(
+        default=60, ge=1, description="Disclosure pages the scheduler may request per hour."
+    )
+    kap_detail_max_per_day: int = Field(
+        default=400, ge=1, description="Disclosure pages the scheduler may request in 24 hours."
+    )
+    kap_attachment_enabled: bool = True
+    kap_attachment_max_bytes: int = Field(default=5_000_000, ge=10_000)
+    kap_attachment_max_pages: int = Field(default=4, ge=1, le=20)
+    kap_attachment_timeout_seconds: float = Field(
+        default=20.0, gt=0, description="Download of one PDF; the same limit applies to parsing it."
+    )
+    kap_attachment_max_per_hour: int = Field(default=20, ge=0)
+    kap_attachment_max_per_day: int = Field(default=120, ge=0)
 
     # ── LLM (sentiment + analysis narrative) ─────────────
     llm_model_sentiment: str = "claude-haiku-5-5"
@@ -143,6 +160,15 @@ class Settings(BaseSettings):
     digest_llm_max_per_run: int = Field(
         default=20, ge=0, le=200, description="LLM texts per run (one per distinct asset list)."
     )
+
+    # ── Macro agenda (context of analysis reports) ───────
+    macro_enabled: bool = True
+    macro_llm_enabled: bool = True
+    macro_refresh_minutes: int = Field(default=30, ge=5)
+    macro_llm_max_per_day: int = Field(
+        default=6, ge=0, le=48, description="Texts per day: on new closes and new decisions."
+    )
+    macro_retention_days: int = Field(default=90, ge=7)
 
     # ── Signal radar ─────────────────────────────────────
     radar_enabled: bool = True

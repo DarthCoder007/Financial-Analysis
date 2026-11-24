@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { RadarSignal } from '@/api/client';
 import { codeOf, displayName, relativeTime } from '@/lib/format';
-import { CATALYST_WORD, directionColors, RADAR_ICON, RADAR_WORD, triggerText } from '@/lib/labels';
+import { CATALYST_WORD, directionColors, flowLabel, RADAR_ICON, RADAR_WORD, triggerText } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
@@ -23,6 +23,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
   const footer = [onAsset ? null : mine, signal.mode === 'llm' ? 'Yapay zeka özeti' : 'Kural özeti'].filter(Boolean).join(' · ');
   const news = signal.catalysts[0];
   const kap = signal.kap_impact;
+  const flow = flowLabel(signal.news_flow);
   const kapLabel = kap
     ? ['KAP', kap.catalyst_type === 'diger' ? null : CATALYST_WORD[kap.catalyst_type], relativeTime(kap.published_at)].filter(Boolean).join(' · ')
     : '';
@@ -51,6 +52,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
       <View style={styles.tags}>
         <Pill label={triggers} color={t.textSecondary} background={t.surfaceAlt} />
         {signal.priority === 'high' ? <Pill label="Yüksek öncelik" color={t.warnText} background={t.warnSoft} /> : null}
+        {flow ? <Pill label={flow} color={t.textSecondary} background={t.surfaceAlt} /> : null}
       </View>
       <AppText variant="body" tone="secondary">
         {signal.summary}
@@ -75,7 +77,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
         <Pressable
           onPress={() => router.push({ pathname: '/asset/[symbol]', params: { symbol: signal.symbol } })}
           accessibilityRole="button"
-          accessibilityLabel={`${code}, ${RADAR_WORD[signal.direction]}, ${triggers}${signal.priority === 'high' ? ', yüksek öncelik' : ''}. ${signal.summary}${kap ? ` ${kapLabel}: ${kap.impact_summary}` : ''}`}
+          accessibilityLabel={`${code}, ${RADAR_WORD[signal.direction]}, ${triggers}${signal.priority === 'high' ? ', yüksek öncelik' : ''}${flow ? `, ${flow}` : ''}. ${signal.summary}${kap ? ` ${kapLabel}: ${kap.impact_summary}` : ''}`}
           style={({ pressed }) => ({ gap: space.md, opacity: pressed ? 0.6 : 1 })}>
           {body}
         </Pressable>

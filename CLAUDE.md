@@ -79,15 +79,19 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   ├── normalize.py  # URL kanonikleştirme, Türkçe fold, başlık hash, HTML temizleme
 │   │   │   ├── directory.py  # BIST şirket dizini (ticker ↔ KAP OID, isim/marka alias'ları)
 │   │   │   ├── tagger.py     # Haber → sembol etiketleme
+│   │   │   ├── company_context.py # Unvan kökü alias'ları, finansal bağlam ve spor filtresi (saf)
 │   │   │   ├── kap_detail.py # KAP bildirim gövdesi + katalizör çıkarımı (Haiku + guard)
+│   │   │   ├── attachments.py # KAP PDF eki: bağlantı, kap açma, ilk sayfaların metni (saf)
+│   │   │   ├── stories.py    # 72 saatlik olay kümeleme, news_momentum (saf); flow.py: servis + şema
 │   │   │   ├── repository.py # Kaydet (dedup), keyset sayfalama, kaynak durumu
 │   │   │   ├── service.py    # NewsService: toplama, okuma sırasında yenileme, takip listesi
 │   │   │   └── scheduler.py  # APScheduler görevleri
 │   │   ├── services/         # Orkestrasyon: price_service, indicator_service, fx_service, fundamentals_service, fund_service, quotes (QuoteBoard)
 │   │   ├── llm/              # client.py (StructuredLLM Protocol + Anthropic), guards.py, templates.py,
-│   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v2, radar.v2, digest.v1, kap.v1)
+│   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v3, radar.v2, digest.v1, kap.v2, macro.v1)
 │   │   ├── sentiment/        # rules.py (deterministik ön filtre), service.py (Haiku ile toplu skorlama)
 │   │   ├── regime/           # rules.py (saf: boğa/yatay/ayı), service.py (XU100 / SPY, seans başına önbellek)
+│   │   ├── macro/            # Makro gündem: rules.py (saf), text.py (Haiku + guard + şablon), repository.py, service.py
 │   │   ├── analysis/         # scoring.py (saf, versiyonlu), factors.py (saf: göreceli güç, hacim, rejim, değerleme),
 │   │   │                     #   invalidation.py (saf), context.py (katmanların verisi), facts.py (TR olgu + şablon metin),
 │   │   │                     #   narrative.py (LLM anlatı + guard), service.py (AnalysisReport),
@@ -171,6 +175,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Temel göstergeler | İş Yatırım sayfası → `yfinance` | Yalnızca BIST, anahtarsız (ADR 0007) |
 | Fon | TEFAS uç noktasına `httpx` | Günlük birim fiyat (bkz. §3 TEFAS); künye ve dağılım fonun sayfasından (ADR 0009) |
 | KAP | `httpx` (JSON API) | Bildirim listesi + şirket dizini; `Pacer` ile ≥1 sn aralık |
+| PDF | `pypdf` | Yalnızca KAP eklerinin ilk sayfalarının metni; OCR yok (ADR 0015) |
 | Haber | `feedparser`, `httpx` | RSS kaynak listesi `app/news/sources.py` |
 | Lisanslı veri (ops.) | Twelve Data, EODHD (`httpx`) | Bkz. §3 Sağlayıcı zinciri; ADR 0004 |
 | LLM | `anthropic` SDK (2.x, `httpx2` tabanlı) | Bkz. §6 |
@@ -454,8 +459,8 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
   "rationale": ["Fiyat SMA50 seviyesinin %14,0 üzerinde...", "MACD histogramı pozitif..."],
   "risks": ["RSI(14) 74,1 ile aşırı alım bölgesinde...", "Haber akışı sınırlı ve nötr..."],
   "mode": "llm", "fallback_reason": null,
-  "model": { "llm": "claude-sonnet-5-5", "prompt_version": "analysis.v2",
-             "sentiment_models": ["claude-haiku-5-5", "rules.v1"], "scoring_version": "composite.v3" },
+  "model": { "llm": "claude-sonnet-5-5", "prompt_version": "analysis.v3",
+             "sentiment_models": ["claude-haiku-5-5", "rules.v1"], "scoring_version": "composite.v4" },
   "provenance": { "...": "DataProvenance" },
   "disclaimer": "Bu içerik algoritmik ve istatistiksel modeller tarafından otomatik üretilmiştir; ...",
   "disclaimer_version": "2026-11-22.v1"
@@ -470,6 +475,8 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
 - `market_regime` ve `factors` katmanları veri yoksa `null`'dur (TEFAS'ta hep); rapor yine döner. `technical_base` + etkiler =
   `scores.technical`. `invalidation_level` hissede 2 (fiyat < 1 ise 4), fonda 6 ondalık. `catalysts` en çok 3 KAP bildirimi;
   gövde okunamadıysa `impact_summary = null` (başlık gösterilir).
+- `news_flow` (son 72 saatin olayları, `news_momentum`) ve `macro` (piyasa geneli) bağlamdır, hiçbir skora girmez; veri yoksa
+  `null`. `RadarSignal.news_flow` aynı hesaptır. Makronun ayrı endpoint'i yoktur (ADR 0015).
 - `mode`: `llm` | `fallback`; `fallback_reason` yalnızca fallback'te dolu: `no_api_key` | `llm_disabled` |
   `llm_error` | `refusal` | `guard_rejected`. Fallback'te sayılar aynıdır, yalnızca metin şablondan gelir ve
   `model.llm = null`. Analiz endpoint'i LLM hatası yüzünden **asla** 5xx dönmez.
@@ -504,13 +511,13 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   (`scoring_version`) fonksiyonlarla hesaplanır. LLM yalnızca kendisine verilen hesaplanmış gerçeklere dayanarak
   `thesis`, `rationale`, `risks` metinlerini yazar; yeni sayı uyduramaz. `llm/guards.py` LLM çıktısındaki sayıların
   girdi bağlamında var olduğunu kontrol eder.
-- **Skorlama** (`analysis/scoring.py`, saf fonksiyonlar, `SCORING_VERSION = "composite.v3"` — formül veya sabit
+- **Skorlama** (`analysis/scoring.py`, saf fonksiyonlar, `SCORING_VERSION = "composite.v4"` — formül veya sabit
   değişirse versiyon artırılır). Sabitler modülün başındadır (YAML yok):
   - Teknik T = 0,50·trend + 0,35·momentum + 0,15·mean_reversion. Trend: tanh(fiyat/SMA50−1 ÷ 0,05),
     tanh(fiyat/EMA200−1 ÷ 0,10), tanh(SMA20/SMA50−1 ÷ 0,03) ağırlıklı ortalaması. Momentum: clip((RSI−50)/20) ve
     tanh(MACD hist ÷ 0,25·ATR). Mean-reversion (karşıt): Bollinger %B ve RSI 70/30 aşımları. Eksik gösterge ortalamadan
     düşer ve `missing` listesine girer. Volatilite etiketi: ATR% / son 120 barın medyan ATR%'si (>1,3 yüksek, <0,75 düşük).
-  - Sentiment S: yalnızca `is_financially_material` haberler; ağırlık = confidence × importance (0,5/1/1,5) ×
+  - Sentiment S: yalnızca `is_financially_material` haberler, **olay başına bir gözlem** (§5.1.2; v4); ağırlık = confidence × importance (0,5/1/1,5) ×
     0,5^(yaş/yarı ömür); S = ağırlıklı ortalama × n/(n+1,5) (az kanıtta 0'a büzülür). Önemli haber yoksa S = null.
   - **v3 katmanları** (`factors.py`, ADR 0011; yalnızca tamamlanmış seanslar, veri yoksa nötr): T'ye eklenir — *göreceli güç*
     (±0,10): 5/20 günlük getiri − endeks; yalnızca ayrışmada (düşen endekste önde, yükselende geride). *Hacim*: son hacim /
@@ -537,7 +544,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Olgular** (`analysis/facts.py`): koddan üretilen TR cümleler (`%4,2`, `329,00`). LLM'e tek sayı kaynağı olarak
   verilir ve fallback metninin hammaddesidir. Seviyeler hisselerde 2 ondalık (fiyat < 1 ise 4), fonlarda 6 ondalık.
 - **Analiz akışı:** sembolün haberleri tazelenir + yeni haberler skorlanır (`ANALYSIS_ON_DEMAND_TIMEOUT_SECONDS`
-  bütçesiyle; aşılırsa eldeki veriyle devam), skorlar hesaplanır, anlatı LLM'den (Sonnet) istenir. Guard'lar ihlal
+  bütçesiyle; aşılırsa eldeki veriyle devam), skorlar hesaplanır, anlatı LLM'den (Sonnet) istenir; `<macro>` bloğu piyasa geneli
+  ile şirket olayını ayırmak içindir, hareketin nedeni diye sunulamaz. Guard'lar ihlal
   bulursa **1 kez** düzeltme talimatıyla yeniden denenir; ikinci ihlalde şablon metne düşülür (`guard_rejected`).
 - **Önbellek/kalıcılık:** fiyat 15 dk (bellek), sentiment haber başına kalıcı (DB). Her `AnalysisReport`
   `analysis_reports` tablosuna eklenir (migration `0003`, ADR 0001; bellek içi analiz önbelleği yok). Geçerlilik
@@ -585,25 +593,47 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   DKB ≤3 şirket → medium; diğerleri → low. RSS haberleri `medium`.
 - **Etiketleme** (`news/tagger.py`, kesinlik > kapsam): BIST için tam şirket adı (hukuki ekler atılmış; 2+ kelime veya
   tek ayırt edici kelime) ve `directory.BIST_ALIASES` marka listesi; büyük harf BIST ticker'ı (metnin %60'tan fazlası
-  büyük harfse atlanır); US için `$AAPL`, `(NASDAQ: AAPL)` ve `tagger.US_ALIASES`. Şirket unvanının **ilk kelimesi tek
-  başına alias yapılmaz** (canlıda "destek", "lider", "gelecek", "Federal" yanlış eşleşme üretti). Yeni marka eklerken
+  büyük harfse atlanır); US için `$AAPL`, `(NASDAQ: AAPL)` ve `tagger.US_ALIASES`. Tüm BIST dizininin **unvan kökleri zayıf
+  alias'tır** (`company_context.py`): tek şirkete ait, günlük kelime/yer/iş kolu/yabancı grup değil, büyük harfle yazılmış, 8 kelime
+  içinde finansal kelime var, grup ("X ailesi") veya alıntılanan kişinin işvereni değil. "koç", "şişe", "güneş", "doğan" tek başına
+  eşleşmez; yeni yanlış pozitif `AMBIGUOUS`'a ve `test_company_context.py`'ye eklenir. Yeni marka eklerken
   `BIST_ALIASES` güncellenir ve `test_news_parsing.py::test_tagger`'a örnek eklenir. **Sponsor adları:** eşleşmenin
   hemen ardından `_SPONSORSHIP_NEXT` kelimesi (basketbol, arena, ligi…) gelirse kulüp hisseleri (`_CLUB_SYMBOLS`) dışında
-  etiket atılmaz ("Türk Telekom Arena" → TTKOM değil).
+  etiket atılmaz ("Türk Telekom Arena" → TTKOM değil). Finans kelimesi geçmeyen spor metninde yalnızca kulüpler etiketlenir.
 - **Tablolar**: `news_items`, `news_item_symbols` (news_id, symbol, match), `fetch_state`, `watchlist_items`,
   `analysis_reports`, `radar_signals`, `portfolio_positions` (migration `0005`), `kap_details` (`0007`), `signal_outcomes` (`0008`),
-  `portfolio_transactions` (`0009`). Şema değişikliği = yeni
+  `portfolio_transactions` (`0009`), `macro_digests` (`0010`). Şema değişikliği = yeni
   Alembic migration (`uv run alembic revision --autogenerate -m "..."`); bir test migration'ların modellerle eşleştiğini
   doğrular.
 
-### 5.1.1 KAP gövdesi ve katalizör (uygulandı, `news/kap_detail.py`, ADR 0011)
+### 5.1.1 KAP gövdesi, PDF eki ve katalizör (uygulandı, `news/kap_detail.py`, ADR 0011, 0015)
 
-- Takip/portföydeki BIST hisselerinin `high`/`medium` bildirimleri (scheduler `kap_details`) ve analiz öncesi en çok
+- Takip/portföydeki BIST hisselerinin `high`/`medium` bildirimleri, kalan kotayla BIST 30 + açık yüksek öncelikli sinyallerin materyal
+  bildirimleri (scheduler `kap_details`; saat/gün kotası DB'den sayılır) ve analiz öncesi en çok
   `KAP_DETAIL_ON_DEMAND` bildirim: sayfa **bir kez** çekilir (`Pacer`, genel User-Agent; engel aşılmaz), gövde `kap_details`
   tablosunda saklanır (migration `0007`). `KAP_DETAIL_MAX_ATTEMPTS` başarısız denemeden sonra başlıkla yetinilir. LLM yoksa sayfa
-  çekilmez. Finansal raporda yalnızca hasılat/kâr satırları; PDF ekleri okunmaz.
-- Haiku (`kap.v1`, çağrı başına ≤ 4 bildirim, bildirim başına bir kez) → `catalyst_type` + tek cümle `impact_summary`. Guard: sayılar
-  gövdede birebir, tek cümle, öngörü/tavsiye yok; ihlalde veya somut etki yoksa `null`. Duygu skorunu **değiştirmez**.
+  çekilmez. Finansal raporda yalnızca hasılat/kâr satırları.
+- **PDF eki:** gövde < 400 karakterse veya konu kritikse (gelir tablosu sayfada yapısal olarak varsa hariç). Yalnızca KAP adresi,
+  yönlendirme yok, ≤ 5 MB, ilk 4 sayfa, 20 sn, saatte 20 / günde 120. Hata, taranmış veya bozuk PDF → sayfa metni, o da yoksa
+  başlık (`attachment_status`). Metin saklanır; aynı PDF ikinci kez indirilmez.
+- Haiku (`kap.v2`, çağrı başına ≤ 4 bildirim, bildirim başına bir kez) → `catalyst_type` + tek cümle `impact_summary`. Guard: sayılar
+  gövdede veya ekte birebir, tek cümle, öngörü/tavsiye yok; ihlalde veya somut etki yoksa `null`. Duygu skorunu **değiştirmez**.
+
+### 5.1.2 Olay kümeleme ve haber yoğunluğu (uygulandı, `news/stories.py`, ADR 0015)
+
+- Bir varlığın materyal haber/KAP'ları 72 saat içinde başlık kökü benzerliğiyle (kısa başlığın ≥ %60'ı, ≥ 3 kök) veya KAP + haber
+  aynı konudaysa (24 saat) tek olayda toplanır. Farklı tutar = farklı olay. Deterministiktir, LLM yok.
+- `news_momentum` ∈ [-1, 1] = büzülmüş ağırlıklı yön × ardışık gün / 3; kopya seriyi uzatmaz. Skora girmez. Yalnızca tek varlığa ait
+  haberler sayılır (KAP'ta ikiye kadar).
+- Radar kartında olay başına tek dayanak gösterilir; eşleşme ve öncelik değişmez (`radar.v2`).
+
+### 5.1.3 Makro gündem (uygulandı, `app/macro/`, ADR 0015)
+
+- Koddan cümleler (BIST 100, S&P 500, TCMB USD/TRY) + güvenilir akışlardan TCMB/Fed faiz ve TÜİK enflasyon başlıkları (anahtar kelime) →
+  Haiku ile Türkiye ve ABD için birer madde (`macro.v1`); ihlalde şablon. Guard: sayı yalnızca kendi kaynağının adıyla, yüzde kendi
+  yönüyle, öngörü yok.
+- Günde bir satır (`macro_digests`); yalnızca girdi değişince yeniden yazılır (≤ `MACRO_LLM_MAX_PER_DAY`). 36 saatten eskisi sunulmaz.
+  ABD varlığı yalnızca ABD maddesini alır. Hatası raporu düşürmez.
 
 ### 5.3 Sinyal radarı (uygulandı, `app/radar/`, ADR 0005)
 
@@ -623,7 +653,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Özet:** önce şablon yazılır; orta/yüksek öncelikte Haiku iki cümle yazar (`radar.v2.md`). Guard: ortak kurallar + tam iki
   cümle + öngörü/hedef fiyat/fırsat yasağı. İhlalde şablon kalır.
 - KAP dayanakları `catalyst_type`/`impact_summary` taşır; sonradan okunan gövde kaydı günceller, yeniden uyarmaz.
-  `RadarSignal.kap_impact`: sinyalin kendi KAP dayanağı, yoksa takip/portföydeki varlığın son `KAP_DETAIL_LOOKBACK_DAYS` gündeki en
+  `RadarSignal.kap_impact`: sinyalin kendi KAP dayanağı, yoksa varlığın son `KAP_DETAIL_LOOKBACK_DAYS` gündeki en
   yeni etki cümlesi (en çok 2 varlığa etiketli bildirim). Okuma anında eklenir; sinyalin nedeni olmayabilir, bu yüzden kartta
   özetten ayrı, `KAP · tür · zaman` etiketiyle durur.
 - **Zamanlama:** `radar_scan` (`RADAR_SCAN_MINUTES`); fiyat yalnızca seans saatinde yenilenir, haber her çalışmada okunur.
@@ -722,7 +752,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   "Garanti BBVA" gibi özel adlar muaf); (2) metindeki her sayı LLM'e verilen girdide (olgular, hesaplanan JSON,
   başlıklar) TR veya EN biçiminde bulunmalı — 0–10 arası küçük tamsayılar serbest. İhlalde 1 düzeltme denemesi,
   sonra şablon metin.
-- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v2.md`, `radar.v2.md`, `digest.v1.md`, `kap.v1.md`); dosya adı
+- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v3.md`, `radar.v2.md`, `digest.v1.md`, `kap.v2.md`, `macro.v1.md`); dosya adı
   = `prompt_version` ve her sonuçla birlikte saklanır. Prompt değişirse yeni dosya/versiyon açılır.
 - Prompt caching: sistem prompt'u donmuş bir blok olarak `cache_control: ephemeral` ile gönderilir (≥ 512 token —
   Haiku/Sonnet 5.5 minimumu); tüm dinamik veri user mesajındadır (sistem prompt'una tarih/ID konmaz). Canlıda
@@ -760,7 +790,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Portföy:** üstte toplam değer + kâr/zarar, satırda adet · maliyet, değer, %, tutar; rozetler ikon + kelime. Sayı alanları
   `parseDecimal` (Türkçe virgül; tek nokta + 3 hane = binlik) ile okunur ve yorumlanan toplam gösterilir. Satıra dokununca işlem
   çekmecesi (`holding.tsx`) açılır; gerçekleşen toplamlar ve kapanan pozisyonlar listenin altındadır.
-- **Radar:** kartta yön (ikon + kelime), `RSI Dönüşü + KAP` etiketi, iki cümle, varsa KAP etki cümlesi; "Yapay zeka özeti" / "Kural özeti" belirtilir.
+- **Radar:** kartta yön (ikon + kelime), `RSI Dönüşü + KAP` etiketi, iki cümle, varsa KAP etki cümlesi ve `Son 72s: N ilgili haber` etiketi (N ≥ 2); "Yapay zeka özeti" / "Kural özeti" belirtilir.
   Listenin üstünde katlanır "Sinyal Karnesi"; sonuç yokken neyin ne zamana kadar beklendiği yazılır, isabet oranı yeşil/kırmızı değildir.
 - **Uyarı bandı:** takip/portföydeki yeni yüksek öncelikli sinyal sekme çubuğunun üstünde gösterilir (`RadarBanner`); son görülen
   `alert_at` cihazda saklanır. Uygulama kapalıyken yerel bildirim kullanılır (§5.5).
@@ -771,7 +801,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   çubuğu + gerekçe maddeleri + riskler + **görünür disclaimer** (katlanabilir olabilir ama ilk görünümde en az bir
   satırı görünür) + `data_as_of`, kaynak ve `mode = fallback` ise "otomatik şablon metin" notu.
   Üstte tek rozet (`Piyasa: Boğa/Yatay/Yüksek Volatilite`; nötr veya uyarı rengi, yeşil/kırmızı değil), çubuğun altında tek
-  satır geçersiz kılma kutusu (tam cümle "Senaryolar"da). Göreceli güç, hacim ve F/K–PD/DD yalnızca "Skorlar" panelinde.
+  satır geçersiz kılma kutusu (tam cümle "Senaryolar"da). Katlanır "Haber & KAP katalizör özeti" (etki cümleleri + en çok 3 olay) ve
+  "Makro bağlam" (iki madde) kapalı gelir. Göreceli güç, hacim ve F/K–PD/DD yalnızca "Skorlar" panelinde.
 - Her veri ekranında yükleniyor (skeleton), boş ve hata durumları tasarlanır. Pull-to-refresh tüm listelerde.
   - Yükleme: `Skeleton.tsx` (hareket azaltma ayarına uyar). İlk analizde `AnalysisProgress`: adımlar saate göre ilerler
     (API tek yanıt döner), son adım yanıt gelene kadar açık kalır.
@@ -873,6 +904,9 @@ KAP_MIN_INTERVAL_SECONDS=1.0
 KAP_DETAIL_ENABLED=true           # bildirim gövdesi + katalizör
 KAP_DETAIL_POLL_MINUTES=10
 KAP_DETAIL_ON_DEMAND=4
+KAP_DETAIL_RADAR_UNIVERSE=true    # takip dışı: BIST 30 + yüksek öncelikli sinyaller
+KAP_ATTACHMENT_ENABLED=true       # PDF ekleri
+MACRO_ENABLED=true                # makro gündem (MACRO_LLM_ENABLED=false: şablon)
 ANTHROPIC_API_KEY=               # boşsa: sentiment yalnızca kurallar, analiz fallback modu
 LLM_MODEL_SENTIMENT=claude-haiku-5-5
 LLM_MODEL_ANALYSIS=claude-sonnet-5-5
@@ -910,20 +944,25 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-24. Kararların gerekçesi `docs/adr/` (0001–0014) altındadır.
+Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0015) altındadır.
 
 - **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
-- **Durum:** çekirdek yazılım tamam. Son kod commit'i `23093ba`: 916 test, ruff, mypy --strict ve tsc temiz; migration başı `0009`.
+- **Durum:** çekirdek yazılım tamam. Son kod commit'i `feat(news): add KAP PDF extraction, …`: 1056 test, ruff, mypy --strict ve tsc
+  temiz; migration başı `0010`.
 - **Veri & analiz:** Twelve Data (ABD anlık), yfinance (BIST/yedek), İş Yatırım (F/K, PD/DD), TCMB kuru + tek bakiye, TEFAS künye ve
-  Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v3`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği;
-  backtest'te v2'den iyi değildir, bağlamdır (ADR 0011).
+  Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v4`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği
+  (backtest'te v2'den iyi değildir, bağlamdır — ADR 0011); haber skoru olay başına bir gözlem sayar (ADR 0015, ölçülmedi).
+- **Haber derinliği (ADR 0015):** KAP PDF ekleri (takip + BIST 30 + yüksek öncelikli sinyaller, kotalı), tüm BIST dizininden unvan kökü
+  eşleştirme + finansal bağlam/spor filtresi, 72 saatlik olay kümeleme, günlük makro gündem; radar etiketi ve iki yeni katlanır
+  satır. Sınırlar: taranmış PDF okunmaz, TR/EN aynı olay birleşmez, çok büyük olaylar bölünür.
 - **Son eklenenler:** `1G` gün içi grafik (`5m`/`15m`, önceki kapanış, VWAP) ve akıcı geçişler (`1G`–`1Y`); Sinyal Karnesi `audit.v1` (her gün
   01:15; ilk sonuçlar 2026-11-27 kapanışından sonra); portföy işlem günlüğü (alış, satış, gerçekleşen kâr/zarar, temettü); günlüğü de
   kapsayan JSON yedek (ADR 0012–0014).
-- **Yedek & güvenlik:** `backups/dev.before-0008.db` yerelde (git ve EAS dışında). `.env` ve `*.db` izlenmez; Git geçmişi temiz.
+- **Yedek & güvenlik:** `backups/dev.before-0008.db` ve `dev.before-0010.db` yerelde (git ve EAS dışında). `.env` ve `*.db` izlenmez; Git geçmişi temiz.
 - **Ağ & mobil:** backend `192.168.1.101:8000` (DHCP, değişebilir; APK varsayılanı `.103`, uygulamada Sunucu Bağlantısı'ndan değişir).
-  Telefondaki APK (`b195cbd`) `1G`, Sinyal Karnesi ve İşlem Günlüğünü içermez.
+  Telefondaki APK (`b195cbd`) `1G`, Sinyal Karnesi, İşlem Günlüğü ve haber derinliğini içermez.
+- **Sonraki oturum:** grafik/indikatör yükseltmesi. EAS `.apk` derlemesi bilinçli olarak başlatılmadı.
 - **Sıradaki 1 — 7/24 Türkiye VDS + Caddy HTTPS:** Ubuntu 24.04, backend `systemd` servisi (tek worker), otomatik SSL, günlük SQLite yedeği.
 - **Sıradaki 2 — final APK:** sabit HTTPS adresi varsayılan olacak, sonra `eas build -p android --profile preview`; fiziksel telefonda test.
 - **Sıradaki 3 — genel yayın öncesi:** kullanıcı girişi (Auth), günlük LLM bütçe sınırı, lisanslı piyasa verisi.

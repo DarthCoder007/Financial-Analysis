@@ -87,6 +87,7 @@ class Catalyst:
     importance: str
     catalyst_type: CatalystType | None = None  # from the text of a KAP disclosure
     impact: str | None = None
+    story: str | None = None  # items of the same story share it
 
     @property
     def is_kap(self) -> bool:
@@ -106,7 +107,7 @@ class Candidate:
     catalyst: bool
     triggers: tuple[RadarTrigger, ...]
     events: tuple[TechnicalEvent, ...]
-    catalysts: tuple[Catalyst, ...]  # strongest first
+    catalysts: tuple[Catalyst, ...]  # strongest first, one per story
     fingerprint: str  # what matched, including bar dates and the leading news
 
 
@@ -226,6 +227,17 @@ def evaluate(view: TechnicalView | None, catalysts: Sequence[Catalyst]) -> list[
     return out
 
 
+def _one_per_story(ranked: Sequence[Catalyst]) -> tuple[Catalyst, ...]:
+    seen: set[str] = set()
+    leads = []
+    for c in ranked:
+        story = c.story or c.id
+        if story not in seen:
+            seen.add(story)
+            leads.append(c)
+    return tuple(leads)
+
+
 def _candidate(
     direction: RadarDirection,
     *,
@@ -235,9 +247,9 @@ def _candidate(
     events: tuple[TechnicalEvent, ...],
     catalysts: Sequence[Catalyst],
 ) -> Candidate:
-    ranked = tuple(
-        sorted(catalysts, key=lambda c: (not c.is_kap, -abs(c.score), c.published_at, c.id))
-    )
+    ranked = sorted(catalysts, key=lambda c: (not c.is_kap, -abs(c.score), c.published_at, c.id))
+    # What matched is settled: copies of a story would only push other stories off the card.
+    leads = _one_per_story(ranked)
     triggers = [RadarTrigger.TECHNICAL_STRENGTH] if technical_news else []
     triggers += [e.trigger for e in events]
     if any(c.is_kap for c in ranked):
@@ -247,7 +259,7 @@ def _candidate(
     parts = [
         f"agrees={technical_news}",
         *sorted(f"{e.trigger.value}@{e.day.isoformat()}" for e in events),
-        *(c.id for c in ranked[:LEAD_CATALYSTS]),
+        *(c.id for c in leads[:LEAD_CATALYSTS]),
     ]
     return Candidate(
         direction=direction,
@@ -257,6 +269,6 @@ def _candidate(
         catalyst=catalyst,
         triggers=tuple(triggers),
         events=events,
-        catalysts=ranked,
+        catalysts=leads,
         fingerprint=hashlib.sha256("|".join(parts).encode()).hexdigest(),
     )

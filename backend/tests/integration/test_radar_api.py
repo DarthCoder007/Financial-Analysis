@@ -253,7 +253,7 @@ def test_disclosure_text_reaches_the_signal(
     assert scan(client).updated == 0
 
 
-def test_followed_assets_show_their_newest_kap_impact(
+def test_signals_show_the_newest_kap_impact_of_their_asset(
     client: TestClient, views: dict[str, TechnicalView], clock: MutableClock
 ) -> None:
     for symbol in (THYAO, GARAN):
@@ -283,19 +283,34 @@ def test_followed_assets_show_their_newest_kap_impact(
     def impacts() -> dict[str, Any]:
         return {i["symbol"]: i["kap_impact"] for i in items(client, headers=DEV)}
 
-    assert impacts() == {THYAO: None, GARAN: None}  # nobody's assets
-    client.post("/api/v1/watchlist", json={"symbol": THYAO}, headers=DEV)
-    found = impacts()
-    assert found[GARAN] is None
+    found = impacts()  # nobody has to follow the asset
     assert found[THYAO]["impact_summary"] == "100 milyon TL sözleşme imzalandı."
     assert found[THYAO]["catalyst_type"] == "yeni_is_iliskisi"
-    position = {"quantity": 1, "average_cost": 90}
-    client.put(f"/api/v1/portfolio/{GARAN}", json=position, headers=DEV)
-    assert impacts()[GARAN]["impact_summary"] == "Temettü kararı alındı."
-    assert all(i["kap_impact"] is None for i in items(client))  # without a device
+    assert found[GARAN]["impact_summary"] == "Temettü kararı alındı."
     clock.advance(days=12)
     scan(client)
     assert impacts() == {THYAO: None, GARAN: None}  # older than two weeks
+
+
+def test_signals_show_the_news_of_three_days(
+    client: TestClient, views: dict[str, TechnicalView], clock: MutableClock
+) -> None:
+    views[THYAO] = TechnicalView(0.0, (CROSS,), TRADING)
+    views[GARAN] = TechnicalView(0.0, (CROSS,), TRADING)
+    titles = (
+        "THY Airbus ile uçak siparişi sözleşmesi imzaladı",
+        "Airbus ve THY uçak siparişi sözleşmesini imzaladı",
+        "THY yolcu sayısında rekor kırdı",
+    )
+    for i, title in enumerate(titles):
+        store(client, i, kap=False, title=title, at=TRADING - timedelta(hours=30 + i))
+    store(client, 9, kap=False, title="THY eski haber", at=TRADING - timedelta(hours=80))
+    scan(client)
+    found = {i["symbol"]: i["news_flow"] for i in items(client)}
+    assert found[GARAN] is None
+    flow = found[THYAO]
+    assert (flow["window_hours"], flow["item_count"], flow["story_count"]) == (72, 3, 2)
+    assert flow["direction"] == "bullish"
 
 
 def test_filters(client: TestClient, views: dict[str, TechnicalView]) -> None:

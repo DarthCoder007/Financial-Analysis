@@ -38,7 +38,7 @@ def _check_contract(body: dict[str, Any]) -> None:
     assert 2 <= len(body["rationale"]) <= 6
     assert 1 <= len(body["risks"]) <= 5
     assert body["disclaimer"].startswith("Bu içerik algoritmik")
-    assert body["model"]["scoring_version"] == "composite.v3"
+    assert body["model"]["scoring_version"] == "composite.v4"
     assert all(s["thesis"] for s in body["scenarios"])
 
 
@@ -70,7 +70,7 @@ def test_llm_mode_uses_sentiment_and_narrative(
     assert body["mode"] == "llm"
     assert body["fallback_reason"] is None
     assert body["model"]["llm"] == "fake-claude-sonnet-5-5"
-    assert body["model"]["prompt_version"] == "analysis.v2"
+    assert body["model"]["prompt_version"] == "analysis.v3"
     assert body["summary"] == default_narrative("").summary  # type: ignore[attr-defined]
     assert body["scores"]["sentiment"] is not None
     assert body["scores"]["sentiment"] > 0
@@ -183,7 +183,7 @@ def test_sentiment_outage_does_not_break_analysis(
 
 
 def test_fund_analysis_with_short_history(mocked: respx.MockRouter) -> None:
-    with _client(None, FakeLLM()) as c:
+    with _client(None, FakeLLM(), macro_enabled=False) as c:
         r = c.get("/api/v1/assets/TEFAS:AFT/analysis")
     assert r.status_code == 200, r.text
     body = r.json()

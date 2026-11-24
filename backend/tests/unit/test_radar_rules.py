@@ -56,6 +56,7 @@ def catalyst(
     kind: str = "news",
     importance: str = "medium",
     id: str = "news-1",
+    story: str | None = None,
 ) -> Catalyst:
     return Catalyst(
         id=id,
@@ -67,6 +68,7 @@ def catalyst(
         label=label,  # type: ignore[arg-type]
         score=score,
         importance=importance,
+        story=story,
     )
 
 
@@ -222,6 +224,19 @@ def test_catalyst_rule() -> None:
         view(), [catalyst("neutral", 0.0, kind="kap_disclosure", importance="high")]
     )
     assert open_.direction == "neutral"
+
+
+def test_copies_of_a_story_take_one_place_on_the_card() -> None:
+    copies = [catalyst(score=0.9 - i / 100, id=f"n{i}", story="a") for i in range(4)]
+    other = catalyst(score=0.6, id="other", story="b")
+    (c,) = evaluate(None, [*copies, other])
+    assert [x.id for x in c.catalysts] == ["n0", "other"]
+    (alone,) = evaluate(None, [copies[0], other])
+    assert (c.priority, c.triggers, c.fingerprint) == (
+        alone.priority,
+        alone.triggers,
+        alone.fingerprint,
+    )
 
 
 def test_one_signal_combines_events_and_news() -> None:

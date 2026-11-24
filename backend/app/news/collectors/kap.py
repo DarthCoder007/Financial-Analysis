@@ -10,10 +10,13 @@ Endpoints (undocumented, verified 2026-11-22):
   GET  https://www.kap.org.tr/tr/api/company/items/IGS/A -> listed companies with OIDs.
   GET  https://www.kap.org.tr/tr/Bildirim/{disclosureIndex} -> public page of one disclosure (HTML,
        0.1 to 3 MB; parsed by app/news/kap_detail.py).
+  GET  https://www.kap.org.tr/tr/api/file/download/{32 hex} -> attachment linked on that page. No
+       Content-Length; the content is wrapped (app/news/attachments.py, verified 2026-11-24).
 
 KAP rate-limits and sits behind a WAF: calls are serialized and spaced (Pacer).
 """
 
+import asyncio
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -24,6 +27,7 @@ import httpx
 import structlog
 
 from app.core.errors import AppError, ProviderUnavailableError
+from app.news.attachments import ATTACHMENT_URL
 from app.news.directory import BistDirectory
 from app.news.normalize import clean_summary, fold
 from app.news.types import CollectResult, Importance, RawNewsItem
@@ -55,6 +59,10 @@ _HIGH_SUBJECT_KEYWORDS = (
     "kredi derecelendirme",
 )
 BROADCAST_THRESHOLD = 3  # DKB notices listing more tickers than this are market-wide noise
+
+
+class AttachmentTooLargeError(Exception):
+    """The file is larger than the limit; the download was stopped."""
 
 
 def parse_kap_datetime(raw: str) -> datetime:
@@ -168,6 +176,33 @@ class KapCollector:
         if response.status_code != 200:
             raise ProviderUnavailableError(f"KAP returned HTTP {response.status_code}")
         return response.text
+
+    async def fetch_attachment(
+        self, url: str, *, max_bytes: int, timeout_seconds: float
+    ) -> bytes | None:
+        """Content of an attachment, None when KAP does not have it. One attempt: the caller can do
+        without the file. Raises AttachmentTooLargeError as soon as the limit is exceeded."""
+        if not ATTACHMENT_URL.fullmatch(url):
+            raise ValueError("not a KAP attachment")
+        content = bytearray()
+        try:
+            async with (
+                self._pacer,
+                asyncio.timeout(timeout_seconds),
+                self._client.stream("GET", url, follow_redirects=False) as response,
+            ):
+                if response.status_code == 404:
+                    return None
+                if response.status_code != 200:
+                    raise ProviderUnavailableError(f"KAP returned HTTP {response.status_code}")
+                async for chunk in response.aiter_bytes():
+                    content += chunk
+                    if len(content) > max_bytes:
+                        raise AttachmentTooLargeError
+        except (httpx.HTTPError, TimeoutError) as exc:
+            log.warning("kap_attachment_failed", url=url, error=repr(exc))
+            raise ProviderUnavailableError("KAP attachment request failed") from None
+        return bytes(content)
 
     async def collect(
         self,

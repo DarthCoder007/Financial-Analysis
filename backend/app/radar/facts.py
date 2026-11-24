@@ -4,6 +4,8 @@ Built from computed values only: the facts are the only source of numbers for th
 """
 
 from app.analysis.facts import fnum, fsigned, strength_lines, volume_line
+from app.news.flow import flow_line
+from app.news.stories import NewsFlow
 from app.radar.rules import Candidate, TechnicalEvent, TechnicalView
 from app.schemas.radar import RadarTrigger
 
@@ -71,9 +73,11 @@ def _news(c: Candidate) -> str | None:
     return f"son 24 saatte finansal etkisi {tone} değerlendirilen {what} yayımlandı"
 
 
-def fact_lines(c: Candidate, view: TechnicalView | None) -> list[str]:
+def fact_lines(c: Candidate, view: TechnicalView | None, flow: NewsFlow | None = None) -> list[str]:
     raw = [_score(c, view), *(_event(e) for e in c.events), _news(c)]
     lines = [f"{_capital(line)}." for line in raw if line]
+    if c.catalysts and (line := flow_line(flow)):
+        lines.append(line)
     if view is None or not (c.technical or c.technical_news):
         return lines
     if view.volume is not None:

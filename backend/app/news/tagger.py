@@ -2,7 +2,9 @@
 
 Rules, in order:
 1. Name/alias phrases (folded, diacritic-insensitive n-grams) from the BIST directory and the
-   curated US alias table -> match "name"/"alias".
+   curated US alias table -> match "name"/"alias". Not in texts about sports, where a company
+   name is a sponsor or an arena (the listed clubs keep their tags). Title roots of BIST companies
+   count only in a business context (app/news/company_context.py).
 2. BIST tickers written in upper case (THYAO) -> match "ticker". Skipped for shouting headlines
    (mostly upper case), where every word would look like a ticker.
 3. Explicit US ticker markers: $AAPL, (AAPL), (NASDAQ: AAPL), NYSE:KO -> match "ticker", only for
@@ -11,6 +13,7 @@ Rules, in order:
 
 import re
 
+from app.news.company_context import business_near, cased_tokens, is_sports, means_other
 from app.news.directory import BistDirectory
 from app.news.normalize import tokens
 from app.news.types import RawNewsItem
@@ -101,6 +104,7 @@ class SymbolTagger:
             for name in names:
                 self._phrases[tuple(name.split())] = (symbol, "alias")
         self._max_n = max((len(p) for p in self._phrases), default=1)
+        self._weak = {p: f"BIST:{t}" for p, t in directory.weak_aliases.items()}
 
         self._us_by_ticker: dict[str, str] = {s.split(":", 1)[1]: s for s in US_ALIASES}
         for symbol in tracked_us or []:
@@ -109,10 +113,13 @@ class SymbolTagger:
                 self._us_by_ticker[code] = symbol
 
     def tag(self, item: RawNewsItem) -> RawNewsItem:
+        sports = is_sports(tokens(f"{item.title} {item.summary or ''}"))
         for part in (item.title, item.summary or ""):
             if not part:
                 continue
-            self._tag_phrases(item, part)
+            self._tag_phrases(item, part, sports=sports)
+            if not sports and item.language == "tr":
+                self._tag_roots(item, part)
             if not _is_shouting(part):
                 for code in _BIST_TICKER.findall(part):
                     if code in self._directory.companies:
@@ -124,13 +131,27 @@ class SymbolTagger:
                         item.add_symbol(symbol, "ticker")
         return item
 
-    def _tag_phrases(self, item: RawNewsItem, text: str) -> None:
+    def _tag_roots(self, item: RawNewsItem, text: str) -> None:
+        words = cased_tokens(text)
+        folded = [w for w, _ in words]
+        for n in (2, 1):
+            for i in range(len(words) - n + 1):
+                symbol = self._weak.get(tuple(folded[i : i + n]))
+                if symbol is None or symbol in item.symbols:
+                    continue
+                proper = all(capital for _, capital in words[i : i + n])
+                if proper and business_near(folded, i, n) and not means_other(folded, i, n):
+                    item.add_symbol(symbol, "name")
+
+    def _tag_phrases(self, item: RawNewsItem, text: str, *, sports: bool) -> None:
         toks = tokens(text)
         for n in range(self._max_n, 0, -1):
             for i in range(len(toks) - n + 1):
                 hit = self._phrases.get(tuple(toks[i : i + n]))
                 if hit:
                     symbol, match = hit
+                    if sports and symbol not in _CLUB_SYMBOLS:
+                        continue
                     after = toks[i + n] if i + n < len(toks) else None
                     if after in _SPONSORSHIP_NEXT and symbol not in _CLUB_SYMBOLS:
                         continue

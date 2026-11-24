@@ -18,8 +18,10 @@ from app.domain.market_hours import price_refresh_due
 from app.domain.periods import fetch_start
 from app.domain.symbols import Symbol
 from app.llm.client import LLMError, StructuredLLM
+from app.news.flow import NewsFlowService, about_one
 from app.news.kap_detail import KapDetailService
 from app.news.repository import NewsRepository
+from app.news.stories import NewsFlow
 from app.radar.repository import Evaluation, RadarRepository, ReconcileStats
 from app.radar.rules import NEWS_WINDOW, Catalyst, TechnicalView, evaluate, technical_view
 from app.radar.summaries import BATCH_SIZE, write_summaries
@@ -32,11 +34,6 @@ log = structlog.get_logger(__name__)
 
 SCAN_CONCURRENCY = 3
 _DIRECTION: dict[str, RadarDirection] = {"bullish": "bullish", "bearish": "bearish"}
-# An item has one sentiment score. When news names several companies, good news for one is often
-# bad news for another, so only news about a single company counts. A disclosure is filed by one
-# company and may also concern a subsidiary.
-MAX_MENTIONS = 1
-MAX_MENTIONS_KAP = 2
 VIEW_MAX_AGE = timedelta(hours=24)  # older technical views count as unknown
 
 
@@ -51,6 +48,7 @@ class RadarScanner:
         news_repo: NewsRepository,
         regimes: RegimeService,
         kap_details: KapDetailService,
+        flow: NewsFlowService,
         llm: StructuredLLM | None,
         settings: Settings,
         name_for: Callable[[str], str | None],
@@ -63,6 +61,7 @@ class RadarScanner:
         self._news = news_repo
         self._regimes = regimes
         self._kap_details = kap_details
+        self._flow = flow
         self._llm = llm if settings.radar_llm_enabled else None
         self._settings = settings
         self._name_for = name_for
@@ -79,12 +78,13 @@ class RadarScanner:
             self._views = {k: v for k, v in self._views.items() if k in symbols}
             loaded, failed = await self._load_views(list(symbols.values()))
             now = self._clock()
-            catalysts = await self._catalysts(list(symbols), now)
+            flows = await self._flow.flows(symbols)
+            catalysts = await self._catalysts(list(symbols), now, flows)
             evaluations = []
             for key, symbol in symbols.items():
                 view = self._view(key, now)
                 found = evaluate(view, catalysts.get(key, []))
-                evaluations.append(Evaluation(symbol, self._name(key), view, found))
+                evaluations.append(Evaluation(symbol, self._name(key), view, found, flows.get(key)))
             stats = await self._repo.reconcile(evaluations, now)
             self.scanned_at, self.universe_size = now, len(symbols)
             written = await self._summaries()
@@ -175,14 +175,21 @@ class RadarScanner:
         if frame.name:
             self._names[symbol.canonical] = frame.name
 
-    async def _catalysts(self, symbols: list[str], now: datetime) -> dict[str, list[Catalyst]]:
+    async def _catalysts(
+        self, symbols: list[str], now: datetime, flows: dict[str, NewsFlow]
+    ) -> dict[str, list[Catalyst]]:
         found: dict[str, list[Catalyst]] = {}
+        stories = {
+            (symbol, item.id): story.lead.id
+            for symbol, flow in flows.items()
+            for story in flow.stories
+            for item in story.items
+        }
         rows = await self._news.material_items(symbols, since=now - NEWS_WINDOW, until=now)
         mentions = await self._news.mention_counts([r.id for _, r in rows])
         details = await self._kap_details.extracted([r for _, r in rows])
         for symbol, r in rows:
-            limit = MAX_MENTIONS_KAP if r.kind == "kap_disclosure" else MAX_MENTIONS
-            if mentions[r.id] > limit:
+            if not about_one(r.kind, mentions[r.id]):
                 continue
             found.setdefault(symbol, []).append(
                 Catalyst(
@@ -197,6 +204,7 @@ class RadarScanner:
                     importance=r.importance,
                     catalyst_type=details[r.id].catalyst_type if r.id in details else None,
                     impact=details[r.id].impact_summary if r.id in details else None,
+                    story=stories.get((symbol, r.id)),
                 )
             )
         return found

@@ -335,6 +335,23 @@ class NewsRepository:
         async with self._sessionmaker() as session:
             return [(symbol, row) for symbol, row in (await session.execute(stmt)).all()]
 
+    async def general_items(
+        self, sources: Collection[str], *, since: datetime, until: datetime
+    ) -> list[NewsItemRow]:
+        """Items of the given general feeds, newest first. Their `symbols` are not loaded."""
+        stmt = (
+            select(NewsItemRow)
+            .options(raiseload(NewsItemRow.symbols))
+            .where(
+                NewsItemRow.source.in_(sorted(sources)),
+                NewsItemRow.published_at >= since,
+                NewsItemRow.published_at <= until,
+            )
+            .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc())
+        )
+        async with self._sessionmaker() as session:
+            return list((await session.scalars(stmt)).all())
+
     async def new_disclosures(
         self, symbols: Sequence[str], *, since: datetime, until: datetime
     ) -> list[tuple[str, NewsItemRow]]:
@@ -372,11 +389,18 @@ class NewsRepository:
 
     # ── disclosure bodies ────────────────────────────────
     async def pending_details(
-        self, symbols: Collection[str], *, since: datetime, max_attempts: int, limit: int
-    ) -> list[tuple[NewsItemRow, str | None]]:
-        """(disclosure, body if already read) without an extracted catalyst, newest first."""
+        self,
+        symbols: Collection[str],
+        *,
+        since: datetime,
+        max_attempts: int,
+        limit: int,
+        material: bool = False,
+    ) -> list[tuple[NewsItemRow, KapDetailRow | None]]:
+        """(disclosure, what is already known) without an extracted catalyst, newest first.
+        `material`: only those scored as financially material, or important and not scored yet."""
         stmt = (
-            select(NewsItemRow, KapDetailRow.body)
+            select(NewsItemRow, KapDetailRow)
             .outerjoin(KapDetailRow, KapDetailRow.news_id == NewsItemRow.id)
             .where(
                 exists().where(
@@ -393,8 +417,28 @@ class NewsRepository:
             .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id.desc())
             .limit(limit)
         )
+        if material:
+            stmt = stmt.where(
+                or_(
+                    NewsItemRow.sentiment_material.is_(True),
+                    and_(
+                        NewsItemRow.sentiment_material.is_(None),
+                        NewsItemRow.importance == "high",
+                    ),
+                )
+            )
         async with self._sessionmaker() as session:
-            return [(row, body) for row, body in (await session.execute(stmt)).all()]
+            return [(row, detail) for row, detail in (await session.execute(stmt)).all()]
+
+    async def detail_requests(self, since: datetime) -> tuple[int, int]:
+        """(disclosure pages, attachments) requested from KAP since then."""
+        stmt = select(
+            func.count().filter(KapDetailRow.fetched_at >= since),
+            func.count().filter(KapDetailRow.attachment_at >= since),
+        )
+        async with self._sessionmaker() as session:
+            pages, files = (await session.execute(stmt)).one()
+        return int(pages), int(files)
 
     async def save_detail(self, news_id: str, **values: object) -> None:
         """Creates or updates the detail row of a disclosure."""

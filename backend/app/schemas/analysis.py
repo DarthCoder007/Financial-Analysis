@@ -9,7 +9,8 @@ from pydantic import Field, model_validator
 from app.schemas.common import DataProvenance, Market, StrictModel
 from app.schemas.fundamentals import Ratio
 from app.schemas.indicators import IndicatorSnapshot
-from app.schemas.news import CatalystType
+from app.schemas.macro import MacroInfo
+from app.schemas.news import CatalystType, NewsFlowInfo
 
 ScenarioKind = Literal["bullish", "base", "bearish"]
 
@@ -184,6 +185,12 @@ class AnalysisReport(StrictModel):
     market_regime: MarketRegime | None = Field(description="Null for funds or without index data.")
     factors: ScoringFactors
     catalysts: list[ReportCatalyst] = Field(max_length=3)
+    news_flow: NewsFlowInfo | None = Field(
+        default=None, description="Null without financially material news in the last 72 hours."
+    )
+    macro: MacroInfo | None = Field(
+        default=None, description="Market-wide context; null when it is not available."
+    )
     invalidation_level: float | None = Field(
         description="Price whose close invalidates the directional scenario (ATR and key levels)."
     )

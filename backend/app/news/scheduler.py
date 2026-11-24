@@ -16,6 +16,7 @@ from app.audit.service import AuditService
 from app.core.config import Settings
 from app.digest.facts import TZ_TR
 from app.digest.service import DigestService
+from app.macro.service import MacroService
 from app.news.kap_detail import KapDetailService
 from app.news.service import NewsService
 from app.price_alerts import PriceAlertService
@@ -47,6 +48,7 @@ def build_scheduler(
     digest: DigestService | None = None,
     kap_details: KapDetailService | None = None,
     audit: AuditService | None = None,
+    macro: MacroService | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -147,6 +149,14 @@ def build_scheduler(
             hours=24,
             next_run_time=now + timedelta(minutes=6),
             id="digest_prune",
+        )
+    if macro is not None and settings.macro_enabled:
+        scheduler.add_job(
+            _safe("macro_refresh", macro.refresh),
+            "interval",
+            minutes=settings.macro_refresh_minutes,
+            next_run_time=now + timedelta(seconds=45),  # after the first general news
+            id="macro_refresh",
         )
     if audit is not None:
         # After the last close (New York: 00:00-00:25 in Istanbul).

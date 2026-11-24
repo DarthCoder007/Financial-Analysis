@@ -7,11 +7,13 @@ from app.core.disclaimer import get_disclaimer
 from app.core.errors import ValidationAppError
 from app.db.models import RadarSignalRow
 from app.domain.symbols import Symbol
+from app.news.flow import MAX_MENTIONS_KAP, NewsFlowService, flow_info
 from app.news.kap_detail import KapDetailService
 from app.radar.repository import RadarRepository
 from app.radar.rules import HIGH, LOW, MEDIUM
-from app.radar.scanner import MAX_MENTIONS_KAP, RadarScanner
+from app.radar.scanner import RadarScanner
 from app.schemas.common import Market
+from app.schemas.news import NewsFlowInfo
 from app.schemas.radar import (
     RadarBrief,
     RadarCatalyst,
@@ -43,6 +45,7 @@ class RadarService:
         scanner: RadarScanner,
         *,
         kap_details: KapDetailService,
+        flow: NewsFlowService,
         watched: Holdings,
         held: Holdings,
         clock: Callable[[], datetime],
@@ -50,6 +53,7 @@ class RadarService:
         self._repo = repo
         self._scanner = scanner
         self._kap_details = kap_details
+        self._flow = flow
         self._watched = watched
         self._held = held
         self._clock = clock
@@ -82,7 +86,8 @@ class RadarService:
             market=_MARKETS.get(market, (market,)),
             limit=limit,
         )
-        followed = {r.symbol for r in rows} & (watched | held)
+        shown = {r.symbol for r in rows}
+        flows = await self._flow.flows(shown)
         impacts = {
             symbol: RadarKapImpact.model_validate(
                 {
@@ -94,11 +99,14 @@ class RadarService:
                 }
             )
             for symbol, (item, detail) in (
-                await self._kap_details.latest_impacts(followed, max_mentions=MAX_MENTIONS_KAP)
+                await self._kap_details.latest_impacts(shown, max_mentions=MAX_MENTIONS_KAP)
             ).items()
         }
         return RadarPage(
-            items=[_signal(r, watched, held, impacts.get(r.symbol)) for r in rows],
+            items=[
+                _signal(r, watched, held, impacts.get(r.symbol), flow_info(flows.get(r.symbol)))
+                for r in rows
+            ],
             scanned_at=self._scanner.scanned_at or await self._repo.last_seen(),
             universe_size=self._scanner.universe_size,
             disclaimer=get_disclaimer(),
@@ -138,7 +146,11 @@ def _own_impact(catalysts: Sequence[RadarCatalyst]) -> RadarKapImpact | None:
 
 
 def _signal(
-    row: RadarSignalRow, watched: set[str], held: set[str], latest: RadarKapImpact | None
+    row: RadarSignalRow,
+    watched: set[str],
+    held: set[str],
+    latest: RadarKapImpact | None,
+    flow: NewsFlowInfo | None,
 ) -> RadarSignal:
     catalysts = [RadarCatalyst.model_validate(c) for c in row.catalysts]
     setups = [s for s in RadarSetup if getattr(row, s.value)]
@@ -156,6 +168,7 @@ def _signal(
         mode="llm" if row.summary_model else "template",
         catalysts=catalysts,
         kap_impact=_own_impact(catalysts) or latest,
+        news_flow=flow,
         detected_at=row.detected_at,
         alert_at=row.alert_at,
         data_as_of=row.data_as_of,

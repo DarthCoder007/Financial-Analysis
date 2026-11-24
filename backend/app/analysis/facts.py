@@ -82,6 +82,7 @@ class FactInputs:
     fundamentals: Fundamentals | None = None
     valuation_effect: float = 0.0
     invalidation_condition: str | None = None
+    flow_line: str | None = None  # stories of the last 72 hours
     catalyst_lines: tuple[str, ...] = ()  # extracted from KAP disclosures, third-party text
 
     @property
@@ -251,6 +252,8 @@ def build_facts(f: FactInputs) -> Facts:
             f"{agg.material_count} tanesi finansal açıdan önemli; ağırlıklı haber skoru "
             f"{fsigned(agg.score)} ({label})."
         )
+        if f.flow_line:
+            out.news.append(f.flow_line)
     elif f.is_fund:
         out.news.append(
             "Fonlar için haber akışı izlenmiyor; skor yalnızca fiyat verisine dayanıyor."

@@ -598,6 +598,10 @@ export interface components {
             factors: components["schemas"]["ScoringFactors"];
             /** Catalysts */
             catalysts: components["schemas"]["ReportCatalyst"][];
+            /** @description Null without financially material news in the last 72 hours. */
+            news_flow?: components["schemas"]["NewsFlowInfo"] | null;
+            /** @description Market-wide context; null when it is not available. */
+            macro?: components["schemas"]["MacroInfo"] | null;
             /**
              * Invalidation Level
              * @description Price whose close invalidates the directional scenario (ATR and key levels).
@@ -1508,6 +1512,73 @@ export interface components {
             /** Points */
             points: components["schemas"]["MacdPoint"][];
         };
+        /** MacroBullet */
+        MacroBullet: {
+            /**
+             * Section
+             * @description Türkiye or the USA.
+             * @enum {string}
+             */
+            section: "tr" | "us";
+            /**
+             * Text
+             * @description One or two Turkish sentences.
+             */
+            text: string;
+        };
+        /**
+         * MacroHeadlineInfo
+         * @description Headline of a trusted economy feed about a rate decision or an inflation release.
+         */
+        MacroHeadlineInfo: {
+            /**
+             * Id
+             * @description NewsItem.id
+             */
+            id: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "tcmb_faiz" | "tuik_enflasyon" | "fed_faiz";
+            /** Title */
+            title: string;
+            /** Source Name */
+            source_name: string;
+            /** Url */
+            url: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+        };
+        /**
+         * MacroInfo
+         * @description State of the markets as a whole when the report was written; not a forecast.
+         */
+        MacroInfo: {
+            /**
+             * As Of
+             * Format: date-time
+             * @description When the inputs were last checked.
+             */
+            as_of: string;
+            /** Bullets */
+            bullets: components["schemas"]["MacroBullet"][];
+            /**
+             * Facts
+             * @description Index moves and USD/TRY, computed by code.
+             */
+            facts: string[];
+            /** Headlines */
+            headlines: components["schemas"]["MacroHeadlineInfo"][];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "llm" | "template";
+        };
         /**
          * Market
          * @enum {string}
@@ -1628,6 +1699,45 @@ export interface components {
              * @description Unopened negative disclosures of this asset.
              */
             count: number;
+        };
+        /**
+         * NewsFlowInfo
+         * @description Financially material news of the last hours about one asset, grouped into stories.
+         *     Describes what was published; it is not part of any score and not a forecast.
+         */
+        NewsFlowInfo: {
+            /**
+             * Window Hours
+             * @example 72
+             */
+            window_hours: number;
+            /** Item Count */
+            item_count: number;
+            /**
+             * Story Count
+             * @description Copies and follow-ups of a story count once.
+             */
+            story_count: number;
+            /**
+             * News Momentum
+             * @description Weighted direction of the stories, shrunk and scaled by `streak_days` / 3.
+             */
+            news_momentum: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "bullish" | "neutral" | "bearish";
+            /**
+             * Streak Days
+             * @description Consecutive days with new stories of this direction.
+             */
+            streak_days: number;
+            /**
+             * Stories
+             * @description Weightiest first.
+             */
+            stories: components["schemas"]["NewsStory"][];
         };
         /** NewsItem */
         NewsItem: {
@@ -1771,6 +1881,36 @@ export interface components {
              * @description Items stored (not duplicates) by the last successful fetch.
              */
             items_new: number;
+        };
+        /**
+         * NewsStory
+         * @description News and disclosures about the same event.
+         */
+        NewsStory: {
+            /**
+             * Id
+             * @description NewsItem.id of the leading item (a disclosure if there is one).
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Item Count */
+            item_count: number;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "bullish" | "neutral" | "bearish";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** Portfolio */
         Portfolio: {
@@ -2249,8 +2389,10 @@ export interface components {
              * @description Strongest first; empty without news.
              */
             catalysts: components["schemas"]["RadarCatalyst"][];
-            /** @description Disclosure behind the signal, or the newest one (last two weeks by default) of a followed or held asset; not necessarily the reason for the signal. */
+            /** @description Disclosure behind the signal, or the newest one of the asset (last two weeks by default); not necessarily the reason for the signal. */
             kap_impact?: components["schemas"]["RadarKapImpact"] | null;
+            /** @description Null without financially material news in the last 72 hours. */
+            news_flow?: components["schemas"]["NewsFlowInfo"] | null;
             /**
              * Detected At
              * Format: date-time

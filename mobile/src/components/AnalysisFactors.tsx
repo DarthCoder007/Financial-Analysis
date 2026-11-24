@@ -1,14 +1,14 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { AnalysisReport, MarketRegime, ReportCatalyst } from '@/api/client';
-import { money, nf, period, shortDate, signed } from '@/lib/format';
-import { CATALYST_WORD, REGIME_WORD, SCENARIO_WORD, VOLUME_WORD } from '@/lib/labels';
+import type { AnalysisReport, MacroInfo, MarketRegime, NewsFlowInfo, ReportCatalyst } from '@/api/client';
+import { money, nf, period, relativeTime, shortDate, signed } from '@/lib/format';
+import { CATALYST_WORD, directionColors, FLOW_WORD, MACRO_SECTION, REGIME_WORD, SCENARIO_WORD, VOLUME_WORD } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
 import { Icon } from './Icon';
-import { AppText, Pill } from './ui';
+import { AppText, Dot, Pill } from './ui';
 
 /** "Piyasa: Boğa" — the benchmark index, not the asset. */
 export function RegimeBadge({ regime }: { regime: MarketRegime }) {
@@ -125,7 +125,53 @@ export function CatalystRow({ catalyst }: { catalyst: ReportCatalyst }) {
   );
 }
 
+/** "Son 72 saat: 5 haber, 2 olay · ağırlıklı olumlu" */
+export function flowHint(flow: NewsFlowInfo): string {
+  return `Son ${flow.window_hours} saat: ${flow.item_count} haber, ${flow.story_count} olay · ${FLOW_WORD[flow.direction]}`;
+}
+
+/** The stories behind the hint, weightiest first. */
+export function StoryRows({ flow }: { flow: NewsFlowInfo }) {
+  const t = useTheme();
+  return flow.stories.map((s) => (
+    <View key={s.id} style={styles.story} accessible accessibilityLabel={`${s.title}. ${FLOW_WORD[s.direction]}, ${s.item_count} haber`}>
+      <View style={{ paddingTop: 6 }}>
+        <Dot color={directionColors(t, s.direction)[0]} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="footnote">{s.title}</AppText>
+        <AppText variant="caption" tone="muted">
+          {relativeTime(s.updated_at)}
+          {s.item_count > 1 ? ` · ${s.item_count} haber` : ''}
+        </AppText>
+      </View>
+    </View>
+  ));
+}
+
+/** The markets as a whole. */
+export function MacroRows({ macro }: { macro: MacroInfo }) {
+  return (
+    <>
+      {macro.bullets.map((b) => (
+        <View key={b.section} style={{ gap: 2 }} accessible>
+          <AppText variant="caption" tone="muted">
+            {MACRO_SECTION[b.section]}
+          </AppText>
+          <AppText variant="footnote" tone="secondary">
+            {b.text}
+          </AppText>
+        </View>
+      ))}
+      <AppText variant="caption" tone="muted">
+        {macro.mode === 'llm' ? 'Yapay zeka özeti' : 'Kural özeti'} · {relativeTime(macro.as_of)}
+      </AppText>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  story: { flexDirection: 'row', gap: space.sm },
   box: {
     flexDirection: 'row',
     flexWrap: 'wrap',

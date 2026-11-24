@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import RadarSignalRow
 from app.domain.symbols import Symbol
+from app.news.stories import NewsFlow
 from app.radar.facts import fact_lines, template_summary
 from app.radar.rules import MEDIUM, RULES_VERSION, Candidate, TechnicalView
 from app.radar.summaries import PROMPT_VERSION, SummaryRequest, render_context, render_news
@@ -31,6 +32,7 @@ class Evaluation:
     name: str | None
     view: TechnicalView | None  # None: prices unavailable, technical state unknown
     candidates: Sequence[Candidate]
+    flow: NewsFlow | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,7 +252,7 @@ def _fill(row: RadarSignalRow, ev: Evaluation, c: Candidate) -> None:
         symbol=ev.symbol.canonical,
         name=ev.name,
         direction=c.direction,
-        facts=fact_lines(c, ev.view),
+        facts=fact_lines(c, ev.view, ev.flow),
         news=[
             render_news(x.source_name, x.label, x.title, x.impact)
             for x in c.catalysts[:STORED_CATALYSTS]

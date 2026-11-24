@@ -1,4 +1,4 @@
-import type { AuditRegime, MarketRegime, RadarDirection, RadarSetup, RadarTrigger, ReportCatalyst, TechnicalStatus } from '@/api/client';
+import type { AuditRegime, MacroInfo, MarketRegime, NewsFlowInfo, RadarDirection, RadarSetup, RadarTrigger, ReportCatalyst, TechnicalStatus } from '@/api/client';
 import type { Theme } from '@/theme/tokens';
 
 export type Direction = 'bullish' | 'base' | 'bearish' | 'neutral';
@@ -60,6 +60,20 @@ export const CATALYST_WORD: Record<ReportCatalyst['catalyst_type'], string> = {
   dava_ceza: 'Dava / ceza',
   diger: 'Diğer',
 };
+
+/** State of the news of the last days, not a forecast. */
+export const FLOW_WORD: Record<NewsFlowInfo['direction'], string> = {
+  bullish: 'ağırlıklı olumlu',
+  bearish: 'ağırlıklı olumsuz',
+  neutral: 'yönsüz',
+};
+
+/** "Son 72s: 3 ilgili haber"; null when there is nothing to group. */
+export function flowLabel(flow: NewsFlowInfo | null | undefined): string | null {
+  return flow && flow.item_count > 1 ? `Son ${flow.window_hours}s: ${flow.item_count} ilgili haber` : null;
+}
+
+export const MACRO_SECTION: Record<MacroInfo['bullets'][number]['section'], string> = { tr: 'Türkiye', us: 'ABD' };
 
 export const VOLUME_WORD = {
   confirmed: 'Hacim onaylı',

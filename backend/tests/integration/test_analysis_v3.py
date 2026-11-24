@@ -161,7 +161,7 @@ def test_us_stocks_use_the_sp500_and_have_no_key_figures(
 
 
 def test_funds_skip_every_layer(mocked: respx.MockRouter, clock: MutableClock) -> None:
-    app = create_app(test_settings(), llm=None, clock=clock)
+    app = create_app(test_settings(macro_enabled=False), llm=None, clock=clock)
     with TestClient(app) as c:
         body = report(c, "/api/v1/assets/TEFAS:AFT/analysis")
     assert body["market_regime"] is None

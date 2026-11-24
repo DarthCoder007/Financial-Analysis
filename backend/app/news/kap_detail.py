@@ -1,8 +1,10 @@
 """Body text of KAP disclosures and the catalyst Claude Haiku extracts from it.
 
-Only important disclosures of assets somebody follows, holds or asks an analysis for are read, each
-page once (paced together with the other KAP requests). Whenever the page, the LLM or a guard fails
-the disclosure keeps its title and the type its subject implies.
+Only important disclosures are read, each page once (paced together with the other KAP requests):
+first those of assets somebody follows, holds or asks an analysis for, then those of the radar
+universe, within an hourly and a daily quota. When the page says little, or its subject usually has
+the figures in a file, the first pages of the attached PDF are read too. Whenever the page, the
+file, the LLM or a guard fails the disclosure keeps its title and the type its subject implies.
 """
 
 import asyncio
@@ -22,7 +24,8 @@ from app.domain.symbols import Symbol
 from app.llm.client import LLMError, StructuredLLM
 from app.llm.guards import allowed_numbers, check_text, predictions, sentence_count
 from app.llm.templates import load_prompt
-from app.news.collectors.kap import KapCollector
+from app.news.attachments import attachment_link, pdf_text
+from app.news.collectors.kap import AttachmentTooLargeError, KapCollector
 from app.news.normalize import fold
 from app.news.repository import NewsRepository
 from app.schemas.common import Market
@@ -31,10 +34,16 @@ from app.sentiment.rules import rule_judgement
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "kap.v1"
+PROMPT_VERSION = "kap.v2"
 BATCH_SIZE = 4
 MAX_BODY = 6000  # characters
 MAX_IMPACT = 240
+SHORT_BODY = 400  # characters; such a page usually only refers to its attachment
+# Types whose attachments usually hold the figures.
+_ATTACHMENT_TYPES: frozenset[CatalystType] = frozenset(
+    {"yeni_is_iliskisi", "temettu", "bedelsiz_sermaye", "bilanco", "geri_alim"}
+)
+_STATEMENT_HEAD = "Finansal rapor, gelir tablosu"
 
 # Automatic or form-like notices whose page adds nothing to the subject.
 _NO_CONTENT = (
@@ -78,6 +87,14 @@ def relevant(row: NewsItemRow) -> bool:
 def subject_type(subject: str | None) -> CatalystType:
     folded = fold(subject or "")
     return next((kind for key, kind in _SUBJECT_TYPES if key in folded), "diger")
+
+
+def wants_attachment(row: NewsItemRow, body: str | None) -> bool:
+    """Whether the PDF of a disclosure is worth reading. A financial report whose page already has
+    the income statement as structured data is not: the PDF repeats it less reliably."""
+    if body is None or len(body) < SHORT_BODY:
+        return True
+    return subject_type(row.category) in _ATTACHMENT_TYPES and not body.startswith(_STATEMENT_HEAD)
 
 
 # ── page ─────────────────────────────────────────────────
@@ -197,7 +214,7 @@ def _income_statement(chunks: Sequence[tuple[bool, str]]) -> list[str]:
             found[name] = f"{name}: " + "; ".join(f"{p}: {v}" for p, v in cells)
     if not found:
         return []
-    head = ["Finansal rapor, gelir tablosu", f"Sunum para birimi (tutarların birimi): {unit}"]
+    head = [_STATEMENT_HEAD, f"Sunum para birimi (tutarların birimi): {unit}"]
     return head + list(found.values())
 
 
@@ -226,12 +243,22 @@ def _escape(text: str) -> str:
     return text.replace("<", "‹").replace(">", "›").replace('"', "'")
 
 
-def render(row: NewsItemRow, body: str) -> str:
+@dataclass(frozen=True, slots=True)
+class DisclosureText:
+    body: str | None
+    attachment: str | None = None  # first pages of the PDF
+
+
+def render(row: NewsItemRow, text: DisclosureText) -> str:
+    attachment = ""
+    if text.attachment:
+        attachment = f"<attachment>\n{_escape(text.attachment)}\n</attachment>\n"
     return (
         f'<disclosure id="{row.id}">\n'
         f"title: {_escape(row.title)}\n"
         f"summary: {_escape(row.summary or '-')}\n"
-        f"<body>\n{_escape(body)}\n</body>\n"
+        f"<body>\n{_escape(text.body or '-')}\n</body>\n"
+        f"{attachment}"
         "</disclosure>"
     )
 
@@ -248,6 +275,9 @@ def catalyst_of(row: NewsItemRow, detail: KapDetailRow | None) -> KapCatalyst:
     return KapCatalyst(detail.catalyst_type, detail.impact_summary)  # type: ignore[arg-type]
 
 
+Symbols = Callable[[], Awaitable[list[Symbol]]]
+
+
 class KapDetailService:
     def __init__(
         self,
@@ -256,7 +286,8 @@ class KapDetailService:
         llm: StructuredLLM | None,
         settings: Settings,
         *,
-        followed: Callable[[], Awaitable[list[Symbol]]],
+        followed: Symbols,
+        universe: Symbols,
         clock: Callable[[], datetime],
     ) -> None:
         self._repo = repo
@@ -265,24 +296,42 @@ class KapDetailService:
         self._llm = llm if settings.kap_detail_enabled else None
         self._settings = settings
         self._followed = followed
+        self._universe = universe
         self._clock = clock
         self._prompt = load_prompt(PROMPT_VERSION)
         self._lock = asyncio.Lock()  # no page or extraction twice
 
     async def run(self) -> int:
-        """Scheduler job: disclosures of every followed or held BIST stock."""
-        symbols = [s.canonical for s in await self._followed() if s.market is Market.BIST]
+        """Scheduler job: disclosures of every followed or held BIST stock, then the most important
+        ones of the radar universe."""
         since = self._clock() - timedelta(days=self._settings.kap_detail_lookback_days)
-        done = await self._process(symbols, since, self._settings.kap_detail_max_per_run)
+        limit = await self._page_allowance()
+        followed = _bist(await self._followed())
+        done, tried = await self._process(followed, since, limit)
+        if self._settings.kap_detail_radar_universe and tried < limit:
+            known = set(followed)
+            others = [s for s in _bist(await self._universe()) if s not in known]
+            more, _ = await self._process(others, since, limit - tried, material=True)
+            done += more
         if done:
             log.info("kap_details_extracted", count=done)
         return done
+
+    async def _page_allowance(self) -> int:
+        """Pages this run may request."""
+        s, now = self._settings, self._clock()
+        hour, _ = await self._repo.detail_requests(now - timedelta(hours=1))
+        day, _ = await self._repo.detail_requests(now - timedelta(days=1))
+        left = min(s.kap_detail_max_per_hour - hour, s.kap_detail_max_per_day - day)
+        return max(0, min(s.kap_detail_max_per_run, left))
 
     async def ensure(self, symbol: Symbol, *, since: datetime) -> int:
         """Before an analysis: the newest disclosures of one stock."""
         if symbol.market is not Market.BIST:
             return 0
-        return await self._process([symbol.canonical], since, self._settings.kap_detail_on_demand)
+        limit = self._settings.kap_detail_on_demand
+        done, _ = await self._process([symbol.canonical], since, limit)
+        return done
 
     async def extracted(self, rows: Collection[NewsItemRow]) -> dict[str, KapCatalyst]:
         """Catalysts whose text has been read (by news id)."""
@@ -305,54 +354,108 @@ class KapDetailService:
         since = self._clock() - timedelta(days=self._settings.kap_detail_lookback_days)
         return await self._repo.latest_impacts(symbols, since=since, max_mentions=max_mentions)
 
-    async def _process(self, symbols: list[str], since: datetime, limit: int) -> int:
+    async def _process(
+        self,
+        symbols: list[str],
+        since: datetime,
+        limit: int,
+        *,
+        material: bool = False,
+    ) -> tuple[int, int]:
+        """(catalysts extracted, disclosures tried: the limit when KAP or the LLM is down)"""
         if self._llm is None or not symbols or limit <= 0:
-            return 0
-        done = 0
+            return 0, 0
+        done = tried = 0
+        stopped = False
         async with self._lock:
             pending = await self._repo.pending_details(
                 symbols,
                 since=since,
                 max_attempts=self._settings.kap_detail_max_attempts,
                 limit=limit * 5,  # notices without content are filtered below
+                material=material,
             )
-            wanted = [(row, body) for row, body in pending if relevant(row)][:limit]
+            wanted = [p for p in pending if relevant(p[0])][:limit]
             for i in range(0, len(wanted), BATCH_SIZE):
                 batch = []
-                for row, stored in wanted[i : i + BATCH_SIZE]:
+                for row, detail in wanted[i : i + BATCH_SIZE]:
+                    tried += 1
                     try:
-                        body = stored or await self._fetch(row)
+                        text = _known(detail) or await self._fetch(row)
                     except AppError as exc:  # KAP is down or asks for a pause: the next run retries
                         log.warning("kap_page_failed", news_id=row.id, error=exc.message)
                         await self._repo.detail_failed(row.id, exc.message)
-                        wanted = []
+                        stopped = True
                         break
-                    if body:
-                        batch.append((row, body))
+                    if text:
+                        batch.append((row, text))
                 if batch:
                     try:
                         done += await self._extract(self._llm, batch)
                     except LLMError as exc:
                         log.warning("kap_extract_failed", error=exc.message, reason=exc.reason)
                         if exc.reason in ("auth", "unavailable"):
-                            break  # nothing wrong with the disclosures: not an attempt
-                        for row, _ in batch:
-                            await self._repo.detail_failed(row.id, exc.message)
-                if not wanted:
+                            stopped = True  # nothing wrong with the disclosures: not an attempt
+                        else:
+                            for row, _ in batch:
+                                await self._repo.detail_failed(row.id, exc.message)
+                if stopped:
                     break
-        return done
+        return done, limit if stopped else tried
 
-    async def _fetch(self, row: NewsItemRow) -> str | None:
+    async def _fetch(self, row: NewsItemRow) -> DisclosureText | None:
         html = await self._kap.fetch_page(row.external_id or "")
         body = await asyncio.to_thread(parse_body, html) if html else None
-        if body is None:
+        values: dict[str, object] = {"body": body, "fetched_at": self._clock(), "error": None}
+        attachment = None
+        if html and wants_attachment(row, body) and (url := attachment_link(html)):
+            status, attachment = await self._attachment(url)
+            values["attachment_url"] = url
+            values["attachment_status"] = status
+            values["attachment_text"] = attachment
+            if status != "quota":
+                values["attachment_at"] = self._clock()
+        await self._repo.save_detail(row.id, **values)
+        if body is None and attachment is None:
             await self._repo.detail_failed(row.id, "page not found" if html is None else "no body")
             return None
-        await self._repo.save_detail(row.id, body=body, fetched_at=self._clock(), error=None)
-        return body
+        return DisclosureText(body, attachment)
 
-    async def _extract(self, llm: StructuredLLM, batch: Sequence[tuple[NewsItemRow, str]]) -> int:
-        sources = {row.id: render(row, body) for row, body in batch}
+    async def _attachment(self, url: str) -> tuple[str, str | None]:
+        """(status, text). A file that cannot be had or read leaves the text of the page."""
+        s, now = self._settings, self._clock()
+        if not s.kap_attachment_enabled:
+            return "quota", None
+        _, hour = await self._repo.detail_requests(now - timedelta(hours=1))
+        _, day = await self._repo.detail_requests(now - timedelta(days=1))
+        if hour >= s.kap_attachment_max_per_hour or day >= s.kap_attachment_max_per_day:
+            return "quota", None
+        try:
+            content = await self._kap.fetch_attachment(
+                url,
+                max_bytes=s.kap_attachment_max_bytes,
+                timeout_seconds=s.kap_attachment_timeout_seconds,
+            )
+        except AttachmentTooLargeError:
+            return "too_large", None
+        except AppError:
+            return "failed", None
+        if content is None:
+            return "failed", None
+        try:
+            text = await asyncio.wait_for(
+                asyncio.to_thread(pdf_text, content, max_pages=s.kap_attachment_max_pages),
+                timeout=s.kap_attachment_timeout_seconds,
+            )
+        except TimeoutError:
+            log.warning("kap_attachment_slow", url=url, size=len(content))
+            return "failed", None
+        return ("read", text) if text else ("no_text", None)
+
+    async def _extract(
+        self, llm: StructuredLLM, batch: Sequence[tuple[NewsItemRow, DisclosureText]]
+    ) -> int:
+        sources = {row.id: render(row, text) for row, text in batch}
         result = await llm.parse(
             model=self._settings.llm_model_sentiment,
             system=self._prompt.text,
@@ -384,3 +487,14 @@ class KapDetailService:
         for news_id in sources.keys() - done:
             await self._repo.detail_failed(news_id, "missing from LLM output")
         return len(done)
+
+
+def _bist(symbols: Sequence[Symbol]) -> list[str]:
+    return list(dict.fromkeys(s.canonical for s in symbols if s.market is Market.BIST))
+
+
+def _known(detail: KapDetailRow | None) -> DisclosureText | None:
+    """Text stored by an earlier run whose extraction failed."""
+    if detail is None or not (detail.body or detail.attachment_text):
+        return None
+    return DisclosureText(detail.body, detail.attachment_text)

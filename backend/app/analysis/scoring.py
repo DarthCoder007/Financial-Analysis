@@ -19,6 +19,10 @@ C by valuation (app/analysis/factors.py, app/regime/rules.py, app/analysis/inval
 version rule). The scenario parameters are unchanged: in the backtest the new layers add no skill
 (log-loss and rank IC are marginally worse than v2, ADR 0011). They are context, so every one of
 them is capped and probabilities stay close to v2.
+
+v4 (2026-11-25): S counts stories instead of items (app/news/stories.py): copies and follow-ups of
+one event weigh as much as its heaviest item. T, C and the scenario parameters are unchanged. The
+backtest has no news history, so this is not measured (ADR 0015).
 """
 
 import math
@@ -29,7 +33,9 @@ from typing import Literal
 
 import pandas as pd
 
-SCORING_VERSION = "composite.v3"
+from app.news.stories import IMPORTANCE_WEIGHT, Story
+
+SCORING_VERSION = "composite.v4"
 
 ScenarioKind = Literal["bullish", "base", "bearish"]
 SCENARIOS: tuple[ScenarioKind, ...] = ("bullish", "base", "bearish")
@@ -45,7 +51,6 @@ VOL_HIGH, VOL_LOW = 1.30, 0.75  # ATR% vs its own median over VOL_LOOKBACK bars
 VOL_LOOKBACK = 120
 
 # ── sentiment ────────────────────────────────────────────
-IMPORTANCE_WEIGHT = {"low": 0.5, "medium": 1.0, "high": 1.5}
 SENTIMENT_SHRINK_K = 1.5  # S_eff = S * n_eff / (n_eff + K)
 
 # Extra uncertainty while the benchmark index is in the bear_volatile regime.
@@ -197,6 +202,25 @@ class SentimentAggregate:
     effective_n: float
     material_count: int
     drivers: tuple[str, ...]  # item ids, strongest absolute contribution first
+
+
+def story_items(stories: Iterable[Story]) -> list[ScoredItem]:
+    """One item per story: its mean score with the weight of its heaviest item, as recent as its
+    latest one."""
+    found = []
+    for story in stories:
+        heaviest = min(story.items, key=lambda i: (-i.weight, i.published_at, i.id))
+        found.append(
+            ScoredItem(
+                id=story.lead.id,
+                published_at=story.updated_at,
+                score=story.score,
+                confidence=heaviest.confidence,
+                importance=heaviest.importance,
+                material=True,
+            )
+        )
+    return found
 
 
 def aggregate_sentiment(

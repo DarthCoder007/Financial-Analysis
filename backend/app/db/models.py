@@ -85,6 +85,12 @@ class KapDetailRow(Base):
         String(64), ForeignKey("news_items.id", ondelete="CASCADE"), primary_key=True
     )
     body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # PDF attachment: "read", "no_text" (scanned or broken), "too_large", "failed" or "quota".
+    # Any value means that the file is not requested again.
+    attachment_url: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    attachment_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    attachment_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attachment_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     catalyst_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -259,6 +265,23 @@ class MorningDigestRow(Base):
     llm_model: Mapped[str | None] = mapped_column(String(64), nullable=True)  # None = template
     prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+
+
+class MacroDigestRow(Base):
+    """Macro agenda of one day (Europe/Istanbul); rewritten when a session closes or a decision is
+    reported."""
+
+    __tablename__ = "macro_digests"
+
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    facts: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    headlines: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    bullets: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    fingerprint: Mapped[str] = mapped_column(String(64))  # inputs the bullets were written from
+    llm_calls: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    llm_model: Mapped[str | None] = mapped_column(String(64), nullable=True)  # None = template
+    prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
 class AnalysisReportRow(Base):
