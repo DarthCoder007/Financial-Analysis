@@ -2,7 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AnalysisReport, MacroInfo, MarketRegime, NewsFlowInfo, ReportCatalyst } from '@/api/client';
-import { money, nf, period, relativeTime, shortDate, signed } from '@/lib/format';
+import { calendarDay, money, nf, period, relativeTime, shortDate, signed } from '@/lib/format';
 import {
   ALIGNMENT_WORD,
   CATALYST_WORD,
@@ -112,7 +112,7 @@ export function FactorRows({ report }: { report: AnalysisReport }) {
         <FactorRow
           label="Göreceli güç (5 / 20 gün)"
           value={`${points(rs.alpha_5d)} / ${points(rs.alpha_20d)} puan`}
-          note={`${rs.benchmark_name} karşısında · teknik skora etkisi ${signed(rs.effect, 2)}`}
+          note={`${rs.benchmark_name} karşısında · ${calendarDay(rs.as_of.slice(0, 10))} kapanışı · teknik skora etkisi ${signed(rs.effect, 2)}`}
         />
       ) : null}
       {volume ? (

@@ -631,7 +631,7 @@ export interface components {
              */
             mode: "llm" | "fallback";
             /** Fallback Reason */
-            fallback_reason: ("no_api_key" | "llm_disabled" | "llm_error" | "refusal" | "guard_rejected") | null;
+            fallback_reason: ("no_api_key" | "llm_disabled" | "llm_error" | "refusal" | "guard_rejected" | "budget_exhausted") | null;
             model: components["schemas"]["ModelInfo"];
             provenance: components["schemas"]["DataProvenance"];
             /** Disclaimer */
@@ -1311,6 +1311,8 @@ export interface components {
             scheduler_running: boolean;
             /** News Sources */
             news_sources: components["schemas"]["NewsSourceStatus"][];
+            /** @description null when the counter cannot be read. */
+            llm_budget?: components["schemas"]["LLMBudgetStatus"] | null;
         };
         /**
          * Horizon
@@ -1467,6 +1469,36 @@ export interface components {
              * @description Nearest first.
              */
             resistance: number[];
+        };
+        /**
+         * LLMBudgetStatus
+         * @description Use of the daily LLM budget; when it is used up, texts come from templates.
+         */
+        LLMBudgetStatus: {
+            /**
+             * Date
+             * Format: date
+             * @description Calendar day in Türkiye.
+             */
+            date: string;
+            /**
+             * Used Usd
+             * @description Estimated from the billed tokens and list prices.
+             */
+            used_usd: number;
+            /** Limit Usd */
+            limit_usd: number;
+            /** Calls */
+            calls: number;
+            /** Max Calls */
+            max_calls: number;
+            /** Budget Exhausted */
+            budget_exhausted: boolean;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
         };
         /**
          * Lang
@@ -1628,6 +1660,11 @@ export interface components {
             facts: string[];
             /** Headlines */
             headlines: components["schemas"]["MacroHeadlineInfo"][];
+            /**
+             * Index Session
+             * @description Session the moves of the market's own index end on.
+             */
+            index_session?: string | null;
             /**
              * Mode
              * @enum {string}

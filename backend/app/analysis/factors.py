@@ -5,7 +5,7 @@
   volume              last completed session against the 20 session average: at least 1.5 times in
                       the direction of the score strengthens it, a thin session weakens it
   regime              in a bear_volatile market only half of an oversold signal counts and a
-                      positive composite score shrinks
+                      positive composite score that rests on one shrinks
   alignment           a positive composite score shrinks in a rise against the weekly trend
   valuation           published P/E and P/B, a small term of the composite score
 
@@ -41,7 +41,6 @@ VOLUME_BOOST, VOLUME_CUT = 1.10, 0.90  # factor on the technical score
 
 # ── regime ───────────────────────────────────────────────
 REVERSAL_DAMPING = 0.5
-BEAR_DAMPING = 0.75  # positive composite score in a bear_volatile market
 
 # ── weekly / daily alignment ─────────────────────────────
 COUNTER_TREND_DAMPING = 0.5  # positive composite score of a counter_trend_bounce
@@ -186,8 +185,8 @@ def bullish_factor(
     """Applied to a positive composite score, the strongest protection only (they overlap). Never
     above 1: no alignment or structure has earned more weight in the backtest."""
     factor = 1.0
-    if regime == "bear_volatile":
-        factor = REVERSAL_DAMPING if adjusted.reversal else BEAR_DAMPING
+    if regime == "bear_volatile" and adjusted.reversal:
+        factor = REVERSAL_DAMPING
     if alignment == "counter_trend_bounce":
         factor = min(factor, COUNTER_TREND_DAMPING)
     return factor

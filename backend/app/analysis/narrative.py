@@ -20,7 +20,7 @@ from app.llm.templates import load_prompt
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "analysis.v4"
+PROMPT_VERSION = "analysis.v5"
 
 
 class NarrativeOut(BaseModel):

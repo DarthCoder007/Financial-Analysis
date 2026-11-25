@@ -97,7 +97,8 @@ class DigestService:
         wanted = {s for symbols in groups for s in symbols} | set(BENCHMARKS)
         closes, failed = await self._closes(wanted, night)
         written = 0
-        llm_calls = self._settings.digest_llm_max_per_run if self._llm else 0
+        usable = self._llm is not None and await self._llm.available()
+        llm_calls = self._settings.digest_llm_max_per_run if usable else 0
         for symbols, devices in sorted(groups.items(), key=lambda g: -len(g[1])):
             if failed & {*symbols, *BENCHMARKS} and may_wait(self._clock()):
                 continue  # the next run tries again
@@ -112,7 +113,7 @@ class DigestService:
                         bullets, model = result
                 except LLMError as exc:
                     log.warning("digest_llm_failed", reason=exc.reason, error=exc.message)
-                    if exc.reason in ("auth", "unavailable"):
+                    if exc.outage:
                         llm_calls = 0
             await self._repo.save([self._row(d, night, facts, bullets, model) for d in devices])
             written += len(devices)

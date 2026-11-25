@@ -105,6 +105,7 @@ export const FALLBACK_REASON: Record<string, string> = {
   no_api_key: 'API anahtarı yok',
   llm_disabled: 'LLM kapalı',
   llm_error: 'LLM geçici hatası',
+  budget_exhausted: 'günlük yapay zekâ bütçesi doldu',
   refusal: 'model yanıtı reddetti',
   guard_rejected: 'metin denetimden geçmedi',
 };

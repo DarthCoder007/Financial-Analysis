@@ -362,9 +362,11 @@ class KapDetailService:
         *,
         material: bool = False,
     ) -> tuple[int, int]:
-        """(catalysts extracted, disclosures tried: the limit when KAP or the LLM is down)"""
+        """(catalysts extracted, disclosures tried: the limit when KAP or the LLM cannot be used)"""
         if self._llm is None or not symbols or limit <= 0:
             return 0, 0
+        if not await self._llm.available():  # the pages can wait as well
+            return 0, limit
         done = tried = 0
         stopped = False
         async with self._lock:
@@ -394,7 +396,7 @@ class KapDetailService:
                         done += await self._extract(self._llm, batch)
                     except LLMError as exc:
                         log.warning("kap_extract_failed", error=exc.message, reason=exc.reason)
-                        if exc.reason in ("auth", "unavailable"):
+                        if exc.outage:
                             stopped = True  # nothing wrong with the disclosures: not an attempt
                         else:
                             for row, _ in batch:

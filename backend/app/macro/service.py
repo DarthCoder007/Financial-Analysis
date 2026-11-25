@@ -8,7 +8,7 @@ day at most. Nothing in here raises: without data reports simply have no macro c
 import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import structlog
@@ -112,7 +112,11 @@ class MacroService:
             day = now.astimezone(TZ_TR).date()
             row = await self._store.get(day)
             calls = row.llm_calls if row else 0
-            may_write = self._llm is not None and calls < self._settings.macro_llm_max_per_day
+            may_write = (
+                self._llm is not None
+                and calls < self._settings.macro_llm_max_per_day
+                and await self._llm.available()
+            )
             same = row is not None and row.fingerprint == key
             if row is not None and same and (row.llm_model is not None or not may_write):
                 await self._store.touch(day, now)
@@ -126,6 +130,8 @@ class MacroService:
                         self._llm, self._settings, facts, headlines
                     )
                 except LLMError as exc:
+                    if exc.reason == "budget":
+                        calls -= 1  # no call was made
                     log.warning("macro_text_failed", error=exc.message, reason=exc.reason)
             shown = []
             for section in _SECTIONS:
@@ -197,6 +203,14 @@ def _stored(h: MacroHeadline) -> dict[str, Any]:
     return {**asdict(h), "published_at": h.published_at.isoformat(), "section": h.section}
 
 
+def _index_session(row: MacroDigestRow, key: str) -> date | None:
+    """None for rows written before facts carried their session."""
+    for f in row.facts:
+        if f["key"] == key and (session := f.get("session")):
+            return date.fromisoformat(session)
+    return None
+
+
 def _info(row: MacroDigestRow, sections: Sequence[str]) -> MacroInfo | None:
     bullets = [
         MacroBullet(section=b["section"], text=b["text"])
@@ -217,5 +231,6 @@ def _info(row: MacroDigestRow, sections: Sequence[str]) -> MacroInfo | None:
             for h in row.headlines
             if h["section"] in sections
         ],
+        index_session=_index_session(row, "bist100" if "tr" in sections else "sp500"),
         mode="llm" if row.llm_model else "template",
     )

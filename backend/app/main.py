@@ -28,6 +28,7 @@ from app.digest.repository import DigestRepository
 from app.digest.service import DigestService
 from app.domain.symbols import Symbol, parse_symbol
 from app.domain.us_names import US_NAMES
+from app.llm.budget import BudgetedLLM, LLMBudget
 from app.llm.client import StructuredLLM, build_llm
 from app.macro.repository import MacroRepository
 from app.macro.service import MacroService
@@ -139,7 +140,15 @@ def create_app(
     for raw in settings.tracked_symbol_list:
         news_service.track(parse_symbol(raw))
 
+    llm_budget = LLMBudget(
+        sessionmaker,
+        limit_usd=settings.llm_daily_budget_usd,
+        max_calls=settings.llm_daily_max_calls,
+        clock=clock,
+    )
     llm_client = build_llm(settings) if llm == "auto" else llm
+    if llm_client is not None:
+        llm_client = BudgetedLLM(llm_client, llm_budget)
 
     def company_name(symbol: str) -> str | None:
         if symbol.startswith("BIST:"):
@@ -346,6 +355,7 @@ def create_app(
     )
     app.state.fund_benchmark_service = FundBenchmarkService(price_service, tcmb)
     app.state.news_repository = news_repo
+    app.state.llm_budget = llm_budget
     app.state.news_service = news_service
     app.state.sentiment_service = sentiment_service
     app.state.regime_service = regime_service

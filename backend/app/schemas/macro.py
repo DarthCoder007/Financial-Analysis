@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import Field
@@ -29,4 +29,7 @@ class MacroInfo(StrictModel):
     bullets: list[MacroBullet] = Field(max_length=2)
     facts: list[str] = Field(description="Index moves and USD/TRY, computed by code.")
     headlines: list[MacroHeadlineInfo]
+    index_session: date | None = Field(
+        default=None, description="Session the moves of the market's own index end on."
+    )
     mode: Literal["llm", "template"]

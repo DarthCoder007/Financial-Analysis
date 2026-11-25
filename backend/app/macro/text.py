@@ -3,6 +3,7 @@ is replaced by its template."""
 
 import re
 from collections.abc import Sequence
+from datetime import date
 
 import structlog
 from pydantic import BaseModel
@@ -16,7 +17,7 @@ from app.news.normalize import fold
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "macro.v1"
+PROMPT_VERSION = "macro.v2"
 MAX_CHARS = 280
 MAX_SENTENCES = 2
 _UP = re.compile(r"\b(yuksel|art|kazan|pozitif|yukari|deger kazan)\w*")
@@ -86,7 +87,19 @@ def problems(
         found.append("cümle sayısı")
     if "http" in bullet or "<" in bullet:
         found.append("bağlantı veya etiket")
-    return found + _wrong_moves(bullet, text, facts)
+    return found + _wrong_moves(bullet, text, facts) + _undated(bullet, text, facts)
+
+
+def _undated(bullet: str, text: str, facts: Sequence[MacroFact]) -> list[str]:
+    """A percentage of an index comes with its session: the report next to it can end on another."""
+    shown = {p.replace(" ", "") for p in _PERCENT.findall(bullet)}
+    for f in facts:
+        if f.session is None or not _named(text, _FACT_NAMES[f.key]):
+            continue
+        day = f"{date.fromisoformat(f.session):%d.%m.%Y}"
+        if day not in bullet and shown & set(_PERCENT.findall(f.text)):
+            return [f"seans tarihi yok: {day}"]
+    return []
 
 
 def _wrong_moves(bullet: str, text: str, facts: Sequence[MacroFact]) -> list[str]:

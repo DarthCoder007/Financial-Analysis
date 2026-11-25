@@ -1,4 +1,4 @@
-"""composite.v5 in the API: weekly/daily alignment, chart structures, the running session and what
+"""composite.v5.1 in the API: weekly/daily alignment, chart structures, the running session and what
 the narrative sees of them."""
 
 import json

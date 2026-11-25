@@ -95,6 +95,7 @@ class MacroFact:
     text: str
     percent: str | None = None  # as written in the text
     sign: int = 0  # direction of that percentage
+    session: str | None = None  # ISO date the moves of an index end on
 
 
 def _moved(ratio: float, decimals: int = 1) -> str:
@@ -118,9 +119,11 @@ def index_fact(section: Section, key: str, name: str, closes: pd.Series) -> Macr
     week = last / float(closes.iloc[-6]) - 1
     as_of: datetime = closes.index[-1].to_pydatetime()
     text = (
-        f"{name} {as_of:%d.%m.%Y} seansında {_moved(day)}; son 5 işlem gününde ise {_moved(week)}."
+        f"{name} {as_of:%d.%m.%Y} seansında {_moved(day)}; bu kapanışa göre son 5 işlem gününde "
+        f"ise {_moved(week)}."
     )
-    return MacroFact(section, key, text, fpct(day) if _sign(day) else None, _sign(day))
+    percent = fpct(day) if _sign(day) else None
+    return MacroFact(section, key, text, percent, _sign(day), as_of.date().isoformat())
 
 
 def fx_fact(rate: float, day: date, previous: float | None) -> MacroFact:

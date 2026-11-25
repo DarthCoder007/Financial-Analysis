@@ -1,3 +1,4 @@
+import datetime as dt
 from datetime import datetime
 from typing import Literal
 
@@ -26,6 +27,18 @@ class NewsSourceStatus(StrictModel):
     )
 
 
+class LLMBudgetStatus(StrictModel):
+    """Use of the daily LLM budget; when it is used up, texts come from templates."""
+
+    date: dt.date = Field(description="Calendar day in Türkiye.")
+    used_usd: float = Field(description="Estimated from the billed tokens and list prices.")
+    limit_usd: float
+    calls: int
+    max_calls: int
+    budget_exhausted: bool
+    resets_at: datetime
+
+
 class HealthResponse(StrictModel):
     status: Literal["ok", "degraded"]
     app: str
@@ -35,6 +48,9 @@ class HealthResponse(StrictModel):
     providers: list[ProviderStatus]
     scheduler_running: bool
     news_sources: list[NewsSourceStatus]
+    llm_budget: LLMBudgetStatus | None = Field(
+        default=None, description="null when the counter cannot be read."
+    )
 
 
 class Disclaimer(StrictModel):

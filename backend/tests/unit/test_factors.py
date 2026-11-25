@@ -23,9 +23,11 @@ from app.analysis.factors import (
 from app.analysis.facts import (
     market_risk,
     regime_line,
+    session_note,
     strength_lines,
     valuation_line,
     volume_line,
+    with_note,
 )
 from app.analysis.invalidation import invalidation
 from app.analysis.scoring import (
@@ -226,7 +228,7 @@ def test_oversold_signals_count_less_in_a_bear_market() -> None:
     assert bullish_factor(calm, "sideways") == 1.0
     # Overbought readings and trend-following scores are not touched.
     assert adjusted(tech(0.4, reversion=-0.8), regime="bear_volatile").score == 0.4
-    assert bullish_factor(adjusted(tech(0.4)), "bear_volatile") == 0.75
+    assert bullish_factor(adjusted(tech(0.4)), "bear_volatile") == 1.0  # only the reversal
 
     cautious = composite(bear.score, 0.5, bullish_factor=0.5)
     assert 0 < cautious < composite(calm.score, 0.5)
@@ -363,6 +365,19 @@ def test_fact_lines_carry_every_number_the_guard_has_to_know() -> None:
     assert "teyitli" in volume_line(volume(1.82), 0.4)
     assert "zayıf" in volume_line(volume(0.5), 0.4)
     assert "anlamlı değil" in valuation_line(v)
+
+
+def test_parts_of_a_report_that_end_on_different_sessions_say_so() -> None:
+    rs = RelativeStrength(datetime(2026, 11, 23, tzinfo=UTC), -0.03, 0.2, -0.062, 0.0, 0.5)
+    assert strength_lines(rs, "BIST 100")[0].startswith("23.11.2026 kapanışına göre son 5 işlem")
+    note = session_note(rs, "BIST 100", date(2026, 11, 24))
+    assert note is not None
+    assert "BIST 100 ile kıyası 23.11.2026, piyasa geneli bölümü 24.11.2026 kapanışına" in note
+    assert session_note(rs, "BIST 100", date(2026, 11, 23)) is None
+    assert session_note(rs, "BIST 100", None) is None
+    assert session_note(None, "", date(2026, 11, 24)) is None
+    assert with_note(["a"] * 6, note) == [*["a"] * 5, note]
+    assert with_note(["a", "b"], None) == ["a", "b"]
 
 
 def test_only_a_bear_market_adds_a_risk() -> None:

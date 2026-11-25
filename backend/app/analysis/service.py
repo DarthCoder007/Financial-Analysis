@@ -28,9 +28,11 @@ from app.analysis.facts import (
     build_facts,
     fdate,
     sentiment_label,
+    session_note,
     structure_line,
     template_narrative,
     with_market_risk,
+    with_note,
 )
 from app.analysis.invalidation import invalidation
 from app.analysis.narrative import (
@@ -103,6 +105,8 @@ from app.services.price_service import PriceService, price_decimals, provenance
 log = structlog.get_logger(__name__)
 
 FallbackReason = str  # Literal values documented on AnalysisReport.fallback_reason
+_FALLBACK = {"refusal": "refusal", "budget": "budget_exhausted"}  # by LLMError.reason
+_TRANSIENT = ("llm_error", "refusal", "guard_rejected", "budget_exhausted")
 MAX_HEADLINES = 10
 MAX_CATALYSTS = 3
 CATALYST_TR = {
@@ -240,7 +244,7 @@ class AnalysisService:
         return (await self.current_reports([symbol.canonical], horizon)).get(symbol.canonical)
 
     async def _store(self, report: AnalysisReport) -> None:
-        transient = report.fallback_reason in ("llm_error", "refusal", "guard_rejected")
+        transient = report.fallback_reason in _TRANSIENT
         ttl = (
             self._settings.analysis_fallback_cache_ttl_seconds
             if transient
@@ -390,6 +394,11 @@ class AnalysisService:
             macro=macro,
         )
 
+        note = session_note(
+            market.strength,
+            market.benchmark.name if market.benchmark else "",
+            macro.index_session if macro else None,
+        )
         snap_out = {
             k: (None if v is None else round(v, INDICATOR_DECIMALS)) for k, v in snap.items()
         }
@@ -465,7 +474,7 @@ class AnalysisService:
             invalidation_level=stop.level if stop else None,
             invalidation_condition=stop.condition if stop else None,
             summary=narrative.summary,
-            rationale=narrative.rationale,
+            rationale=with_note(narrative.rationale, note),
             risks=with_market_risk(narrative.risks, inputs),
             mode="fallback" if reason else "llm",
             fallback_reason=reason,
@@ -597,7 +606,7 @@ class AnalysisService:
             result = await write_narrative(self._llm, self._settings, context)
         except LLMError as exc:
             log.warning("analysis_llm_failed", symbol=symbol.canonical, error=exc.message)
-            return template(), None, None, ("refusal" if exc.reason == "refusal" else "llm_error")
+            return template(), None, None, _FALLBACK.get(exc.reason, "llm_error")
         except GuardRejectedError as exc:
             log.warning(
                 "analysis_guard_rejected", symbol=symbol.canonical, problems=exc.problems[:10]

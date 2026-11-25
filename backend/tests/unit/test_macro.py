@@ -78,9 +78,10 @@ def test_index_sentence() -> None:
     fact = index_fact("tr", "bist100", "BIST 100", closes(100, 101, 102, 103, 104, 102.96))
     assert fact is not None
     assert fact.text == (
-        "BIST 100 23.11.2026 seansında %1,0 geriledi; son 5 işlem gününde ise %3,0 yükseldi."
+        "BIST 100 23.11.2026 seansında %1,0 geriledi; bu kapanışa göre son 5 işlem gününde "
+        "ise %3,0 yükseldi."
     )
-    assert (fact.percent, fact.sign) == ("%1,0", -1)
+    assert (fact.percent, fact.sign, fact.session) == ("%1,0", -1, "2026-11-23")
     flat = index_fact("us", "sp500", "S&P 500", closes(*[100.0] * 6))
     assert flat is not None
     assert "yatay kaldı" in flat.text
@@ -111,9 +112,13 @@ HEADLINES = [
 
 def test_good_bullets_pass() -> None:
     for section, bullet in (
-        ("tr", "TCMB'nin politika faizini yüzde 36'ya indirmesi gündemde. BIST 100 %1,0 geriledi."),
+        (
+            "tr",
+            "TCMB'nin politika faizini yüzde 36'ya indirmesi gündemde. "
+            "BIST 100 23.11.2026 seansında %1,0 geriledi.",
+        ),
         ("tr", "Yıllık enflasyon yüzde 31 olarak açıklandı; USD/TRY 50,49 TL seviyesinde."),
-        ("us", "S&P 500 son seansta %0,3 yükseldi; Fed faizi sabit tuttu."),
+        ("us", "S&P 500 23.11.2026 seansında %0,3 yükseldi; Fed faizi sabit tuttu."),
     ):
         assert problems(bullet, section, FACTS, HEADLINES) == [], bullet  # type: ignore[arg-type]
 
@@ -124,13 +129,15 @@ def test_good_bullets_pass() -> None:
         ("tr", "TCMB politika faizini yüzde 35'e indirdi."),  # invented
         ("tr", "Enflasyon yüzde 36 olarak açıklandı."),  # the number of another headline
         ("tr", "Dolar %1,0 geriledi."),  # the percentage of the index
-        ("tr", "BIST 100 %1,0 yükseldi."),  # direction
-        ("tr", "S&P 500 %0,3 yükseldi."),  # the other section
-        ("us", "BIST 100 %1,0 geriledi."),
+        ("tr", "BIST 100 23.11.2026 seansında %1,0 yükseldi."),  # direction
+        ("tr", "BIST 100 %1,0 geriledi."),  # without its session
+        ("tr", "BIST 100 son 5 işlem gününde %3,0 yükseldi."),
+        ("tr", "S&P 500 23.11.2026 seansında %0,3 yükseldi."),  # the other section
+        ("us", "BIST 100 23.11.2026 seansında %1,0 geriledi."),
         ("us", "Fed faizi indirecek ve S&P 500 yükselecek."),  # prediction
-        ("us", "S&P 500 için fırsat günü: %0,3 yükseldi."),
-        ("us", "S&P 500 %0,3 yükseldi. Fed faizi sabit tuttu. Gündem sakin."),
-        ("us", "S&P 500 %0,3 yükseldi, ayrıntı: http://x.test."),
+        ("us", "S&P 500 için fırsat günü: 23.11.2026 seansında %0,3 yükseldi."),
+        ("us", "S&P 500 23.11.2026 seansında %0,3 yükseldi. Fed faizi sabit tuttu. Gündem sakin."),
+        ("us", "S&P 500 23.11.2026 seansında %0,3 yükseldi, ayrıntı: http://x.test."),
         ("us", ""),
     ],
 )

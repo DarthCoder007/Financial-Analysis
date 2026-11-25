@@ -1,0 +1,39 @@
+[Unit]
+Description=Esvex API (FastAPI)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=esvex
+Group=esvex
+WorkingDirectory=/opt/esvex/backend
+EnvironmentFile=/etc/esvex/esvex.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=HOME=/var/lib/esvex
+Environment=XDG_CACHE_HOME=/var/cache/esvex
+# Exactly one worker: the scheduler and the ledger lock live in the process.
+ExecStart=/opt/esvex/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header --no-access-log
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+StateDirectory=esvex
+StateDirectoryMode=0700
+CacheDirectory=esvex
+CacheDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

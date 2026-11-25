@@ -3139,7 +3139,8 @@
                   "llm_disabled",
                   "llm_error",
                   "refusal",
-                  "guard_rejected"
+                  "guard_rejected",
+                  "budget_exhausted"
                 ]
               },
               {
@@ -4653,6 +4654,17 @@
             },
             "type": "array",
             "title": "News Sources"
+          },
+          "llm_budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LLMBudgetStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the counter cannot be read."
           }
         },
         "additionalProperties": false,
@@ -5153,6 +5165,55 @@
         ],
         "title": "KeyLevels"
       },
+      "LLMBudgetStatus": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Calendar day in Türkiye."
+          },
+          "used_usd": {
+            "type": "number",
+            "title": "Used Usd",
+            "description": "Estimated from the billed tokens and list prices."
+          },
+          "limit_usd": {
+            "type": "number",
+            "title": "Limit Usd"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "max_calls": {
+            "type": "integer",
+            "title": "Max Calls"
+          },
+          "budget_exhausted": {
+            "type": "boolean",
+            "title": "Budget Exhausted"
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resets At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "used_usd",
+          "limit_usd",
+          "calls",
+          "max_calls",
+          "budget_exhausted",
+          "resets_at"
+        ],
+        "title": "LLMBudgetStatus",
+        "description": "Use of the daily LLM budget; when it is used up, texts come from templates."
+      },
       "Lang": {
         "type": "string",
         "enum": [
@@ -5457,6 +5518,19 @@
             },
             "type": "array",
             "title": "Headlines"
+          },
+          "index_session": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Session",
+            "description": "Session the moves of the market's own index end on."
           },
           "mode": {
             "type": "string",

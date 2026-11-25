@@ -2,6 +2,7 @@
 /backend/
 /docs/
 /backups/
+/deploy/
 /.claude/
 /.github/
 *.md

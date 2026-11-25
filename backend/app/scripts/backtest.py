@@ -255,11 +255,9 @@ def _protection_section(rows: pd.DataFrame, study: Study) -> list[str]:
     body = []
     for period, data in periods:
         bounce = data["alignment"] == "counter_trend_bounce"
-        bear = data["regime"] == "bear_volatile"
         groups = (
             ("tüm satırlar", data),
             ("tepki yükselişi, v4 skoru > 0", data[bounce & (data["v4"] > 0)]),
-            ("ayı rejimi, v4 skoru > 0", data[bear & (data["v4"] > 0)]),
         )
         for name, d in groups:
             if len(d) < MIN_GROUP:
@@ -282,17 +280,17 @@ def _protection_section(rows: pd.DataFrame, study: Study) -> list[str]:
                 ]
             )
     return [
-        "Koruyucu katsayılar (v4 → v5):",
+        "Koruyucu katsayı (v4 → v5.1):",
         "",
         _table(
             [
                 "Dönem ve alt küme",
                 "n",
                 "Yükseliş / dengeli / düşüş",
-                "Ort. yükseliş tahmini v4 / v5",
+                "Ort. yükseliş tahmini v4 / v5.1",
                 "Log-loss v4 ↓",
-                "Log-loss v5 ↓",
-                "Yön isabeti v4 / v5",
+                "Log-loss v5.1 ↓",
+                "Yön isabeti v4 / v5.1",
             ],
             body,
         ),
@@ -406,7 +404,7 @@ def _horizon_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str
                 "Dengeli",
                 "Düşüş",
                 "v1 tahmin yükseliş / düşüş",
-                "v5 tahmin yükseliş / düşüş",
+                "v5.1 tahmin yükseliş / düşüş",
             ],
             buckets,
         ),

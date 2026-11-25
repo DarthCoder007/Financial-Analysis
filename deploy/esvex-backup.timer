@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Esvex SQLite backup
+
+[Timer]
+# After the 01:15 scorecard job.
+OnCalendar=*-*-* 03:30:00 Europe/Istanbul
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,16 @@
+[Unit]
+Description=Esvex SQLite backup
+
+[Service]
+Type=oneshot
+User=esvex
+Group=esvex
+ExecStart=/bin/bash /opt/esvex/deploy/backup.sh
+StateDirectory=esvex
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateNetwork=true

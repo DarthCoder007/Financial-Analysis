@@ -273,7 +273,15 @@ class AnalysisReport(StrictModel):
     risks: list[str] = Field(min_length=1, max_length=5)
     mode: Literal["llm", "fallback"]
     fallback_reason: (
-        Literal["no_api_key", "llm_disabled", "llm_error", "refusal", "guard_rejected"] | None
+        Literal[
+            "no_api_key",
+            "llm_disabled",
+            "llm_error",
+            "refusal",
+            "guard_rejected",
+            "budget_exhausted",
+        ]
+        | None
     )
     model: ModelInfo
     provenance: DataProvenance

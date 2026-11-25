@@ -1,0 +1,17 @@
+__DOMAIN__ {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+	}
+	request_body {
+		max_size 5MB
+	}
+	# API documentation is for development only.
+	@docs path /docs /docs/* /redoc /redoc/* /openapi.json
+	respond @docs 404
+
+	# Caddy replaces X-Forwarded-For from clients, so per-address rate limits cannot be forged.
+	# No access log: it would store addresses and device ids.
+	reverse_proxy 127.0.0.1:8000
+}

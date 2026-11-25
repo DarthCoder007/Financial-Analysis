@@ -57,7 +57,7 @@ def test_layers_have_no_lookahead() -> None:
     assert (full["score"].abs() <= full["v4"].abs()).all()  # v5 only takes back
     changed_by_v5 = full[full["score"] != full["v4"]]
     bounce = changed_by_v5["alignment"] == "counter_trend_bounce"
-    assert (bounce | (changed_by_v5["regime"] == "bear_volatile")).all()
+    assert bounce.all()
     assert (changed_by_v5["v4"] > 0).all()
     assert (full["base"] == score_history(bars, warmup=300, vol_window=60)["base"]).all()
 

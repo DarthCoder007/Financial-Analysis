@@ -5,7 +5,7 @@
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 from app.analysis.chart import ChartView, SessionNote
 from app.analysis.factors import AdjustedTechnical, RelativeStrength, VolumeCheck
@@ -106,7 +106,7 @@ class FactInputs:
     invalidation_condition: str | None = None
     chart: ChartView = field(default_factory=ChartView)
     alignment_effect: float = 0.0  # on the composite score
-    regime_protection: float = 0.0  # on a positive composite score, bear_volatile only
+    regime_protection: float = 0.0  # on a positive composite score, bear_volatile reversals only
     flow_line: str | None = None  # stories of the last 72 hours
     catalyst_lines: tuple[str, ...] = ()  # extracted from KAP disclosures, third-party text
 
@@ -226,12 +226,31 @@ def regime_line(regime: Regime, benchmark: str) -> str:
 
 def strength_lines(s: RelativeStrength, benchmark: str, effect: float = 0.0) -> list[str]:
     return [
-        f"Son 5 işlem gününde varlık {_moved(s.return_5d)}, {benchmark} {_moved(s.benchmark_5d)}; "
+        f"{fdate(s.as_of)} kapanışına göre son 5 işlem gününde varlık {_moved(s.return_5d)}, "
+        f"{benchmark} {_moved(s.benchmark_5d)}; "
         f"son 20 işlem gününde varlık {_moved(s.return_20d)}, {benchmark} "
         f"{_moved(s.benchmark_20d)}.",
         f"Endekse göre fark 5 günde {fsigned(s.alpha_5d * 100, 1)} puan, 20 günde "
         f"{fsigned(s.alpha_20d * 100, 1)} puan.{_effect(effect)}",
     ]
+
+
+def session_note(
+    strength: RelativeStrength | None, benchmark: str, index_session: date | None
+) -> str | None:
+    """Two parts of one report that end on different sessions of the index. Prices of single
+    stocks can arrive a session later than the index."""
+    if strength is None or index_session is None or strength.as_of.date() == index_session:
+        return None
+    return (
+        f"Kıyas tarihleri: varlığın {benchmark} ile kıyası {fdate(strength.as_of)}, piyasa geneli "
+        f"bölümü {index_session:%d.%m.%Y} kapanışına dayanır; 5 günlük değişimler bu yüzden "
+        "farklı olabilir."
+    )
+
+
+def with_note(rationale: list[str], note: str | None) -> list[str]:
+    return [*rationale[:5], note] if note else rationale
 
 
 def volume_line(v: VolumeCheck, score: float | None, effect: float = 0.0) -> str:
@@ -356,7 +375,7 @@ def build_facts(f: FactInputs) -> Facts:
         )
     if f.regime_protection:
         out.layers.append(
-            "Zayıf piyasa rejiminde pozitif birleşik skor temkinli sayıldı."
+            "Zayıf piyasa rejiminde dönüş sinyaline dayanan pozitif birleşik skor yarım sayıldı."
             + _effect(f.regime_protection, "birleşik skora")
         )
     if f.fundamentals is not None:

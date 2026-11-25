@@ -8,11 +8,14 @@ Every call: frozen system prompt with `cache_control` (prompt caching; the promp
 turn, Pydantic-validated output via `messages.parse`.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
 import anthropic
 import structlog
+from anthropic.types.beta import BetaMessage, BetaUsage
+from anthropic.types.beta.beta_iterations_usage import BetaIterationsUsageItem
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings
@@ -25,6 +28,17 @@ Effort = Literal["low", "medium", "high"]
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TokenUsage:
+    """Billed tokens of one attempt."""
+
+    model: str
+    input: int = 0  # not cached
+    output: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+
+
 class LLMError(AppError):
     status_code = 503
     code = ErrorCode.LLM_UNAVAILABLE
@@ -33,23 +47,34 @@ class LLMError(AppError):
         self,
         message: str,
         *,
-        reason: Literal["unavailable", "refusal", "invalid_output", "auth"] = "unavailable",
+        reason: Literal[
+            "unavailable", "refusal", "invalid_output", "auth", "budget"
+        ] = "unavailable",
+        usage: Sequence[TokenUsage] | None = (),
     ) -> None:
+        """`usage`: what the failed call was billed for, None when that is not known."""
         super().__init__(message)
         self.reason = reason
+        self.usage = usage
+
+    @property
+    def outage(self) -> bool:
+        """Nothing is wrong with the request: the rest of a batch would fail as well."""
+        return self.reason in ("auth", "unavailable", "budget")
 
 
 @dataclass(frozen=True, slots=True)
 class LLMResult[T: BaseModel]:
     value: T
     model: str
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cache_read_tokens: int = 0
-    cache_write_tokens: int = 0
+    usage: tuple[TokenUsage, ...] = ()  # several after a server-side fallback
 
 
 class StructuredLLM(Protocol):
+    async def available(self) -> bool:
+        """False while every call would be refused locally (daily budget)."""
+        ...
+
     async def parse[T: BaseModel](
         self,
         *,
@@ -71,6 +96,9 @@ class AnthropicLLM:
             api_key=api_key, timeout=timeout_seconds, max_retries=max_retries
         )
 
+    async def available(self) -> bool:
+        return True
+
     async def parse[T: BaseModel](
         self,
         *,
@@ -86,7 +114,7 @@ class AnthropicLLM:
         if refusal_fallback:
             extra = {"betas": [FALLBACK_BETA], "fallbacks": "default"}
         try:
-            response = await self._client.beta.messages.parse(
+            raw = await self._client.beta.messages.with_raw_response.parse(
                 model=model,
                 max_tokens=max_tokens,
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
@@ -103,15 +131,21 @@ class AnthropicLLM:
             raise LLMError(f"LLM bad request: {exc.message}", reason="invalid_output") from None
         except anthropic.APIStatusError as exc:
             raise LLMError(f"LLM error {exc.status_code}") from None
-        except anthropic.APIConnectionError:  # includes timeouts
+        except anthropic.APITimeoutError:  # the answer may have been written and billed
+            raise LLMError("LLM timed out", usage=None) from None
+        except anthropic.APIConnectionError:
             raise LLMError("LLM unreachable") from None
-        except ValidationError as exc:
+
+        try:
+            response = await raw.parse()
+        except ValidationError as exc:  # billed like any other answer
             raise LLMError(
                 f"LLM output failed validation: {exc.error_count()} errors",
                 reason="invalid_output",
+                usage=_billed(BetaMessage.model_validate(await raw.json())),
             ) from None
 
-        usage = response.usage
+        usage, billed = response.usage, _billed(response)
         log.info(
             "llm_call",
             model=response.model,
@@ -122,20 +156,29 @@ class AnthropicLLM:
             cache_write=usage.cache_creation_input_tokens or 0,
         )
         if response.stop_reason == "refusal":
-            raise LLMError("LLM declined the request", reason="refusal")
+            raise LLMError("LLM declined the request", reason="refusal", usage=billed)
         if response.stop_reason == "max_tokens" or response.parsed_output is None:
-            raise LLMError("LLM output incomplete", reason="invalid_output")
-        return LLMResult(
-            value=response.parsed_output,
-            model=response.model,
-            input_tokens=usage.input_tokens,
-            output_tokens=usage.output_tokens,
-            cache_read_tokens=usage.cache_read_input_tokens or 0,
-            cache_write_tokens=usage.cache_creation_input_tokens or 0,
-        )
+            raise LLMError("LLM output incomplete", reason="invalid_output", usage=billed)
+        return LLMResult(value=response.parsed_output, model=response.model, usage=billed)
 
     async def aclose(self) -> None:
         await self._client.close()
+
+
+def _billed(message: BetaMessage) -> tuple[TokenUsage, ...]:
+    """Every attempt: the top level of `usage` only covers the one that answered."""
+    attempts: Sequence[BetaUsage | BetaIterationsUsageItem]
+    attempts = message.usage.iterations or [message.usage]
+    return tuple(
+        TokenUsage(
+            model=getattr(u, "model", None) or message.model,
+            input=u.input_tokens,
+            output=u.output_tokens,
+            cache_read=u.cache_read_input_tokens or 0,
+            cache_write=u.cache_creation_input_tokens or 0,
+        )
+        for u in attempts
+    )
 
 
 def build_llm(settings: Settings) -> StructuredLLM | None:

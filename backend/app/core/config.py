@@ -129,6 +129,12 @@ class Settings(BaseSettings):
     llm_model_analysis: str = "claude-sonnet-5-5"
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_daily_budget_usd: float = Field(
+        default=2.0, ge=0, description="Estimated cost per Turkish calendar day; 0 = no calls."
+    )
+    llm_daily_max_calls: int = Field(
+        default=600, ge=0, description="LLM calls per Turkish calendar day; 0 = no calls."
+    )
     sentiment_enabled: bool = True
     sentiment_batch_size: int = Field(default=12, ge=1, le=40)
     sentiment_max_items_per_run: int = Field(default=120, ge=1, le=2000)

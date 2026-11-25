@@ -7,7 +7,7 @@ from typing import cast
 from pydantic import BaseModel
 
 from app.analysis.narrative import NarrativeOut
-from app.llm.client import Effort, LLMError, LLMResult
+from app.llm.client import Effort, LLMError, LLMResult, TokenUsage
 from app.news.kap_detail import CatalystJudgement, CatalystsOut
 from app.sentiment.service import ItemJudgement, SentimentBatchOut
 
@@ -94,9 +94,13 @@ class FakeLLM:
             CatalystsOut: catalysts,
         }
         self.calls: list[tuple[str, str, str]] = []  # (output type, model, user message)
+        self.usage: tuple[TokenUsage, ...] = ()  # billed for every answer
 
     def count(self, output: type[BaseModel]) -> int:
         return sum(1 for name, _, _ in self.calls if name == output.__name__)
+
+    async def available(self) -> bool:
+        return True
 
     async def parse[T: BaseModel](
         self,
@@ -118,7 +122,7 @@ class FakeLLM:
         value = handler(user)
         if isinstance(value, Exception):
             raise value
-        return LLMResult(value=cast(T, value), model=f"fake-{model}")
+        return LLMResult(value=cast(T, value), model=f"fake-{model}", usage=self.usage)
 
     async def aclose(self) -> None:
         return None

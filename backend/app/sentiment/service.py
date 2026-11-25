@@ -186,11 +186,14 @@ class SentimentService:
                 try:
                     done = await self._score_batch(self._llm, batch)
                 except LLMError as exc:
+                    if exc.reason == "budget":  # not an attempt: scored with the next budget
+                        stats.skipped_no_llm = len(for_llm) - i
+                        break
                     await self._repo.mark_sentiment_failed([r.id for r in batch], exc.message)
                     stats.failed += len(batch)
                     stats.errors.append(exc.message)
                     log.warning("sentiment_batch_failed", error=exc.message, reason=exc.reason)
-                    if exc.reason in ("auth", "unavailable"):
+                    if exc.outage:
                         break  # don't hammer a failing/rate-limited API; retry next run
                     continue
                 stats.by_llm += done

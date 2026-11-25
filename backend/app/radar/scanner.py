@@ -214,8 +214,8 @@ class RadarScanner:
 
     # ── summaries ────────────────────────────────────────
     async def _summaries(self) -> int:
-        if self._llm is None:
-            return 0
+        if self._llm is None or not await self._llm.available():
+            return 0  # the template texts stay
         pending = await self._repo.pending_summaries(self._settings.radar_llm_max_per_run)
         written = 0
         for i in range(0, len(pending), BATCH_SIZE):
@@ -224,7 +224,7 @@ class RadarScanner:
                 result = await write_summaries(self._llm, self._settings, batch)
             except LLMError as exc:
                 log.warning("radar_summary_failed", error=exc.message, reason=exc.reason)
-                if exc.reason in ("auth", "unavailable"):
+                if exc.outage:
                     break  # retry on the next scan
                 await self._repo.save_summaries(batch, {}, "")
                 continue

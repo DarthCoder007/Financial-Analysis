@@ -1,6 +1,6 @@
 # 0016 — Weekly/daily alignment, chart structures and composite.v5
 
-Date: 2026-11-25 · Status: accepted
+Date: 2026-11-25 · Status: accepted; the `bear_volatile` factor was removed the same day (see the amendment)
 
 ## Context
 A report read single indicator values of one timeframe. It did not say that a rise runs against the weekly trend, that price and RSI
@@ -73,6 +73,26 @@ observations).
 - Pivots need three more bars: a divergence is seen late by design.
 - The narrative guard covers divergence, squeeze and bounce by name. Breakouts and level tests are covered by the prompt and by the
   number guard only.
+
+## Amendment (2026-11-25): composite.v5.1
+- The `bear_volatile` factor 0.75 is removed: the data did not support it in any subset. The factor 0.5 for a `counter_trend_bounce` stays.
+  An oversold reversal in `bear_volatile` keeps the 0.5 it has had since v3. A changed constant needs a new version, and reports written
+  with the 0.75 carry `composite.v5`; hence v5.1 instead of a silent v5.
+- Measured again (`docs/backtest/2026-11-25-composite.v5.1.md`, newer data end, so v4 differs slightly from the table above):
+
+| log-loss | v4 | v5.1 | difference (v5 in the first run) |
+| --- | --- | --- | --- |
+| short, training | 1.07819 | 1.07831 | +0.00012 (+0.00023) |
+| short, test ≥ 2022 | 1.08900 | 1.08898 | −0.00002 (−0.00003) |
+| medium, training | 1.08486 | 1.08487 | +0.00001 (+0.00027) |
+| medium, test ≥ 2020 | 1.07597 | 1.07598 | +0.00001 (+0.00008) |
+
+- v5.1 costs less than v5, but it is still **not better than v4**. Direction hits are unchanged (0.523 / 0.598 in the test periods). The
+  removal was decided on the results of the same periods, so this is no independent confirmation.
+- Sessions: prices of single stocks can arrive a session later than the index. The comparison with the index in a report now states its
+  closing date, a macro bullet with an index percentage must carry its session (guard, `macro.v2`), the narrative prompt asks for dates
+  (`analysis.v5`), and when both parts end on different sessions code adds one sentence with both dates to `rationale`
+  (`macro.index_session` is new in the API). That the model writes the date into every sentence of its own is asked for, not enforced.
 
 ## Rejected
 - Weekly bars from the provider (more quota), a repainting running week, weights for structures, upward factors for aligned trends.

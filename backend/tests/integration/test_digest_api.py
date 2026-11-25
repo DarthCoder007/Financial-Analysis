@@ -258,6 +258,14 @@ def test_late_start_catches_up(client: TestClient, clock: MutableClock, llm: Fak
     assert get(client)["date"] == "2026-11-23"
 
 
+def test_without_budget_the_template_is_written(client: TestClient, llm: FakeLLM) -> None:
+    state(client).llm_budget.max_calls = 0
+    follow(client, "NASDAQ:AAPL")
+    assert run(client) == 1
+    assert get(client)["ai_generated"] is False
+    assert llm.calls == []
+
+
 def test_price_outage_delays_the_digest(
     client: TestClient, provider: CloseProvider, clock: MutableClock
 ) -> None:

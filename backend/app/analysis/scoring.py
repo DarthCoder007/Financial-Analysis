@@ -27,6 +27,10 @@ backtest has no news history, so this is not measured (ADR 0015).
 v5 (2026-11-25): a positive C is scaled down in a rise against the weekly main trend and in a
 bear_volatile market (factors.bullish_factor). Nothing is ever scaled up: chart structures and
 the other alignments have no effect (measured in docs/backtest/ and ADR 0016).
+
+v5.1 (2026-11-25): without the bear_volatile factor 0.75 of v5, which the backtest did not support.
+Left of v5: the factor 0.5 in a rise against the weekly trend. Oversold reversals in a
+bear_volatile market keep the 0.5 they have had since v3.
 """
 
 import math
@@ -39,7 +43,7 @@ import pandas as pd
 
 from app.news.stories import IMPORTANCE_WEIGHT, Story
 
-SCORING_VERSION = "composite.v5"
+SCORING_VERSION = "composite.v5.1"
 
 ScenarioKind = Literal["bullish", "base", "bearish"]
 SCENARIOS: tuple[ScenarioKind, ...] = ("bullish", "base", "bearish")
@@ -269,7 +273,7 @@ def composite(
     bullish_factor: float = 1.0,
 ) -> float:
     """`valuation` is added (already weighted); `bullish_factor` scales a positive score down
-    (rise against the weekly trend, bear_volatile market)."""
+    (rise against the weekly trend, oversold reversal in a bear_volatile market)."""
     if technical is None or sentiment is None:
         base = technical if sentiment is None else sentiment
     else:

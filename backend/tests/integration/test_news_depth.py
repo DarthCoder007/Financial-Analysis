@@ -1,8 +1,8 @@
 """KAP attachments, 72-hour stories and the macro agenda, end to end."""
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
-from datetime import timedelta
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -47,13 +47,17 @@ MACRO_US = "ABD piyasalarında Fed faiz kararı izleniyor."
 
 class Provider(FakePriceProvider):
     down = False
+    late = False  # single stocks arrive one session after the index
 
     async def get_bars(
         self, symbol: Symbol, interval: Interval, start: Any, end: Any
     ) -> PriceFrame:
         if self.down and symbol.code in ("XU100", "SPY"):
             raise ProviderUnavailableError("down")
-        return await super().get_bars(symbol, interval, start, end)
+        frame = await super().get_bars(symbol, interval, start, end)
+        if self.late and symbol.code not in ("XU100", "SPY"):
+            return replace(frame, bars=frame.bars.iloc[:-1])
+        return frame
 
 
 @dataclass
@@ -401,6 +405,30 @@ def test_the_report_carries_the_macro_agenda(make: Callable[..., Env]) -> None:
     assert [b["section"] for b in us["bullets"]] == ["us"]
     assert not any("BIST" in f or "USD/TRY" in f for f in us["facts"])
     assert env.llm.count(MacroOut) == 1  # once for both
+
+
+def test_a_report_names_the_sessions_its_parts_end_on(make: Callable[..., Env]) -> None:
+    env = make(analysis_cache_ttl_seconds=0)
+    macro_news(env)
+    same = env.report()
+    assert not any("Kıyas tarihleri" in r for r in same["rationale"])
+    session = date.fromisoformat(same["macro"]["index_session"])
+    assert any(f"{session:%d.%m.%Y} seansında" in f for f in same["macro"]["facts"])
+    prompt = [u for name, _, u in env.llm.calls if name == "NarrativeOut"][-1]
+    assert f"{session:%d.%m.%Y} kapanışına göre son 5 işlem gününde varlık" in prompt
+
+    other = make(analysis_cache_ttl_seconds=0)
+    other.provider.late = True
+    macro_news(other)
+    body = other.report()
+    own = date.fromisoformat(body["factors"]["relative_strength"]["as_of"][:10])
+    assert own < session
+    assert body["macro"]["index_session"] == session.isoformat()
+    note = body["rationale"][-1]
+    assert note.startswith("Kıyas tarihleri")
+    assert f"{own:%d.%m.%Y}" in note
+    assert f"{session:%d.%m.%Y}" in note
+    assert other.report(AAPL)["macro"]["index_session"] is not None
 
 
 def test_the_macro_agenda_does_not_change_any_score(make: Callable[..., Env]) -> None:
