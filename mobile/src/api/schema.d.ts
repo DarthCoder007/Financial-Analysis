@@ -596,6 +596,13 @@ export interface components {
             /** @description Null for funds or without index data. */
             market_regime: components["schemas"]["MarketRegime"] | null;
             factors: components["schemas"]["ScoringFactors"];
+            /** @description Null when the price history is too short. */
+            timeframe_alignment?: components["schemas"]["TimeframeAlignmentInfo"] | null;
+            /**
+             * Chart Structures
+             * @description Most telling first.
+             */
+            chart_structures?: components["schemas"]["ChartStructureInfo"][];
             /** Catalysts */
             catalysts: components["schemas"]["ReportCatalyst"][];
             /** @description Null without financially material news in the last 72 hours. */
@@ -915,6 +922,54 @@ export interface components {
              * @default 2
              */
             std: number;
+        };
+        /**
+         * ChartStructureInfo
+         * @description A verifiable structure of the daily chart; not a forecast and not part of a score.
+         */
+        ChartStructureInfo: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bullish_divergence" | "bearish_divergence" | "bollinger_squeeze" | "squeeze_breakout_up" | "squeeze_breakout_down" | "support_retest" | "support_breakdown" | "resistance_breakout" | "resistance_rejection";
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "bullish" | "bearish" | "neutral";
+            /**
+             * Day
+             * Format: date
+             * @description Session that completed it.
+             */
+            day: string;
+            /**
+             * Since
+             * @description Older pivot of a divergence.
+             */
+            since: string | null;
+            /**
+             * Basis
+             * @description Indicators that diverge.
+             */
+            basis: ("rsi" | "macd")[];
+            /** Level */
+            level: number | null;
+            /** Level Name */
+            level_name: ("support" | "resistance" | "sma50" | "ema200") | null;
+            /**
+             * Volume Ratio
+             * @description Volume of `day` / SMA20(volume).
+             */
+            volume_ratio: number | null;
+            /** Volume Confirmed */
+            volume_confirmed: boolean;
+            /**
+             * Text
+             * @description Turkish sentence written by code.
+             */
+            text: string;
         };
         /**
          * DataProvenance
@@ -2649,6 +2704,27 @@ export interface components {
             top_drivers: components["schemas"]["SentimentDriver"][];
         };
         /**
+         * SessionNoteInfo
+         * @description The session in progress when the report was made. Context only, never part of a score.
+         */
+        SessionNoteInfo: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Vwap Distance
+             * @description last price / VWAP - 1
+             */
+            vwap_distance: number | null;
+            /**
+             * Momentum
+             * @enum {string}
+             */
+            momentum: "positive" | "negative" | "neutral";
+        };
+        /**
          * SetupStats
          * @description A signal with several setups counts in each of them.
          */
@@ -2696,6 +2772,35 @@ export interface components {
             components: components["schemas"]["TechnicalComponents"];
             key_levels: components["schemas"]["KeyLevels"];
             indicators: components["schemas"]["IndicatorSnapshot"];
+        };
+        /**
+         * TimeframeAlignmentInfo
+         * @description Weekly main trend against the daily chart (completed sessions).
+         */
+        TimeframeAlignmentInfo: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "aligned_bullish" | "aligned_bearish" | "counter_trend_bounce" | "pullback_in_uptrend" | "mixed";
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            weekly: components["schemas"]["WeeklyTrendInfo"];
+            /**
+             * Daily
+             * @enum {string}
+             */
+            daily: "up" | "down" | "sideways";
+            /**
+             * Effect
+             * @description Change of the composite score; a protective layer never raises it.
+             */
+            effect: number;
+            /** @description Null while the market is closed, for funds and without loaded minute bars. */
+            session: components["schemas"]["SessionNoteInfo"] | null;
         };
         /** Transaction */
         Transaction: {
@@ -3019,6 +3124,35 @@ export interface components {
              * Format: date-time
              */
             data_as_of: string;
+        };
+        /**
+         * WeeklyTrendInfo
+         * @description Finished weeks (Friday), built from the daily bars. Ratios.
+         */
+        WeeklyTrendInfo: {
+            /**
+             * As Of
+             * Format: date-time
+             * @description Friday of the last finished week.
+             */
+            as_of: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down" | "sideways";
+            /** Price Vs Ema20 */
+            price_vs_ema20: number;
+            /**
+             * Price Vs Sma50
+             * @description Null before 50 finished weeks.
+             */
+            price_vs_sma50: number | null;
+            /**
+             * Ema20 Slope 8W
+             * @description Change of the weekly EMA20 over eight weeks.
+             */
+            ema20_slope_8w: number;
         };
     };
     responses: never;

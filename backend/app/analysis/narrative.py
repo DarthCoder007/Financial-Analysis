@@ -15,12 +15,12 @@ from pydantic import BaseModel
 from app.analysis.facts import Narrative
 from app.core.config import Settings
 from app.llm.client import LLMError, StructuredLLM
-from app.llm.guards import allowed_numbers, check_text
+from app.llm.guards import allowed_numbers, check_text, unsupported_structures
 from app.llm.templates import load_prompt
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "analysis.v3"
+PROMPT_VERSION = "analysis.v4"
 
 
 class NarrativeOut(BaseModel):
@@ -102,7 +102,9 @@ def render_context(
     )
 
 
-def validate(out: NarrativeOut, allowed: frozenset[float]) -> tuple[Narrative, list[str]]:
+def validate(
+    out: NarrativeOut, allowed: frozenset[float], context: str
+) -> tuple[Narrative, list[str]]:
     rationale = [r.strip() for r in out.rationale if r.strip()][:6]
     risks = [r.strip() for r in out.risks if r.strip()][:5]
     problems: list[str] = []
@@ -122,6 +124,10 @@ def validate(out: NarrativeOut, allowed: frozenset[float]) -> tuple[Narrative, l
         if not text.strip():
             problems.append(f"{name} boş")
         problems += [f"{name}: {p}" for p in check_text(text, allowed)]
+        problems += [
+            f"{name}: girdide olmayan grafik yapısı: '{s}'"
+            for s in unsupported_structures(text, context)
+        ]
     narrative = Narrative(
         summary=out.summary.strip(),
         theses={
@@ -151,7 +157,7 @@ async def write_narrative(llm: StructuredLLM, settings: Settings, context: str) 
             effort="medium",
             refusal_fallback=True,
         )
-        narrative, problems = validate(result.value, allowed)
+        narrative, problems = validate(result.value, allowed, context)
         if not problems:
             return NarrativeResult(narrative, result.model, prompt.version, attempt)
         log.warning("narrative_guard_failed", attempt=attempt, problems=problems[:10])

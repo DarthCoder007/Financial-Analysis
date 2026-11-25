@@ -115,6 +115,26 @@ def unsupported_numbers(text: str, allowed: frozenset[float]) -> list[str]:
     return [tok for tok in _NUMBER_RE.findall(text) if not (_readings(tok) & allowed)]
 
 
+# Chart structures are found by code: a text may only name one that is in its input.
+_BETWEEN = r"(?:\s+(?:rsi|macd|histogram\w*|momentum|fiyat|teknik|gunluk|bir|ve|14))*"
+_STRUCTURES = {
+    "pozitif uyumsuzluk": re.compile(
+        rf"\b(pozitif|boga)\w*{_BETWEEN}\s+uyumsuzlu\w*|\bbullish divergence"
+    ),
+    "negatif uyumsuzluk": re.compile(
+        rf"\b(negatif|ayi)\w*{_BETWEEN}\s+uyumsuzlu\w*|\bbearish divergence"
+    ),
+    "sıkışma": re.compile(r"\bsikisma\w*|\bsqueeze\b"),
+    "tepki yükselişi": re.compile(r"\btepki (yuksel|alim)\w*|\bboga tuza\w*|\bbull trap"),
+}
+
+
+def unsupported_structures(text: str, context: str) -> list[str]:
+    """Named chart structures that the input does not contain."""
+    said, given = fold(text), fold(context)
+    return [name for name, rx in _STRUCTURES.items() if rx.search(said) and not rx.search(given)]
+
+
 def check_text(text: str, allowed: frozenset[float]) -> list[str]:
     """Human-readable violations (empty list = text passes)."""
     problems = [f"yasaklı ifade: '{p}'" for p in forbidden_phrases(text)]

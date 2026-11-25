@@ -3,7 +3,14 @@
 Built from computed values only: the facts are the only source of numbers for the LLM summary.
 """
 
-from app.analysis.facts import fnum, fsigned, strength_lines, volume_line
+from app.analysis.facts import (
+    alignment_lines,
+    fnum,
+    fsigned,
+    strength_lines,
+    structure_line,
+    volume_line,
+)
 from app.news.flow import flow_line
 from app.news.stories import NewsFlow
 from app.radar.rules import Candidate, TechnicalEvent, TechnicalView
@@ -17,6 +24,8 @@ _CAVEAT = {
     "önceden fiyatlanmış olabilir.",
     "bear_reversal": "Genel piyasa ayı / yüksek volatilite rejiminde; bu ortamda aşırı satımdan "
     "dönüşler daha az güvenilirdir.",
+    "counter_trend": "Haftalık ana trend aşağı yönlü; günlük grafikteki yükseliş tepki alımı "
+    "sınırında kalabilir.",
     "thin_volume": "Son seansın hacmi ortalamanın altında kaldı; hareketin hacim teyidi zayıf.",
     "technical": "Göstergeler şu an aynı yönde, ancak bu tablo sonraki fiyat hareketini tek başına "
     "göstermez.",
@@ -84,8 +93,26 @@ def fact_lines(c: Candidate, view: TechnicalView | None, flow: NewsFlow | None =
         lines.append(volume_line(view.volume, 1.0 if c.direction == "bullish" else -1.0))
     if view.strength is not None:
         lines.append(strength_lines(view.strength, view.benchmark_name)[1])
+    if view.chart.alignment is not None:
+        lines.append(alignment_lines(view.chart.alignment)[0])
+    lines += [structure_line(s, _decimals(s.level)) for s in view.chart.structures]
     if view.regime == "bear_volatile":
         lines.append(f"Genel piyasa ({view.benchmark_name}) ayı / yüksek volatilite rejiminde.")
+    return lines
+
+
+def _decimals(level: float | None) -> int:
+    return 4 if level is not None and abs(level) < 1 else 2
+
+
+def chart_lines(c: Candidate, view: TechnicalView | None) -> list[str]:
+    """Structured chart state of a chart signal; its sentences are in the facts."""
+    if view is None or not (c.technical or c.technical_news):
+        return []
+    a = view.chart.alignment
+    lines = [f"timeframe_alignment: {a.kind}"] if a else []
+    if view.chart.structures:
+        lines.append("chart_structures: " + ", ".join(s.kind for s in view.chart.structures))
     return lines
 
 
@@ -96,6 +123,9 @@ def _context_caveat(c: Candidate, view: TechnicalView | None) -> str | None:
     reversal = any(e.trigger is RadarTrigger.RSI_REVERSAL for e in c.events)
     if reversal and c.direction == "bullish" and view.regime == "bear_volatile":
         return _CAVEAT["bear_reversal"]
+    a = view.chart.alignment
+    if c.direction == "bullish" and a is not None and a.kind == "counter_trend_bounce":
+        return _CAVEAT["counter_trend"]
     if view.volume is not None and view.volume.level == "low":
         return _CAVEAT["thin_volume"]
     return None

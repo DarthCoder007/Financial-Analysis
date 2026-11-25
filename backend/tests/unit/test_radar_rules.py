@@ -6,10 +6,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from app.analysis.chart import ChartView
 from app.analysis.factors import VolumeCheck, relative_strength, volume_check
+from app.domain.indicators.chart_structures import ChartStructure
+from app.domain.indicators.timeframes import (
+    AlignmentKind,
+    TimeframeAlignment,
+    WeeklyTrend,
+)
 from app.domain.symbols import parse_symbol
 from app.domain.us_names import US_NAMES
-from app.radar.facts import fact_lines, template_summary
+from app.radar.facts import chart_lines, fact_lines, template_summary
 from app.radar.rules import (
     HIGH,
     LOW,
@@ -267,6 +274,60 @@ def test_fingerprint_follows_what_matched() -> None:
     assert base != print_of(view(0.5, event()), catalyst(id="news-9"))
     later = TechnicalEvent(T.MACD_CROSS, "bullish", date(2026, 11, 23))
     assert base != print_of(view(0.5, later), catalyst())
+
+
+# ── chart story (context, matches nothing) ───────────────
+def alignment(kind: AlignmentKind) -> TimeframeAlignment:
+    weekly = WeeklyTrend(NOW, "down", -0.021, -0.084, -0.052)
+    return TimeframeAlignment(kind, NOW, weekly, "up")
+
+
+DIVERGENCE = ChartStructure(
+    "bullish_divergence", "bullish", date(2026, 11, 13), date(2026, 10, 20), ("rsi",)
+)
+BOUNCE = ChartView(alignment("counter_trend_bounce"), (DIVERGENCE,))
+
+
+def test_the_chart_changes_neither_matches_nor_priority() -> None:
+    plain = TechnicalView(0.5, (event(),), NOW)
+    told = TechnicalView(0.5, (event(),), NOW, chart=BOUNCE)
+    assert evaluate(plain, [catalyst()]) == evaluate(told, [catalyst()])
+
+
+def test_the_chart_story_reaches_the_summary_and_its_guard() -> None:
+    v = TechnicalView(0.0, (event(),), NOW, chart=BOUNCE)
+    (c,) = evaluate(v, [])
+    assert chart_lines(c, v) == [
+        "timeframe_alignment: counter_trend_bounce",
+        "chart_structures: bullish_divergence",
+    ]
+    template = template_summary(c, v)
+    assert "Haftalık ana trend aşağı yönlü" in template
+
+    def context(shown: TechnicalView) -> str:
+        return render_context(
+            symbol="BIST:THYAO",
+            name=None,
+            direction=c.direction,
+            facts=fact_lines(c, shown),
+            news=[],
+            chart=chart_lines(c, shown),
+        )
+
+    text = (
+        "Günlük grafikte pozitif RSI uyumsuzluğu oluşurken MACD yukarı kesti. Haftalık ana trend "
+        "aşağı yönlü; hareket tepki alımı sınırında kalabilir."
+    )
+    for said in (template, text):
+        assert problems(said, context(v)) == []
+    assert len(problems(text, context(TechnicalView(0.0, (event(),), NOW)))) == 2
+
+
+def test_a_signal_from_news_alone_has_no_chart_story() -> None:
+    v = TechnicalView(0.0, (), NOW, chart=BOUNCE)
+    (c,) = evaluate(v, [catalyst(score=0.8)])
+    assert chart_lines(c, v) == []
+    assert not any("Zaman uyumu" in line for line in fact_lines(c, v))
 
 
 # ── texts ────────────────────────────────────────────────

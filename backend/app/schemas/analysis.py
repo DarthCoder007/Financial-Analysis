@@ -1,5 +1,6 @@
 """AnalysisReport — the combined technical + news analysis contract (see CLAUDE.md §4.2)."""
 
+import datetime as dt
 from datetime import datetime
 from enum import StrEnum
 from typing import Literal
@@ -143,6 +144,70 @@ class ScoringFactors(StrictModel):
     valuation: ValuationInfo | None
 
 
+class WeeklyTrendInfo(StrictModel):
+    """Finished weeks (Friday), built from the daily bars. Ratios."""
+
+    as_of: datetime = Field(description="Friday of the last finished week.")
+    direction: Literal["up", "down", "sideways"]
+    price_vs_ema20: float
+    price_vs_sma50: float | None = Field(description="Null before 50 finished weeks.")
+    ema20_slope_8w: float = Field(description="Change of the weekly EMA20 over eight weeks.")
+
+
+class SessionNoteInfo(StrictModel):
+    """The session in progress when the report was made. Context only, never part of a score."""
+
+    as_of: datetime
+    vwap_distance: float | None = Field(description="last price / VWAP - 1")
+    momentum: Literal["positive", "negative", "neutral"]
+
+
+class TimeframeAlignmentInfo(StrictModel):
+    """Weekly main trend against the daily chart (completed sessions)."""
+
+    kind: Literal[
+        "aligned_bullish",
+        "aligned_bearish",
+        "counter_trend_bounce",
+        "pullback_in_uptrend",
+        "mixed",
+    ]
+    as_of: datetime
+    weekly: WeeklyTrendInfo
+    daily: Literal["up", "down", "sideways"]
+    effect: float = Field(
+        le=0, description="Change of the composite score; a protective layer never raises it."
+    )
+    session: SessionNoteInfo | None = Field(
+        description="Null while the market is closed, for funds and without loaded minute bars."
+    )
+
+
+class ChartStructureInfo(StrictModel):
+    """A verifiable structure of the daily chart; not a forecast and not part of a score."""
+
+    kind: Literal[
+        "bullish_divergence",
+        "bearish_divergence",
+        "bollinger_squeeze",
+        "squeeze_breakout_up",
+        "squeeze_breakout_down",
+        "support_retest",
+        "support_breakdown",
+        "resistance_breakout",
+        "resistance_rejection",
+    ]
+    direction: Literal["bullish", "bearish", "neutral"]
+    day: dt.date = Field(description="Session that completed it.")
+    since: dt.date | None = Field(description="Older pivot of a divergence.")
+    basis: list[Literal["rsi", "macd"]] = Field(description="Indicators that diverge.")
+    level: float | None
+    level_name: Literal["support", "resistance", "sma50", "ema200"] | None
+    volume_ratio: float | None = Field(description="Volume of `day` / SMA20(volume).")
+    volume_confirmed: bool
+    text: str = Field(min_length=1, description="Turkish sentence written by code.")
+
+
 class ReportCatalyst(StrictModel):
     """Important KAP disclosure in the news window."""
 
@@ -184,6 +249,12 @@ class AnalysisReport(StrictModel):
     sentiment_summary: SentimentSummary
     market_regime: MarketRegime | None = Field(description="Null for funds or without index data.")
     factors: ScoringFactors
+    timeframe_alignment: TimeframeAlignmentInfo | None = Field(
+        default=None, description="Null when the price history is too short."
+    )
+    chart_structures: list[ChartStructureInfo] = Field(
+        default_factory=list, max_length=5, description="Most telling first."
+    )
     catalysts: list[ReportCatalyst] = Field(max_length=3)
     news_flow: NewsFlowInfo | None = Field(
         default=None, description="Null without financially material news in the last 72 hours."

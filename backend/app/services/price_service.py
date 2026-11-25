@@ -38,6 +38,7 @@ Clock = Callable[[], datetime]
 PRICE_DECIMALS = 4
 RECENT = Range.M6  # long enough for SMA50 and a settled RSI/MACD
 RATIO_DECIMALS = 6
+SESSION_MAX_AGE = timedelta(minutes=15)  # of minute bars used as context
 NAV_DECIMALS = 6  # TEFAS publishes unit prices with 6 decimals (e.g. 0.859138)
 
 
@@ -114,6 +115,30 @@ class PriceService:
         ticking = quick and is_open(frame.symbol.market, now)
         replaceable = frame.provisional and recovered
         return not (ticking or replaceable) or now - fetched_at <= self._realtime_ttl
+
+    def cached_session(self, symbol: Symbol) -> Session | None:
+        """Bars of the session in progress if a chart has loaded them lately. Never asks a
+        provider: callers that only want context must not cost quota.
+        """
+        now = self._clock()
+        day = session_date(symbol.market, now)
+        if day is None:
+            return None
+        today = self.today()
+        for interval in (Interval.M5, Interval.M15):
+            try:
+                provider = self._registry.price_provider_for(symbol, interval)
+            except AppError:
+                continue
+            start = fetch_start(today, interval, Range.D1, warmup=0)
+            key = (provider.name, symbol.canonical, interval.value, start, today)
+            hit = self._cache.peek(key)
+            if hit is None or now - hit[1] > SESSION_MAX_AGE:
+                continue
+            session = last_session_bars(hit[0].bars, symbol.market)
+            if session is not None and session.day == day:
+                return session
+        return None
 
     async def get_recent(self, symbol: Symbol, *, refresh: bool = False) -> PriceFrame:
         """Daily bars of the window every short daily chart (sparklines too) is cut from."""

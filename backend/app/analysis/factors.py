@@ -4,7 +4,9 @@
                       and index diverge: ahead of a falling market, behind a rising one
   volume              last completed session against the 20 session average: at least 1.5 times in
                       the direction of the score strengthens it, a thin session weakens it
-  regime              in a bear_volatile market only half of an oversold signal counts
+  regime              in a bear_volatile market only half of an oversold signal counts and a
+                      positive composite score shrinks
+  alignment           a positive composite score shrinks in a rise against the weekly trend
   valuation           published P/E and P/B, a small term of the composite score
 
 Every layer is capped and neutral when its data is missing. Any change to a constant or formula
@@ -20,6 +22,7 @@ from typing import Literal
 import pandas as pd
 
 from app.analysis.scoring import TECH_WEIGHTS, TechnicalScore
+from app.domain.indicators.timeframes import AlignmentKind
 from app.regime.rules import RegimeKind
 
 # ── relative strength ────────────────────────────────────
@@ -38,6 +41,10 @@ VOLUME_BOOST, VOLUME_CUT = 1.10, 0.90  # factor on the technical score
 
 # ── regime ───────────────────────────────────────────────
 REVERSAL_DAMPING = 0.5
+BEAR_DAMPING = 0.75  # positive composite score in a bear_volatile market
+
+# ── weekly / daily alignment ─────────────────────────────
+COUNTER_TREND_DAMPING = 0.5  # positive composite score of a counter_trend_bounce
 
 # ── valuation ────────────────────────────────────────────
 PE_NEUTRAL, PB_NEUTRAL = 12.0, 2.0
@@ -171,9 +178,19 @@ def adjust_technical(
     )
 
 
-def bullish_factor(adjusted: AdjustedTechnical, regime: RegimeKind | None) -> float:
-    """Applied to a positive composite score: rebounds are unreliable in a bear market."""
-    return REVERSAL_DAMPING if regime == "bear_volatile" and adjusted.reversal else 1.0
+def bullish_factor(
+    adjusted: AdjustedTechnical,
+    regime: RegimeKind | None,
+    alignment: AlignmentKind | None = None,
+) -> float:
+    """Applied to a positive composite score, the strongest protection only (they overlap). Never
+    above 1: no alignment or structure has earned more weight in the backtest."""
+    factor = 1.0
+    if regime == "bear_volatile":
+        factor = REVERSAL_DAMPING if adjusted.reversal else BEAR_DAMPING
+    if alignment == "counter_trend_bounce":
+        factor = min(factor, COUNTER_TREND_DAMPING)
+    return factor
 
 
 def valuation_score(

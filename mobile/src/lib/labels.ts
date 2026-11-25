@@ -1,4 +1,4 @@
-import type { AuditRegime, MacroInfo, MarketRegime, NewsFlowInfo, RadarDirection, RadarSetup, RadarTrigger, ReportCatalyst, TechnicalStatus } from '@/api/client';
+import type { AuditRegime, ChartStructure, MacroInfo, MarketRegime, NewsFlowInfo, RadarDirection, RadarSetup, RadarTrigger, ReportCatalyst, TechnicalStatus, TimeframeAlignment } from '@/api/client';
 import type { Theme } from '@/theme/tokens';
 
 export type Direction = 'bullish' | 'base' | 'bearish' | 'neutral';
@@ -40,6 +40,26 @@ export const REGIME_WORD: Record<MarketRegime['kind'], string> = {
   bull: 'Boğa',
   sideways: 'Yatay',
   bear_volatile: 'Yüksek Volatilite',
+};
+
+export const ALIGNMENT_WORD: Record<TimeframeAlignment['kind'], string> = {
+  aligned_bullish: 'Haftalık + Günlük Yukarı',
+  aligned_bearish: 'Haftalık + Günlük Aşağı',
+  counter_trend_bounce: 'Tepki Yükselişi',
+  pullback_in_uptrend: 'Trend İçi Düzeltme',
+  mixed: 'Yön uyumu yok',
+};
+
+export const STRUCTURE_WORD: Record<ChartStructure['kind'], string> = {
+  bullish_divergence: 'Pozitif Uyumsuzluk',
+  bearish_divergence: 'Negatif Uyumsuzluk',
+  bollinger_squeeze: 'Bollinger Sıkışması',
+  squeeze_breakout_up: 'Sıkışma Kırılımı ↑',
+  squeeze_breakout_down: 'Sıkışma Kırılımı ↓',
+  support_retest: 'Destek Testi',
+  support_breakdown: 'Destek Kırılımı',
+  resistance_breakout: 'Direnç Kırılımı',
+  resistance_rejection: 'Dirençten Dönüş',
 };
 
 export const AUDIT_REGIME_WORD: Record<AuditRegime, string> = { ...REGIME_WORD, unknown: 'Rejim bilgisi yok' };

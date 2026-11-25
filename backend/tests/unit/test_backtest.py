@@ -1,3 +1,5 @@
+from typing import get_args
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -24,6 +26,7 @@ from app.analysis.scoring import (
     ScenarioParams,
     scenario_probabilities,
 )
+from app.domain.indicators.timeframes import AlignmentKind
 from tests.conftest import make_ohlcv
 
 
@@ -50,6 +53,12 @@ def test_layers_have_no_lookahead() -> None:
     other = scores(changed, shocked)
     pd.testing.assert_frame_equal(full.iloc[:-5], other.iloc[:-5])
     assert set(full["regime"]) <= {"bull", "sideways", "bear_volatile"}
+    assert set(full["alignment"]) <= set(get_args(AlignmentKind))
+    assert (full["score"].abs() <= full["v4"].abs()).all()  # v5 only takes back
+    changed_by_v5 = full[full["score"] != full["v4"]]
+    bounce = changed_by_v5["alignment"] == "counter_trend_bounce"
+    assert (bounce | (changed_by_v5["regime"] == "bear_volatile")).all()
+    assert (changed_by_v5["v4"] > 0).all()
     assert (full["base"] == score_history(bars, warmup=300, vol_window=60)["base"]).all()
 
 

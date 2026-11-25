@@ -55,6 +55,10 @@ class AsyncTTLCache[V]:
         finally:
             self._loads.pop(key, None)
 
+    def peek(self, key: Hashable) -> V | None:
+        """The cached value; never loads."""
+        return self._cache.get(key) if self._enabled else None
+
     def clear(self) -> None:
         self._cache.clear()
 

@@ -55,7 +55,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, radar, portfolio, alerts, price_alerts, digest, backup, fundamentals, funds, health, meta
 │   │   ├── schemas/          # Pydantic v2 modelleri — API SÖZLEŞMESİ (bkz. §4)
 │   │   ├── domain/           # Saf iş mantığı, I/O yok
-│   │   │   ├── indicators/   # rsi.py, macd.py, bollinger.py, moving_averages.py, atr.py
+│   │   │   ├── indicators/   # rsi.py, macd.py, bollinger.py, moving_averages.py, atr.py,
+│   │   │   │                 #   timeframes.py (W-FRI, haftalık/günlük uyum), chart_structures.py (uyumsuzluk, sıkışma, seviye)
 │   │   │   ├── periods.py    # interval/range → tarih penceresi, warm-up
 │   │   │   ├── intraday.py   # Son seans: VWAP, önceki kapanış, gün içi momentum
 │   │   │   ├── ledger.py     # Ortalama maliyet, gerçekleşen kâr/zarar (Decimal)
@@ -88,7 +89,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   └── scheduler.py  # APScheduler görevleri
 │   │   ├── services/         # Orkestrasyon: price_service, indicator_service, fx_service, fundamentals_service, fund_service, quotes (QuoteBoard)
 │   │   ├── llm/              # client.py (StructuredLLM Protocol + Anthropic), guards.py, templates.py,
-│   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v3, radar.v2, digest.v1, kap.v2, macro.v1)
+│   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v4, radar.v3, digest.v1, kap.v2, macro.v1)
 │   │   ├── sentiment/        # rules.py (deterministik ön filtre), service.py (Haiku ile toplu skorlama)
 │   │   ├── regime/           # rules.py (saf: boğa/yatay/ayı), service.py (XU100 / SPY, seans başına önbellek)
 │   │   ├── macro/            # Makro gündem: rules.py (saf), text.py (Haiku + guard + şablon), repository.py, service.py
@@ -451,6 +452,10 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
                "relative_strength": { "alpha_5d": 0.0874, "alpha_20d": 0.2782, "effect": 0.0534, "...": "..." },
                "volume": { "ratio": 0.7285, "confirmation": "weak", "effect": -0.0764, "...": "..." },
                "valuation": { "pe": 3.1, "pb": 0.4, "score": 0.899, "effect": 0.018, "...": "..." } },
+  "timeframe_alignment": { "kind": "counter_trend_bounce", "as_of": "...", "daily": "up", "effect": -0.0587, "session": null,
+                           "weekly": { "direction": "down", "price_vs_sma50": -0.0931, "ema20_slope_8w": -0.0776, "...": "..." } },
+  "chart_structures": [ { "kind": "bullish_divergence", "direction": "bullish", "day": "2026-11-13", "since": "2026-10-20",
+                          "basis": ["rsi"], "level": null, "volume_confirmed": false, "text": "Pozitif uyumsuzluk: ...", "...": "..." } ],
   "catalysts": [ { "id": "kap-1697501", "catalyst_type": "yeni_is_iliskisi", "impact_summary": "...", "importance": "high",
                    "title": "...", "url": "...", "published_at": "..." } ],
   "invalidation_level": 297.45,
@@ -459,8 +464,8 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
   "rationale": ["Fiyat SMA50 seviyesinin %14,0 üzerinde...", "MACD histogramı pozitif..."],
   "risks": ["RSI(14) 74,1 ile aşırı alım bölgesinde...", "Haber akışı sınırlı ve nötr..."],
   "mode": "llm", "fallback_reason": null,
-  "model": { "llm": "claude-sonnet-5-5", "prompt_version": "analysis.v3",
-             "sentiment_models": ["claude-haiku-5-5", "rules.v1"], "scoring_version": "composite.v4" },
+  "model": { "llm": "claude-sonnet-5-5", "prompt_version": "analysis.v4",
+             "sentiment_models": ["claude-haiku-5-5", "rules.v1"], "scoring_version": "composite.v5" },
   "provenance": { "...": "DataProvenance" },
   "disclaimer": "Bu içerik algoritmik ve istatistiksel modeller tarafından otomatik üretilmiştir; ...",
   "disclaimer_version": "2026-11-22.v1"
@@ -477,6 +482,9 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
   gövde okunamadıysa `impact_summary = null` (başlık gösterilir).
 - `news_flow` (son 72 saatin olayları, `news_momentum`) ve `macro` (piyasa geneli) bağlamdır, hiçbir skora girmez; veri yoksa
   `null`. `RadarSignal.news_flow` aynı hesaptır. Makronun ayrı endpoint'i yoktur (ADR 0015).
+- `timeframe_alignment` (geçmiş kısaysa `null`) ve `chart_structures` (en çok 5) tamamlanmış seanslardan hesaplanır; `text` koddan
+  gelen cümledir. `effect` ≤ 0: koruyucu katman skoru yalnızca düşürebilir. `session` yalnızca seans açıkken ve grafik dakikalık
+  barları son 15 dakikada yüklediyse doludur; istek atmaz, skora girmez (ADR 0016).
 - `mode`: `llm` | `fallback`; `fallback_reason` yalnızca fallback'te dolu: `no_api_key` | `llm_disabled` |
   `llm_error` | `refusal` | `guard_rejected`. Fallback'te sayılar aynıdır, yalnızca metin şablondan gelir ve
   `model.llm = null`. Analiz endpoint'i LLM hatası yüzünden **asla** 5xx dönmez.
@@ -511,7 +519,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   (`scoring_version`) fonksiyonlarla hesaplanır. LLM yalnızca kendisine verilen hesaplanmış gerçeklere dayanarak
   `thesis`, `rationale`, `risks` metinlerini yazar; yeni sayı uyduramaz. `llm/guards.py` LLM çıktısındaki sayıların
   girdi bağlamında var olduğunu kontrol eder.
-- **Skorlama** (`analysis/scoring.py`, saf fonksiyonlar, `SCORING_VERSION = "composite.v4"` — formül veya sabit
+- **Skorlama** (`analysis/scoring.py`, saf fonksiyonlar, `SCORING_VERSION = "composite.v5"` — formül veya sabit
   değişirse versiyon artırılır). Sabitler modülün başındadır (YAML yok):
   - Teknik T = 0,50·trend + 0,35·momentum + 0,15·mean_reversion. Trend: tanh(fiyat/SMA50−1 ÷ 0,05),
     tanh(fiyat/EMA200−1 ÷ 0,10), tanh(SMA20/SMA50−1 ÷ 0,03) ağırlıklı ortalaması. Momentum: clip((RSI−50)/20) ve
@@ -523,8 +531,14 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
     (±0,10): 5/20 günlük getiri − endeks; yalnızca ayrışmada (düşen endekste önde, yükselende geride). *Hacim*: son hacim /
     SMA20 ≥ 1,5 ve skor yönünde ×1,10, < 0,75 ×0,90. *Rejim*: `bear_volatile`de aşırı satım sinyali yarım sayılır. C'ye eklenir —
     *değerleme* (BIST F/K, PD/DD): en çok ±0,02 (short) / ±0,05 (medium).
-  - Birleşik C = 0,65·T + 0,35·S (S yoksa C = T) + değerleme; `bear_volatile`de dönüş sinyaline dayanan pozitif C yarıya iner.
+  - Birleşik C = 0,65·T + 0,35·S (S yoksa C = T) + değerleme; pozitif C `bear_volatile`de ×0,75 (dönüş sinyalinde ×0,5),
+    `counter_trend_bounce`ta ×0,5 (v5; en güçlüsü uygulanır, üst üste binmez, hiçbir şey yukarı ölçeklenmez).
     Belirsizlik U: eksik gösterge, haber yokluğu, yüksek oynaklık, T ile S'nin çelişmesi, `bear_volatile` (+0,15).
+  - **Zaman uyumu** (`domain/indicators/timeframes.py`, ADR 0016): günlük barlardan `W-FRI`; yalnızca biten haftalar. Haftalık yön:
+    kapanışın SMA50'ye göre tarafı = EMA20'nin 8 haftalık eğimi (±%1 yatay). Günlük yön: SMA20 konumu, SMA20 değişimi, RSI (3'te 2).
+    Beş sınıf; yalnızca `counter_trend_bounce` skora (aşağı yönde) dokunur.
+  - **Grafik yapıları** (`chart_structures.py`): uyumsuzluk, Bollinger sıkışması/kırılımı (hacim ≥ 1,3), seviye davranışı. Skora
+    **girmez**: backtest'te kararlı yön bilgisi yok. TEFAS'ta yalnızca uyum ve kapanış uyumsuzluğu.
   - **Geçersiz kılma** (`invalidation.py`): yükseliş/düşüşten olası olanın eşiği = 0,5–3 ATR uzaklıktaki en yakın
     destek/direncin 0,25 ATR ötesi, yoksa 2 ATR. Hedef veya zarar-kes değildir.
   - Olasılıklar: softmax(bullish = g·C, base = b + u·U, bearish = −g·C); ufka göre `ScenarioParams`: short g 0,20 ·
@@ -534,7 +548,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
     IC ≈ 0,01). Bu yüzden baskın senaryo hemen her raporda "Dengeli", güven "Düşük"tür — testle sabitlenmiştir, daha
     güçlü bir iddia yeni backtest gerektirir. Katsayı değişirse `uv run python -m app.scripts.backtest` yeniden çalıştırılır.
     Haber skoru S ve değerleme ölçülmemiştir (geçmişi yok). v3 katmanları backtest'te v2'den iyi **değildir** (log-loss ve IC
-    bir miktar kötü, ADR 0011): bağlamdır, sinyal olarak sunulmaz ve sınırları genişletilmez.
+    bir miktar kötü, ADR 0011): bağlamdır, sinyal olarak sunulmaz ve sınırları genişletilmez. v5 de v4'ten iyi **değildir** (log-loss
+    farkı dördüncü ondalıkta; `bear_volatile` katsayısını veri desteklemiyor, ADR 0016): yalnızca iddiayı azaltır.
 - **Piyasa rejimi** (`app/regime/`): BIST → `BIST:XU100`, ABD → `NYSE:SPY` (S&P 500), TEFAS → yok. `bear_volatile`: kapanış <
   SMA50 < EMA200 ve 20 günlük getiri < 0, ya da ATR% son yılın üst %10'unda ve 20 günlük getiri ≤ −%3; `bull`: kapanış > SMA50 >
   EMA200 ve getiri > 0; diğer `sideways`. Seans başına bir kez hesaplanır; kesintide en çok 12 gün eskisi. `bear_volatile`de ilk
@@ -650,7 +665,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Tekilleştirme:** sembol + yön başına tek açık kayıt; aynı parmak izi 3 gün içinde tekrar eşleşirse kayıt yeniden açılır.
   `alert_at` yalnızca ilk görülmede ve öncelik yükselince değişir. Fiyat alınamazsa teknik kayıt kapanmaz; 24 saat
   doğrulanmayan kayıt sunulmaz.
-- **Özet:** önce şablon yazılır; orta/yüksek öncelikte Haiku iki cümle yazar (`radar.v2.md`). Guard: ortak kurallar + tam iki
+- **Özet:** önce şablon yazılır; orta/yüksek öncelikte Haiku iki cümle yazar (`radar.v3.md`; teknik sinyalde zaman uyumu ve grafik yapıları
+  girdidedir, eşleşme ve önceliği değiştirmez). Guard: ortak kurallar + tam iki
   cümle + öngörü/hedef fiyat/fırsat yasağı. İhlalde şablon kalır.
 - KAP dayanakları `catalyst_type`/`impact_summary` taşır; sonradan okunan gövde kaydı günceller, yeniden uyarmaz.
   `RadarSignal.kap_impact`: sinyalin kendi KAP dayanağı, yoksa varlığın son `KAP_DETAIL_LOOKBACK_DAYS` gündeki en
@@ -750,9 +766,10 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   Hata sınıfları spesifikten genele yakalanır (auth → rate limit → bad request → status → connection).
 - **Çıktı guard'ları** (`llm/guards.py`): (1) yasaklı tavsiye/kesinlik ifadeleri (TR+EN, diakritik duyarsız;
   "Garanti BBVA" gibi özel adlar muaf); (2) metindeki her sayı LLM'e verilen girdide (olgular, hesaplanan JSON,
-  başlıklar) TR veya EN biçiminde bulunmalı — 0–10 arası küçük tamsayılar serbest. İhlalde 1 düzeltme denemesi,
+  başlıklar) TR veya EN biçiminde bulunmalı — 0–10 arası küçük tamsayılar serbest; (3) adı geçen uyumsuzluk (işaretiyle),
+  sıkışma ve tepki yükselişi/boğa tuzağı girdide olmalı (analiz ve radar). İhlalde 1 düzeltme denemesi,
   sonra şablon metin.
-- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v3.md`, `radar.v2.md`, `digest.v1.md`, `kap.v2.md`, `macro.v1.md`); dosya adı
+- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v4.md`, `radar.v3.md`, `digest.v1.md`, `kap.v2.md`, `macro.v1.md`); dosya adı
   = `prompt_version` ve her sonuçla birlikte saklanır. Prompt değişirse yeni dosya/versiyon açılır.
 - Prompt caching: sistem prompt'u donmuş bir blok olarak `cache_control: ephemeral` ile gönderilir (≥ 512 token —
   Haiku/Sonnet 5.5 minimumu); tüm dinamik veri user mesajındadır (sistem prompt'una tarih/ID konmaz). Canlıda
@@ -802,7 +819,9 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   satırı görünür) + `data_as_of`, kaynak ve `mode = fallback` ise "otomatik şablon metin" notu.
   Üstte tek rozet (`Piyasa: Boğa/Yatay/Yüksek Volatilite`; nötr veya uyarı rengi, yeşil/kırmızı değil), çubuğun altında tek
   satır geçersiz kılma kutusu (tam cümle "Senaryolar"da). Katlanır "Haber & KAP katalizör özeti" (etki cümleleri + en çok 3 olay) ve
-  "Makro bağlam" (iki madde) kapalı gelir. Göreceli güç, hacim ve F/K–PD/DD yalnızca "Skorlar" panelinde.
+  "Makro bağlam" (iki madde) kapalı gelir. Rejim rozetinin yanında tek grafik rozeti vardır
+  (tepki yükselişi > uyumsuzluk/sıkışma > uyum > seviye). Haftalık trend, grafik yapıları, göreceli güç, hacim ve F/K–PD/DD yalnızca
+  "Skorlar / teknik detay" panelinde.
 - Her veri ekranında yükleniyor (skeleton), boş ve hata durumları tasarlanır. Pull-to-refresh tüm listelerde.
   - Yükleme: `Skeleton.tsx` (hareket azaltma ayarına uyar). İlk analizde `AnalysisProgress`: adımlar saate göre ilerler
     (API tek yanıt döner), son adım yanıt gelene kadar açık kalır.
@@ -944,15 +963,18 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0015) altındadır.
+Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0016) altındadır.
 
 - **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
-- **Durum:** çekirdek yazılım tamam. Son kod commit'i `feat(news): add KAP PDF extraction, …`: 1056 test, ruff, mypy --strict ve tsc
+- **Durum:** çekirdek yazılım tamam. Son kod commit'i `feat(analysis): upgrade to composite.v5 …`: 1158 test, ruff, mypy --strict ve tsc
   temiz; migration başı `0010`.
 - **Veri & analiz:** Twelve Data (ABD anlık), yfinance (BIST/yedek), İş Yatırım (F/K, PD/DD), TCMB kuru + tek bakiye, TEFAS künye ve
-  Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v4`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği
+  Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v5`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği
   (backtest'te v2'den iyi değildir, bağlamdır — ADR 0011); haber skoru olay başına bir gözlem sayar (ADR 0015, ölçülmedi).
+- **Grafik okuma (ADR 0016):** haftalık/günlük uyum, RSI/MACD uyumsuzluğu, Bollinger sıkışması, seviye davranışı; `analysis.v4`,
+  `radar.v3`, grafik yapısı guard'ı, mobilde rozet + "Skorlar / teknik detay". v5 v4'ten iyi değildir (kısa vade test log-loss 1,08898 →
+  1,08895, orta vade 1,07603 → 1,07611); `bear_volatile` ×0,75 katsayısı veriyle desteklenmez, kaldırılmaya ilk adaydır. Migration yok.
 - **Haber derinliği (ADR 0015):** KAP PDF ekleri (takip + BIST 30 + yüksek öncelikli sinyaller, kotalı), tüm BIST dizininden unvan kökü
   eşleştirme + finansal bağlam/spor filtresi, 72 saatlik olay kümeleme, günlük makro gündem; radar etiketi ve iki yeni katlanır
   satır. Sınırlar: taranmış PDF okunmaz, TR/EN aynı olay birleşmez, çok büyük olaylar bölünür.
@@ -961,9 +983,9 @@ Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0015) altın
   kapsayan JSON yedek (ADR 0012–0014).
 - **Yedek & güvenlik:** `backups/dev.before-0008.db` ve `dev.before-0010.db` yerelde (git ve EAS dışında). `.env` ve `*.db` izlenmez; Git geçmişi temiz.
 - **Ağ & mobil:** backend `192.168.1.101:8000` (DHCP, değişebilir; APK varsayılanı `.103`, uygulamada Sunucu Bağlantısı'ndan değişir).
-  Telefondaki APK (`b195cbd`) `1G`, Sinyal Karnesi, İşlem Günlüğü ve haber derinliğini içermez.
-- **Sonraki oturum:** grafik/indikatör yükseltmesi. EAS `.apk` derlemesi bilinçli olarak başlatılmadı.
-- **Sıradaki 1 — 7/24 Türkiye VDS + Caddy HTTPS:** Ubuntu 24.04, backend `systemd` servisi (tek worker), otomatik SSL, günlük SQLite yedeği.
-- **Sıradaki 2 — final APK:** sabit HTTPS adresi varsayılan olacak, sonra `eas build -p android --profile preview`; fiziksel telefonda test.
-- **Sıradaki 3 — genel yayın öncesi:** kullanıcı girişi (Auth), günlük LLM bütçe sınırı, lisanslı piyasa verisi.
+  Telefondaki APK (`b195cbd`) `1G`, Sinyal Karnesi, İşlem Günlüğü, haber derinliği ve grafik rozetini içermez.
+- **Sıradaki 1 — günlük LLM bütçe sınırı.** EAS `.apk` derlemesi bilinçli olarak başlatılmadı.
+- **Sıradaki 2 — `deploy/` commit'i, 7/24 Türkiye VDS + alan adı + Caddy HTTPS:** `deploy/` ve `.easignore` yerelde, izlenmiyor; Ubuntu 24.04, backend `systemd` servisi (tek worker), otomatik SSL, günlük SQLite yedeği.
+- **Sıradaki 3 — final APK:** sabit HTTPS adresi varsayılan olacak, sonra `eas build -p android --profile preview`; fiziksel telefonda test.
+- **Sıradaki 4 — genel yayın öncesi:** kullanıcı girişi (Auth), lisanslı piyasa verisi.
 - **Küçük borçlar:** `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.

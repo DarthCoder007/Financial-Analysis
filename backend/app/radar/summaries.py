@@ -9,12 +9,18 @@ from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.llm.client import LLMError, StructuredLLM
-from app.llm.guards import allowed_numbers, check_text, predictions, sentence_count
+from app.llm.guards import (
+    allowed_numbers,
+    check_text,
+    predictions,
+    sentence_count,
+    unsupported_structures,
+)
 from app.llm.templates import load_prompt
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "radar.v2"
+PROMPT_VERSION = "radar.v3"
 BATCH_SIZE = 8
 MAX_CHARS = 400
 
@@ -45,13 +51,20 @@ def _escape(text: str) -> str:
 
 
 def render_context(
-    *, symbol: str, name: str | None, direction: str, facts: Sequence[str], news: Sequence[str]
+    *,
+    symbol: str,
+    name: str | None,
+    direction: str,
+    facts: Sequence[str],
+    news: Sequence[str],
+    chart: Sequence[str] = (),
 ) -> str:
     """Body of one signal; stored with it, so that a retry sees the same input."""
     lines = [
         f"symbol: {symbol}",
         f"name: {_escape(name or '-')}",
         f"direction: {direction}",
+        *chart,
         "<facts>",
         *(f"{i}. {line}" for i, line in enumerate(facts, 1)),
         "</facts>",
@@ -72,6 +85,9 @@ def problems(summary: str, context: str) -> list[str]:
     if sentence_count(summary) != 2:
         found.append("iki cümle değil")
     found += [f"öngörü ifadesi: '{p}'" for p in predictions(summary)]
+    found += [
+        f"girdide olmayan grafik yapısı: '{s}'" for s in unsupported_structures(summary, context)
+    ]
     return found
 
 

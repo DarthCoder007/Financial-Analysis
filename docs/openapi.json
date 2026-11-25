@@ -3023,6 +3023,26 @@
           "factors": {
             "$ref": "#/components/schemas/ScoringFactors"
           },
+          "timeframe_alignment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeframeAlignmentInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the price history is too short."
+          },
+          "chart_structures": {
+            "items": {
+              "$ref": "#/components/schemas/ChartStructureInfo"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Chart Structures",
+            "description": "Most telling first."
+          },
           "catalysts": {
             "items": {
               "$ref": "#/components/schemas/ReportCatalyst"
@@ -3797,6 +3817,131 @@
         "additionalProperties": false,
         "type": "object",
         "title": "BollingerParams"
+      },
+      "ChartStructureInfo": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "bullish_divergence",
+              "bearish_divergence",
+              "bollinger_squeeze",
+              "squeeze_breakout_up",
+              "squeeze_breakout_down",
+              "support_retest",
+              "support_breakdown",
+              "resistance_breakout",
+              "resistance_rejection"
+            ],
+            "title": "Kind"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "bullish",
+              "bearish",
+              "neutral"
+            ],
+            "title": "Direction"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "Session that completed it."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "Older pivot of a divergence."
+          },
+          "basis": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "rsi",
+                "macd"
+              ]
+            },
+            "type": "array",
+            "title": "Basis",
+            "description": "Indicators that diverge."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "level_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "support",
+                  "resistance",
+                  "sma50",
+                  "ema200"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Name"
+          },
+          "volume_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Ratio",
+            "description": "Volume of `day` / SMA20(volume)."
+          },
+          "volume_confirmed": {
+            "type": "boolean",
+            "title": "Volume Confirmed"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text",
+            "description": "Turkish sentence written by code."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "direction",
+          "day",
+          "since",
+          "basis",
+          "level",
+          "level_name",
+          "volume_ratio",
+          "volume_confirmed",
+          "text"
+        ],
+        "title": "ChartStructureInfo",
+        "description": "A verifiable structure of the daily chart; not a forecast and not part of a score."
       },
       "DataProvenance": {
         "properties": {
@@ -7725,6 +7870,45 @@
         ],
         "title": "SentimentSummary"
       },
+      "SessionNoteInfo": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "vwap_distance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vwap Distance",
+            "description": "last price / VWAP - 1"
+          },
+          "momentum": {
+            "type": "string",
+            "enum": [
+              "positive",
+              "negative",
+              "neutral"
+            ],
+            "title": "Momentum"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "as_of",
+          "vwap_distance",
+          "momentum"
+        ],
+        "title": "SessionNoteInfo",
+        "description": "The session in progress when the report was made. Context only, never part of a score."
+      },
       "SetupStats": {
         "properties": {
           "setup": {
@@ -7859,6 +8043,67 @@
           "indicators"
         ],
         "title": "TechnicalSummary"
+      },
+      "TimeframeAlignmentInfo": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "aligned_bullish",
+              "aligned_bearish",
+              "counter_trend_bounce",
+              "pullback_in_uptrend",
+              "mixed"
+            ],
+            "title": "Kind"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "weekly": {
+            "$ref": "#/components/schemas/WeeklyTrendInfo"
+          },
+          "daily": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "sideways"
+            ],
+            "title": "Daily"
+          },
+          "effect": {
+            "type": "number",
+            "maximum": 0.0,
+            "title": "Effect",
+            "description": "Change of the composite score; a protective layer never raises it."
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionNoteInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while the market is closed, for funds and without loaded minute bars."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "as_of",
+          "weekly",
+          "daily",
+          "effect",
+          "session"
+        ],
+        "title": "TimeframeAlignmentInfo",
+        "description": "Weekly main trend against the daily chart (completed sessions)."
       },
       "Transaction": {
         "properties": {
@@ -8611,6 +8856,57 @@
           "data_as_of"
         ],
         "title": "WatchlistQuote"
+      },
+      "WeeklyTrendInfo": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of",
+            "description": "Friday of the last finished week."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "sideways"
+            ],
+            "title": "Direction"
+          },
+          "price_vs_ema20": {
+            "type": "number",
+            "title": "Price Vs Ema20"
+          },
+          "price_vs_sma50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Vs Sma50",
+            "description": "Null before 50 finished weeks."
+          },
+          "ema20_slope_8w": {
+            "type": "number",
+            "title": "Ema20 Slope 8W",
+            "description": "Change of the weekly EMA20 over eight weeks."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "as_of",
+          "direction",
+          "price_vs_ema20",
+          "price_vs_sma50",
+          "ema20_slope_8w"
+        ],
+        "title": "WeeklyTrendInfo",
+        "description": "Finished weeks (Friday), built from the daily bars. Ratios."
       }
     }
   }

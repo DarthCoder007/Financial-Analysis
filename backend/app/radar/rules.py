@@ -18,12 +18,13 @@ Any change to a constant or rule here MUST bump RULES_VERSION (stored with every
 
 import hashlib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Literal
 
 import pandas as pd
 
+from app.analysis.chart import ChartView
 from app.analysis.factors import RelativeStrength, VolumeCheck, adjust_technical
 from app.analysis.scoring import technical_score
 from app.domain.indicators.atr import atr
@@ -70,6 +71,7 @@ class TechnicalView:
     strength: RelativeStrength | None = None
     regime: RegimeKind | None = None
     benchmark_name: str = ""
+    chart: ChartView = field(default_factory=ChartView)  # context, matches nothing
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +121,7 @@ def technical_view(
     volume: VolumeCheck | None = None,
     regime: RegimeKind | None = None,
     benchmark_name: str = "",
+    chart: ChartView | None = None,
 ) -> TechnicalView:
     bars = bars.dropna(subset=["close"])
     if bars.empty:
@@ -129,7 +132,16 @@ def technical_view(
     tech = technical_score(snapshot(bars), bars)
     score = adjust_technical(tech, strength=strength, volume=volume, regime=regime).score
     events = tuple(technical_events(bars))
-    return TechnicalView(score, events, as_of, volume, strength, regime, benchmark_name)
+    return TechnicalView(
+        score,
+        events,
+        as_of,
+        volume,
+        strength,
+        regime,
+        benchmark_name,
+        chart or ChartView(),
+    )
 
 
 def technical_events(bars: pd.DataFrame) -> list[TechnicalEvent]:

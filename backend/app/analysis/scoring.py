@@ -23,6 +23,10 @@ them is capped and probabilities stay close to v2.
 v4 (2026-11-25): S counts stories instead of items (app/news/stories.py): copies and follow-ups of
 one event weigh as much as its heaviest item. T, C and the scenario parameters are unchanged. The
 backtest has no news history, so this is not measured (ADR 0015).
+
+v5 (2026-11-25): a positive C is scaled down in a rise against the weekly main trend and in a
+bear_volatile market (factors.bullish_factor). Nothing is ever scaled up: chart structures and
+the other alignments have no effect (measured in docs/backtest/ and ADR 0016).
 """
 
 import math
@@ -35,7 +39,7 @@ import pandas as pd
 
 from app.news.stories import IMPORTANCE_WEIGHT, Story
 
-SCORING_VERSION = "composite.v4"
+SCORING_VERSION = "composite.v5"
 
 ScenarioKind = Literal["bullish", "base", "bearish"]
 SCENARIOS: tuple[ScenarioKind, ...] = ("bullish", "base", "bearish")
@@ -265,7 +269,7 @@ def composite(
     bullish_factor: float = 1.0,
 ) -> float:
     """`valuation` is added (already weighted); `bullish_factor` scales a positive score down
-    (oversold rebound in a bear_volatile market)."""
+    (rise against the weekly trend, bear_volatile market)."""
     if technical is None or sentiment is None:
         base = technical if sentiment is None else sentiment
     else:

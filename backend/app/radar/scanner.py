@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 
 import structlog
 
+from app.analysis.chart import chart_view
 from app.analysis.context import layers
 from app.core.config import Settings
 from app.core.errors import AppError, RateLimitedError
@@ -162,6 +163,7 @@ class RadarScanner:
         if symbol.market is not Market.TEFAS:
             strength, volume = layers(symbol, frame.bars, benchmark, now=now)
         regime = benchmark.regime if benchmark else None
+        chart = await asyncio.to_thread(chart_view, frame.bars, symbol.market, now)
         view = await asyncio.to_thread(
             technical_view,
             frame.bars,
@@ -170,6 +172,7 @@ class RadarScanner:
             volume=volume,
             regime=regime.kind if regime else None,
             benchmark_name=benchmark.name if benchmark else "",
+            chart=chart,
         )
         self._views[symbol.canonical] = view, now
         if frame.name:

@@ -2,8 +2,9 @@
 
 Every bar is scored with the production `technical_score` on bars up to and including itself.
 News and key figures have no stored history, so the composite equals the technical score (S and
-the valuation term are missing). With a benchmark the composite.v3 layers are applied as in
-production, on the daily bars known at the end of the scored bar.
+the valuation term are missing). With a benchmark the layers are applied as in production, on the
+daily bars known at the end of the scored bar; `v4` is the score before the composite.v5
+protections. Chart structures are recorded, they are not part of the score.
 
 Outcome of a bar, h bars ahead: bullish / bearish when the log return exceeds
 ±OUTCOME_SIGMA * sigma * sqrt(h) (sigma = trailing volatility known on that bar), base otherwise.
@@ -17,13 +18,16 @@ import numpy.typing as npt
 import pandas as pd
 
 from app.analysis.factors import (
+    REVERSAL_DAMPING,
     adjust_technical,
     bullish_factor,
     relative_strength,
     volume_check,
 )
 from app.analysis.scoring import ScenarioParams, composite, technical_score, uncertainty
+from app.domain.indicators.chart_structures import chart_structures
 from app.domain.indicators.engine import snapshot
+from app.domain.indicators.timeframes import timeframe_alignment
 from app.regime.rules import RegimeKind, classify
 
 Floats = npt.NDArray[np.float64]
@@ -60,7 +64,19 @@ def market_history(benchmark: pd.DataFrame) -> Market:
     return Market(benchmark["close"], pd.Series(kinds, index=benchmark.index, dtype=object))
 
 
-_COLUMNS = ["t", "base", "base_uncertainty", "score", "uncertainty", "regime", "strength", "volume"]
+_COLUMNS = [
+    "t",
+    "base",
+    "base_uncertainty",
+    "v4",
+    "score",
+    "uncertainty",
+    "regime",
+    "strength",
+    "volume",
+    "alignment",
+    "structures",
+]
 _LAYER_WINDOW = 60  # daily bars handed to the layers
 
 
@@ -72,9 +88,9 @@ def score_history(
     daily: pd.DataFrame | None = None,
     market: Market | None = None,
 ) -> pd.DataFrame:
-    """One row per bar from `warmup` on: v2 score (`base`), score with the v3 layers, their
-    uncertainties, the layers' state and trailing volatility. `daily` is given for weekly bars
-    (labelled with their first day)."""
+    """One row per bar from `warmup` on: v2 score (`base`), `v4` and current score, their
+    uncertainties, the layers' state, the chart and trailing volatility. `daily` is given for
+    weekly bars (labelled with their first day)."""
     rows = []
     span = pd.Timedelta(0) if daily is None else pd.Timedelta(days=6)
     days = bars if daily is None else daily
@@ -85,17 +101,23 @@ def score_history(
             continue
         strength = volume = None
         regime: RegimeKind | None = None
+        until = bars.index[i] + span
+        chart = days[:until].tail(SCORING_WINDOW)
+        found = timeframe_alignment(chart)
+        alignment = found.kind if found else None
         if market is not None:
-            until = bars.index[i] + span
-            recent = days[:until].tail(_LAYER_WINDOW)
+            recent = chart.tail(_LAYER_WINDOW)
             closes = market.closes[:until].tail(_LAYER_WINDOW)
             if len(recent) and len(closes):
                 strength = relative_strength(recent["close"], closes)
                 volume = volume_check(recent)
                 regime = market.regimes[:until].iloc[-1] or None
         adjusted = adjust_technical(tech, strength=strength, volume=volume, regime=regime)
-        score = composite(adjusted.score, None, bullish_factor=bullish_factor(adjusted, regime))
         bear = regime == "bear_volatile"
+        before = REVERSAL_DAMPING if bear and adjusted.reversal else 1.0
+        score = composite(
+            adjusted.score, None, bullish_factor=bullish_factor(adjusted, regime, alignment)
+        )
         check = "none"
         if volume is not None:
             check = "confirmed" if volume.confirms(score) else volume.level
@@ -104,11 +126,14 @@ def score_history(
                 bars.index[i],
                 tech.score,
                 uncertainty(tech, None, expects_news=True),
+                composite(adjusted.score, None, bullish_factor=before),
                 score,
                 uncertainty(tech, None, expects_news=True, bear_market=bear),
                 regime or "",
                 strength.score if strength else 0.0,
                 check,
+                alignment or "",
+                " ".join(s.kind for s in chart_structures(chart)),
             )
         )
     out = pd.DataFrame(rows, columns=_COLUMNS).set_index("t")

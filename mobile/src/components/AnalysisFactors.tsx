@@ -3,7 +3,19 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AnalysisReport, MacroInfo, MarketRegime, NewsFlowInfo, ReportCatalyst } from '@/api/client';
 import { money, nf, period, relativeTime, shortDate, signed } from '@/lib/format';
-import { CATALYST_WORD, directionColors, FLOW_WORD, MACRO_SECTION, REGIME_WORD, SCENARIO_WORD, VOLUME_WORD } from '@/lib/labels';
+import {
+  ALIGNMENT_WORD,
+  CATALYST_WORD,
+  directionColors,
+  FLOW_WORD,
+  MACRO_SECTION,
+  MOMENTUM_WORD,
+  REGIME_WORD,
+  SCENARIO_WORD,
+  STRUCTURE_WORD,
+  TREND_WORD,
+  VOLUME_WORD,
+} from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
@@ -20,6 +32,27 @@ export function RegimeBadge({ regime }: { regime: MarketRegime }) {
       color={bear ? t.warnText : t.textSecondary}
       background={bear ? t.warnSoft : t.surfaceAlt}
       accessibilityLabel={`Piyasa rejimi: ${REGIME_WORD[regime.kind]}, ${regime.benchmark_name}, ${shortDate(regime.as_of)} kapanışı`}
+    />
+  );
+}
+
+const LEVEL_EVENTS = new Set(['support_retest', 'support_breakdown', 'resistance_breakout', 'resistance_rejection']);
+
+/** One badge for the chart: the warning first, then divergence or squeeze, the timeframes, a level. */
+export function ChartBadge({ report }: { report: AnalysisReport }) {
+  const t = useTheme();
+  const alignment = report.timeframe_alignment ?? null;
+  const structures = report.chart_structures ?? [];
+  const bounce = alignment?.kind === 'counter_trend_bounce';
+  const structure = structures.find((s) => !LEVEL_EVENTS.has(s.kind)) ?? (!alignment || alignment.kind === 'mixed' ? structures[0] : undefined);
+  if (!bounce && !structure && (!alignment || alignment.kind === 'mixed')) return null;
+  const label = !bounce && structure ? STRUCTURE_WORD[structure.kind] : alignment ? ALIGNMENT_WORD[alignment.kind] : '';
+  return (
+    <Pill
+      label={label}
+      color={bounce ? t.warnText : t.textSecondary}
+      background={bounce ? t.warnSoft : t.surfaceAlt}
+      accessibilityLabel={`Grafik: ${!bounce && structure ? structure.text : `${label}, haftalık trend ${TREND_WORD[alignment!.weekly.direction]}, günlük görünüm ${TREND_WORD[alignment!.daily]}`}`}
     />
   );
 }
@@ -100,6 +133,46 @@ export function FactorRows({ report }: { report: AnalysisReport }) {
       ) : null}
       {regimeEffect ? (
         <FactorRow label="Piyasa rejimi" value={signed(regimeEffect, 2)} note="Aşırı satım sinyali zayıf piyasada yarım sayılır" />
+      ) : null}
+    </>
+  );
+}
+
+const share = (ratio: number) => `%${nf(Math.abs(ratio) * 100, 1)}`;
+const side = (ratio: number) => `${share(ratio)} ${ratio < 0 ? 'altında' : 'üzerinde'}`;
+
+/** Weekly main trend, the daily view and the verified structures of the daily chart. */
+export function ChartRows({ report }: { report: AnalysisReport }) {
+  const alignment = report.timeframe_alignment;
+  const structures = report.chart_structures ?? [];
+  const session = alignment?.session;
+  const weekly = alignment?.weekly;
+  return (
+    <>
+      {alignment && weekly ? (
+        <FactorRow
+          label="Trend (haftalık / günlük)"
+          value={`${TREND_WORD[weekly.direction]} / ${TREND_WORD[alignment.daily]}`}
+          note={[
+            ALIGNMENT_WORD[alignment.kind],
+            weekly.price_vs_sma50 === null ? `haftalık EMA20'nin ${side(weekly.price_vs_ema20)}` : `haftalık SMA50'nin ${side(weekly.price_vs_sma50)}`,
+            `EMA20 8 haftada ${share(weekly.ema20_slope_8w)} ${weekly.ema20_slope_8w < 0 ? 'geriledi' : 'yükseldi'}`,
+            alignment.effect ? `birleşik skora etkisi ${signed(alignment.effect, 2)}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        />
+      ) : null}
+      {structures.map((s) => (
+        <AppText key={s.kind} variant="footnote" tone="secondary">
+          • {s.text}
+        </AppText>
+      ))}
+      {session ? (
+        <AppText variant="caption" tone="muted">
+          Devam eden seans: {session.vwap_distance === null ? '' : `VWAP'ın ${side(session.vwap_distance)} · `}momentum{' '}
+          {MOMENTUM_WORD[session.momentum].toLowerCase()} (skora girmez)
+        </AppText>
       ) : null}
     </>
   );

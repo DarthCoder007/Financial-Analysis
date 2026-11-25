@@ -10,6 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import get_args
 
 import numpy as np
 import pandas as pd
@@ -37,6 +38,8 @@ from app.analysis.scoring import (
     ScenarioParams,
 )
 from app.core.config import Settings
+from app.domain.indicators.chart_structures import StructureKind
+from app.domain.indicators.timeframes import AlignmentKind
 from app.domain.symbols import Symbol, parse_symbol
 from app.providers.http import build_http_client
 from app.providers.registry import build_registry
@@ -51,6 +54,7 @@ SYMBOLS = (
     *("NASDAQ:AAPL", "NASDAQ:MSFT", "NASDAQ:NVDA", "NASDAQ:INTC"),
     *("NYSE:KO", "NYSE:JPM", "NYSE:XOM", "NYSE:BA"),
 )
+MIN_GROUP = 100  # rows a subset needs to be listed
 MIN_SCORE = 0.2  # |T| above this counts as a directional signal in the hit rate
 
 
@@ -184,6 +188,7 @@ def _models_section(rows: pd.DataFrame, study: Study) -> list[str]:
                 test["base"].to_numpy(), test["base_uncertainty"].to_numpy(), study.published
             ),
         ),
+        ("composite.v4", probabilities(test["v4"].to_numpy(), unc, study.published)),
         (f"**{SCORING_VERSION}** (yayımlanan)", probabilities(score, unc, study.published)),
     ]
     body = []
@@ -231,8 +236,72 @@ _VOLUME_TR = {
 }
 
 
+_ALIGNMENT_TR: dict[AlignmentKind, str] = {
+    "aligned_bullish": "haftalık + günlük yukarı",
+    "aligned_bearish": "haftalık + günlük aşağı",
+    "counter_trend_bounce": "düşüş içinde tepki yükselişi",
+    "pullback_in_uptrend": "yükseliş içinde geri çekilme",
+    "mixed": "uyum yok",
+}
+
+
+def _protection_section(rows: pd.DataFrame, study: Study) -> list[str]:
+    """v4 against v5 where the protections act, training and test period apart."""
+    cut = pd.Timestamp(study.split, tz="UTC")
+    periods = (
+        ("Eğitim", rows[rows.index < cut - pd.Timedelta(days=study.gap_days)]),
+        ("Test", rows[rows.index >= cut]),
+    )
+    body = []
+    for period, data in periods:
+        bounce = data["alignment"] == "counter_trend_bounce"
+        bear = data["regime"] == "bear_volatile"
+        groups = (
+            ("tüm satırlar", data),
+            ("tepki yükselişi, v4 skoru > 0", data[bounce & (data["v4"] > 0)]),
+            ("ayı rejimi, v4 skoru > 0", data[bear & (data["v4"] > 0)]),
+        )
+        for name, d in groups:
+            if len(d) < MIN_GROUP:
+                continue
+            outcome, unc = d["outcome"].to_numpy(), d["uncertainty"].to_numpy()
+            old = probabilities(d["v4"].to_numpy(), unc, study.published)
+            new = probabilities(d["score"].to_numpy(), unc, study.published)
+            body.append(
+                [
+                    f"{period}: {name}",
+                    f"{len(d):,}",
+                    _triple(frequencies(outcome)),
+                    f"{old[:, 0].mean():.3f} / {new[:, 0].mean():.3f}",
+                    f"{evaluate(old, outcome).log_loss:.5f}",
+                    f"{evaluate(new, outcome).log_loss:.5f}",
+                    " / ".join(
+                        f"{hit_rate(d[c], d['ret'], min_score=MIN_SCORE):.3f}"
+                        for c in ("v4", "score")
+                    ),
+                ]
+            )
+    return [
+        "Koruyucu katsayılar (v4 → v5):",
+        "",
+        _table(
+            [
+                "Dönem ve alt küme",
+                "n",
+                "Yükseliş / dengeli / düşüş",
+                "Ort. yükseliş tahmini v4 / v5",
+                "Log-loss v4 ↓",
+                "Log-loss v5 ↓",
+                "Yön isabeti v4 / v5",
+            ],
+            body,
+        ),
+        "",
+    ]
+
+
 def _layers_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str]:
-    """What the composite.v3 layers do to the score, on all rows of one horizon."""
+    """What the layers do to the score, on all rows of one horizon."""
     data = rows[rows["horizon"] == horizon]
     outcome = data["outcome"].to_numpy()
     versions = [
@@ -251,6 +320,13 @@ def _layers_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str]
                 ),
             ),
             (
+                "composite.v4",
+                "v4",
+                probabilities(
+                    data["v4"].to_numpy(), data["uncertainty"].to_numpy(), study.published
+                ),
+            ),
+            (
                 SCORING_VERSION,
                 "score",
                 probabilities(
@@ -264,6 +340,14 @@ def _layers_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str]
         ("Göreceli güç > +0,1 (düşen endekste önde)", data[data["strength"] > 0.1]),
         ("Göreceli güç < -0,1 (yükselen endekste geride)", data[data["strength"] < -0.1]),
         *((name, data[data["volume"] == kind]) for kind, name in _VOLUME_TR.items()),
+        *(
+            (f"Uyum: {name}", data[data["alignment"] == kind])
+            for kind, name in _ALIGNMENT_TR.items()
+        ),
+        *(
+            (f"Yapı: {kind}", data[[kind in s.split() for s in data["structures"]]])
+            for kind in get_args(StructureKind)
+        ),
     ]
     body = [
         [
@@ -275,7 +359,7 @@ def _layers_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str]
             f"{hit_rate(d['score'], d['ret'], min_score=MIN_SCORE):.3f}",
         ]
         for name, d in groups
-        if len(d) > 100
+        if len(d) > MIN_GROUP
     ]
     return [
         "Katmanların etkisi (tüm dönem):",
@@ -288,7 +372,7 @@ def _layers_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str]
                 "n",
                 "Getiri > 0",
                 "Yükseliş / dengeli / düşüş",
-                "Rank IC (v3 skoru)",
+                "Rank IC",
                 "Yön isabeti",
             ],
             body,
@@ -322,7 +406,7 @@ def _horizon_section(rows: pd.DataFrame, study: Study, horizon: int) -> list[str
                 "Dengeli",
                 "Düşüş",
                 "v1 tahmin yükseliş / düşüş",
-                "v3 tahmin yükseliş / düşüş",
+                "v5 tahmin yükseliş / düşüş",
             ],
             buckets,
         ),
@@ -344,7 +428,8 @@ def render(results: list[tuple[Study, pd.DataFrame]], end: date) -> str:
         "Her bar, yalnızca o ana kadarki veriyle üretim `technical_score` fonksiyonundan",
         "geçirilir. Haber geçmişi saklanmadığı için birleşik skor = teknik skordur; haber",
         "bileşeni ve temel değerleme terimi bu testte **ölçülmemiştir**; göreceli güç, hacim ve",
-        "piyasa rejimi katmanları üretimdeki gibi uygulanır. Sınıf eşiği: log getiri ±0,5 ·",
+        "piyasa rejimi katmanları ile haftalık/günlük uyum üretimdeki gibi uygulanır. Grafik",
+        "yapıları skora girmez, yalnızca ölçülür. Sınıf eşiği: log getiri ±0,5 ·",
         "oynaklık · √bar.",
         "Pencereler örtüştüğü ve varlıklar birlikte hareket ettiği için n bağımsız gözlem sayısı",
         "değildir. Örneklem bugün hâlâ işlem gören büyük şirketlerdir (hayatta kalma yanlılığı).",
@@ -354,7 +439,13 @@ def render(results: list[tuple[Study, pd.DataFrame]], end: date) -> str:
         "",
     ]
     for study, rows in results:
-        out += [f"## {study.title}", "", *_models_section(rows, study), ""]
+        out += [
+            f"## {study.title}",
+            "",
+            *_models_section(rows, study),
+            "",
+            *_protection_section(rows, study),
+        ]
         for horizon in study.horizons:
             out += _horizon_section(rows, study, horizon)
             out += _layers_section(rows, study, horizon)

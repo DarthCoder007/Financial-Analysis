@@ -11,8 +11,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
+from app.analysis.chart import ChartView
 from app.core.disclaimer import get_disclaimer
 from app.core.errors import ProviderUnavailableError, RateLimitedError
+from app.domain.indicators.timeframes import TimeframeAlignment, WeeklyTrend
 from app.domain.symbols import Symbol
 from app.llm.client import LLMError
 from app.main import create_app
@@ -212,6 +214,34 @@ def test_scan_stores_and_explains_signals(
     assert model == "claude-haiku-5-5"
     assert "MACD, sinyal çizgisini yukarı kesti." in user
     assert AAPL not in user  # a single chart event keeps its template
+
+
+def test_chart_story_reaches_the_summary(
+    client: TestClient, views: dict[str, TechnicalView], llm: FakeLLM
+) -> None:
+    weekly = WeeklyTrend(TRADING, "down", -0.02, -0.08, -0.05)
+    chart = ChartView(TimeframeAlignment("counter_trend_bounce", TRADING, weekly, "up"))
+    cross = TechnicalEvent(RadarTrigger.SMA_CROSS, "bullish", date(2026, 11, 20))
+    views[THYAO] = TechnicalView(0.1, (CROSS, cross), TRADING, chart=chart)
+    scan(client)
+    (_, _, user) = llm.calls[-1]
+    assert "timeframe_alignment: counter_trend_bounce" in user
+    assert "haftalık düşüş içinde tepki yükselişi" in user
+
+
+def test_the_scanner_hands_the_chart_to_the_rules(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[object] = []
+
+    def spy(bars: pd.DataFrame, **kw: object) -> TechnicalView:
+        seen.append(kw["chart"])
+        return TechnicalView(0.0, (), TRADING)
+
+    monkeypatch.setattr("app.radar.scanner.technical_view", spy)
+    scan(client)
+    assert seen
+    assert all(isinstance(c, ChartView) for c in seen)
 
 
 def test_disclosure_text_reaches_the_signal(

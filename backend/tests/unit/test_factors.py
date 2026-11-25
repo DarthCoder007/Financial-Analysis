@@ -1,6 +1,7 @@
 """composite.v3 layers, market regime and invalidation level (pure functions)."""
 
 from datetime import UTC, date, datetime
+from typing import get_args
 
 import numpy as np
 import pandas as pd
@@ -39,6 +40,7 @@ from app.analysis.scoring import (
     uncertainty,
 )
 from app.domain.indicators.engine import snapshot
+from app.domain.indicators.timeframes import AlignmentKind
 from app.domain.market_hours import completed_bars, last_session
 from app.llm.guards import allowed_numbers, check_text
 from app.regime.rules import Regime, classify
@@ -224,7 +226,7 @@ def test_oversold_signals_count_less_in_a_bear_market() -> None:
     assert bullish_factor(calm, "sideways") == 1.0
     # Overbought readings and trend-following scores are not touched.
     assert adjusted(tech(0.4, reversion=-0.8), regime="bear_volatile").score == 0.4
-    assert bullish_factor(adjusted(tech(0.4)), "bear_volatile") == 1.0
+    assert bullish_factor(adjusted(tech(0.4)), "bear_volatile") == 0.75
 
     cautious = composite(bear.score, 0.5, bullish_factor=0.5)
     assert 0 < cautious < composite(calm.score, 0.5)
@@ -235,6 +237,23 @@ def test_oversold_signals_count_less_in_a_bear_market() -> None:
     p = scenario_probabilities(composite(calm.score, 0.5), u, SCENARIO_SHORT)
     p_bear = scenario_probabilities(cautious, u_bear, SCENARIO_SHORT)
     assert p_bear["bullish"] < p["bullish"]
+
+
+def test_protections_overlap_and_never_raise_a_score() -> None:
+    a, reversal = adjusted(tech(0.4)), adjusted(tech(0.1, trend=-0.6, reversion=0.8))
+    assert bullish_factor(a, "bull", "counter_trend_bounce") == 0.5
+    assert bullish_factor(a, "bear_volatile", "counter_trend_bounce") == 0.5
+    for regime in (None, "bull", "sideways", "bear_volatile"):
+        for kind in (None, *get_args(AlignmentKind)):
+            for x in (a, reversal):
+                factor = bullish_factor(x, regime, kind)
+                assert 0 < factor <= bullish_factor(x, regime) <= 1
+                # only a positive composite score is scaled
+                assert composite(-0.4, None, bullish_factor=factor) == -0.4
+                assert 0 < composite(0.4, None, bullish_factor=factor) <= 0.4
+    for kind in get_args(AlignmentKind):
+        if kind != "counter_trend_bounce":
+            assert bullish_factor(a, "bull", kind) == 1.0
 
 
 def test_v3_cannot_claim_more_confidence_than_v2() -> None:

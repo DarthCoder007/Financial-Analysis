@@ -7,8 +7,11 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from app.analysis.chart import ChartView, SessionNote
 from app.analysis.factors import AdjustedTechnical, RelativeStrength, VolumeCheck
 from app.analysis.scoring import ScenarioKind, SentimentAggregate, TechnicalScore
+from app.domain.indicators.chart_structures import Basis, ChartStructure, LevelName
+from app.domain.indicators.timeframes import AlignmentKind, Direction, TimeframeAlignment
 from app.regime.rules import Regime, RegimeKind
 from app.schemas.fundamentals import Fundamentals
 
@@ -25,6 +28,25 @@ SCENARIO_TR: dict[ScenarioKind, str] = {
 _TREND_TR = {"up": "yükseliş eğiliminde", "down": "düşüş eğiliminde", "sideways": "yatay"}
 _MOM_TR = {"positive": "pozitif", "negative": "negatif", "neutral": "nötr"}
 _VOL_TR = {"low": "düşük", "normal": "normal", "high": "yüksek"}
+_DIRECTION_TR: dict[Direction, str] = {
+    "up": "yukarı yönlü",
+    "down": "aşağı yönlü",
+    "sideways": "yatay",
+}
+_ALIGNMENT_TR: dict[AlignmentKind, str] = {
+    "aligned_bullish": "iki zaman dilimi birlikte yukarı yönlü",
+    "aligned_bearish": "iki zaman dilimi birlikte aşağı yönlü",
+    "counter_trend_bounce": "haftalık düşüş içinde tepki yükselişi (boğa tuzağı riski)",
+    "pullback_in_uptrend": "haftalık yükseliş içinde geri çekilme",
+    "mixed": "zaman dilimleri arasında belirgin bir yön uyumu yok",
+}
+_BASIS_TR: dict[Basis, str] = {"rsi": "RSI(14)", "macd": "MACD histogramı"}
+_LEVEL_TR: dict[LevelName, str] = {
+    "support": "yakın destek",
+    "resistance": "yakın direnç",
+    "sma50": "SMA50",
+    "ema200": "EMA200",
+}
 _LABEL_TR = {"bullish": "olumlu", "neutral": "nötr", "bearish": "olumsuz"}
 
 
@@ -82,6 +104,9 @@ class FactInputs:
     fundamentals: Fundamentals | None = None
     valuation_effect: float = 0.0
     invalidation_condition: str | None = None
+    chart: ChartView = field(default_factory=ChartView)
+    alignment_effect: float = 0.0  # on the composite score
+    regime_protection: float = 0.0  # on a positive composite score, bear_volatile only
     flow_line: str | None = None  # stories of the last 72 hours
     catalyst_lines: tuple[str, ...] = ()  # extracted from KAP disclosures, third-party text
 
@@ -94,6 +119,7 @@ class FactInputs:
 class Facts:
     lines: list[str] = field(default_factory=list)
     market: list[str] = field(default_factory=list)
+    chart: list[str] = field(default_factory=list)
     layers: list[str] = field(default_factory=list)
     trend: list[str] = field(default_factory=list)
     momentum: list[str] = field(default_factory=list)
@@ -110,6 +136,83 @@ def _moved(ratio: float) -> str:
 
 def _effect(value: float, what: str = "teknik skora") -> str:
     return f" Bu katmanın {what} etkisi {fsigned(value)}." if abs(value) >= 0.005 else ""
+
+
+def alignment_lines(a: TimeframeAlignment, effect: float = 0.0) -> list[str]:
+    """The story first, then its numbers."""
+    w = a.weekly
+    position = f"fiyat haftalık EMA20'nin {fpct(w.price_vs_ema20)} {_side(w.price_vs_ema20)}"
+    if w.price_vs_sma50 is not None:
+        position += f", SMA50'nin {fpct(w.price_vs_sma50)} {_side(w.price_vs_sma50)}"
+    return [
+        f"Zaman uyumu: haftalık ana trend {_DIRECTION_TR[w.direction]}, günlük görünüm "
+        f"{_DIRECTION_TR[a.daily]}; {_ALIGNMENT_TR[a.kind]}.{_effect(effect, 'birleşik skora')}",
+        f"Son tamamlanan haftada ({fdate(w.as_of)}) {position}; haftalık EMA20 son 8 haftada "
+        f"{_moved(w.slope)}.",
+    ]
+
+
+def _confirmation(s: ChartStructure) -> str:
+    if s.volume_ratio is None:
+        return ""
+    state = "hacim onaylı" if s.volume_confirmed else "hacim onayı yok"
+    return f" ({state}: 20 günlük ortalamanın {fnum(s.volume_ratio)} katı)"
+
+
+def structure_line(s: ChartStructure, decimals: int) -> str:
+    day = s.day.strftime("%d.%m.%Y")
+    if s.kind in ("bullish_divergence", "bearish_divergence"):
+        up = s.kind == "bullish_divergence"
+        name, what = ("Pozitif", "dip") if up else ("Negatif", "tepe")
+        than = ("düşük", "yüksek") if up else ("yüksek", "düşük")
+        since = s.since.strftime("%d.%m.%Y") if s.since else day
+        basis = " ve ".join(_BASIS_TR[b] for b in s.basis)
+        return (
+            f"{name} uyumsuzluk: fiyat {since} tarihine göre {day} tarihinde daha {than[0]} {what} "
+            f"yaparken {basis} daha {than[1]} {what} yaptı."
+        )
+    if s.kind == "bollinger_squeeze":
+        return (
+            "Bollinger sıkışması: bant genişliği son 120 işlem gününün en dar "
+            f"{fpct(s.percentile or 0, 0)} diliminde; sıkışma yön göstermez."
+        )
+    if s.kind in ("squeeze_breakout_up", "squeeze_breakout_down"):
+        where = "üst bandın üzerinde" if s.kind == "squeeze_breakout_up" else "alt bandın altında"
+        return (
+            f"Sıkışma kırılımı: Bollinger sıkışmasının ardından {day} seansı {where} "
+            f"kapandı{_confirmation(s)}."
+        )
+    level = f"{_LEVEL_TR[s.level_name or 'support']} seviyesi ({fnum(s.level or 0.0, decimals)})"
+    match s.kind:
+        case "support_retest":
+            return f"Destek testi: {day} seansında {level} test edildi ve fiyat üzerinde tutundu."
+        case "support_breakdown":
+            return f"Destek kırılımı: {day} seansında {level} altında kapanış{_confirmation(s)}."
+        case "resistance_breakout":
+            return f"Direnç kırılımı: {day} seansında {level} üzerinde kapanış{_confirmation(s)}."
+        case "resistance_rejection":
+            return f"Dirençten dönüş: {day} seansında {level} test edildi ve fiyat altında kaldı."
+    raise AssertionError(s.kind)  # pragma: no cover
+
+
+def session_line(n: SessionNote) -> str:
+    """The running session, as context only."""
+    where = ""
+    if n.vwap_distance is not None:
+        where = f" fiyat VWAP'ın {fpct(n.vwap_distance)} {_side(n.vwap_distance)},"
+    return (
+        f"Devam eden seans (yalnızca bağlam, skora girmez):{where} son bir saatin momentumu "
+        f"{_MOM_TR[n.momentum]}."
+    )
+
+
+def alignment_risk(a: TimeframeAlignment | None) -> str | None:
+    if a is None or a.kind != "counter_trend_bounce":
+        return None
+    return (
+        "Haftalık ana trend aşağı yönlüyken görülen yükseliş tepki alımı sınırında kalabilir "
+        "(boğa tuzağı riski)."
+    )
 
 
 def regime_line(regime: Regime, benchmark: str) -> str:
@@ -227,6 +330,16 @@ def build_facts(f: FactInputs) -> Facts:
         res = " / ".join(fnum(v, d) for v in f.resistance) or "yok"
         out.lines.append(f"Yakın destek seviyeleri: {sup}; yakın direnç seviyeleri: {res}.")
 
+    chart = f.chart
+    if chart.alignment is not None:
+        story, numbers = alignment_lines(chart.alignment, f.alignment_effect)
+        out.chart.append(story)
+    out.chart += [structure_line(s, d) for s in chart.structures]
+    if chart.alignment is not None:
+        out.chart.append(numbers)
+    if chart.session is not None:
+        out.chart.append(session_line(chart.session))
+
     adjusted = f.adjusted
     if f.regime is not None:
         out.market.append(regime_line(f.regime, f.benchmark_name))
@@ -240,6 +353,11 @@ def build_facts(f: FactInputs) -> Facts:
         out.layers.append(
             "Zayıf piyasa rejiminde aşırı satım sinyali yarım ağırlıkla sayıldı."
             + _effect(adjusted.regime)
+        )
+    if f.regime_protection:
+        out.layers.append(
+            "Zayıf piyasa rejiminde pozitif birleşik skor temkinli sayıldı."
+            + _effect(f.regime_protection, "birleşik skora")
         )
     if f.fundamentals is not None:
         out.layers.append(valuation_line(f.fundamentals, f.valuation_effect))
@@ -287,6 +405,7 @@ def all_fact_lines(facts: Facts) -> list[str]:
     return [
         *facts.lines[:2],
         *facts.market,
+        *facts.chart,
         *facts.trend,
         *facts.momentum,
         *facts.layers,
@@ -337,10 +456,14 @@ def template_narrative(f: FactInputs, facts: Facts, dominant: ScenarioKind) -> N
     }
     momentum = facts.momentum[: 1 if facts.layers else 2]
     layers = [ln for ln in facts.layers[1:] if "etkisi" in ln or "hacim" in ln][:1]
-    rationale = [*facts.trend[:2], *momentum, *layers, *f.catalyst_lines[:1], *facts.news[:1]]
+    chart = facts.chart[: len(f.chart.structures) + (f.chart.alignment is not None)][:2]
+    trend = facts.trend[: 1 if chart else 2]
+    momentum = momentum[: 2 - len(chart)]
+    rationale = [*chart, *trend, *momentum, *layers, *f.catalyst_lines[:1], *facts.news[:1]]
     if len(rationale) < 2:
         rationale += [ln for ln in facts.lines if ln not in rationale][: 2 - len(rationale)]
-    risks: list[str] = []
+    bounce = alignment_risk(f.chart.alignment)
+    risks: list[str] = [bounce] if bounce else []
     if t.volatility_label == "high":
         risks.append("Oynaklık yüksek; kısa sürede sert fiyat hareketleri görülebilir.")
     if f.volume is not None and f.volume.level == "low":

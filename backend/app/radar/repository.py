@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.db.models import RadarSignalRow
 from app.domain.symbols import Symbol
 from app.news.stories import NewsFlow
-from app.radar.facts import fact_lines, template_summary
+from app.radar.facts import chart_lines, fact_lines, template_summary
 from app.radar.rules import MEDIUM, RULES_VERSION, Candidate, TechnicalView
 from app.radar.summaries import PROMPT_VERSION, SummaryRequest, render_context, render_news
 
@@ -252,6 +252,7 @@ def _fill(row: RadarSignalRow, ev: Evaluation, c: Candidate) -> None:
         symbol=ev.symbol.canonical,
         name=ev.name,
         direction=c.direction,
+        chart=chart_lines(c, ev.view),
         facts=fact_lines(c, ev.view, ev.flow),
         news=[
             render_news(x.source_name, x.label, x.title, x.impact)

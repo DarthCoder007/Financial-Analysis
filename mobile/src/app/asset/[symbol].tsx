@@ -19,7 +19,7 @@ import {
   useRemoveFromWatchlist,
   useWatchlist,
 } from '@/api/hooks';
-import { CatalystRow, FactorRows, flowHint, InvalidationBox, MacroRows, NARROW, RegimeBadge, StoryRows } from '@/components/AnalysisFactors';
+import { CatalystRow, ChartBadge, ChartRows, FactorRows, flowHint, InvalidationBox, MacroRows, NARROW, RegimeBadge, StoryRows } from '@/components/AnalysisFactors';
 import { AnalysisProgress } from '@/components/AnalysisProgress';
 import { BenchmarkCard } from '@/components/BenchmarkCard';
 import { ScoreBar, ShareBar } from '@/components/charts';
@@ -127,6 +127,7 @@ function AnalysisBody({
     color: directionColors(t, scenarioDirection(s.kind))[0],
   }));
   const ts = report.technical_summary;
+  const chartLines = new Set((report.chart_structures ?? []).map((s) => s.text)); // shown as rows already
   const ss = report.sentiment_summary;
   const shown = new Set(report.catalysts.map((c) => c.id));
   const scores = [
@@ -142,7 +143,10 @@ function AnalysisBody({
           <AppText variant="caption" tone="muted">
             Kısa vadeli görünüm
           </AppText>
-          {report.market_regime ? <RegimeBadge regime={report.market_regime} /> : null}
+          <View style={styles.badges}>
+            {report.market_regime ? <RegimeBadge regime={report.market_regime} /> : null}
+            <ChartBadge report={report} />
+          </View>
         </View>
         <AppText variant="title" color={domText}>
           {SCENARIO_WORD[report.dominant_scenario]}
@@ -197,7 +201,7 @@ function AnalysisBody({
             </AppText>
           ) : null}
         </Collapsible>
-        <Collapsible title="Skorlar" hint="−1 düşüş · +1 yükseliş" open={open === 'scores'} onToggle={() => toggle('scores')}>
+        <Collapsible title="Skorlar / teknik detay" hint="−1 düşüş · +1 yükseliş" open={open === 'scores'} onToggle={() => toggle('scores')}>
           {scores.map((s) => (
             <View key={s.label} style={{ gap: 6 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -211,11 +215,12 @@ function AnalysisBody({
               <ScoreBar value={s.value} />
             </View>
           ))}
+          <ChartRows report={report} />
           <FactorRows report={report} />
           <AppText variant="caption" tone="muted">
             Belirsizlik %{nf(report.scores.uncertainty * 100, 0)} · {ss.material_count} önemli haber / {ss.window_days} gün
           </AppText>
-          {report.rationale.map((r) => (
+          {report.rationale.filter((r) => !chartLines.has(r) && !r.startsWith('Zaman uyumu:')).map((r) => (
             <AppText key={r} variant="footnote" tone="secondary">
               • {r}
             </AppText>
@@ -827,6 +832,7 @@ export default function AssetScreen() {
 
 const styles = StyleSheet.create({
   reportTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.xs, height: 56, gap: space.xs },
   feed: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 4 },
   notice: { paddingHorizontal: space.xl, paddingTop: space.lg },

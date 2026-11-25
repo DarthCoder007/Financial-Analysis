@@ -1,16 +1,18 @@
-"""Market context of a report: benchmark regime, relative strength, volume and key figures.
+"""Context of a report: benchmark regime, relative strength, volume, key figures and what the
+daily chart shows.
 
 Every part is optional: whatever is unavailable is None and leaves the scores as they are.
 """
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 import pandas as pd
 import structlog
 
+from app.analysis.chart import ChartView, SessionNote, chart_view
 from app.analysis.factors import (
     RelativeStrength,
     VolumeCheck,
@@ -19,6 +21,7 @@ from app.analysis.factors import (
 )
 from app.core.errors import AppError
 from app.domain.indicators.engine import SNAPSHOT_WARMUP
+from app.domain.intraday import daily_atr, momentum, vwap
 from app.domain.market_hours import completed_bars
 from app.domain.periods import fetch_start
 from app.domain.symbols import Symbol
@@ -40,6 +43,7 @@ class MarketContext:
     strength: RelativeStrength | None = None
     volume: VolumeCheck | None = None
     fundamentals: Fundamentals | None = None
+    chart: ChartView = field(default_factory=ChartView)
 
     @property
     def regime(self) -> RegimeKind | None:
@@ -73,10 +77,10 @@ class MarketContextLoader:
         self._clock = clock
 
     async def load(self, symbol: Symbol, daily: pd.DataFrame | None) -> MarketContext:
-        """`daily`: daily bars if the caller has them. Funds have no context: one price a day, no
+        """`daily`: daily bars if the caller has them. Funds only have a chart: one price a day, no
         volume and no common benchmark."""
         if symbol.market is Market.TEFAS:
-            return MarketContext()
+            return MarketContext(chart=await self._chart(symbol, await self._daily(symbol, daily)))
         benchmark, bars, fundamentals = await asyncio.gather(
             self._regimes.get(symbol.market),
             self._daily(symbol, daily),
@@ -85,7 +89,27 @@ class MarketContextLoader:
         strength = volume = None
         if bars is not None:
             strength, volume = layers(symbol, bars, benchmark, now=self._clock())
-        return MarketContext(benchmark, strength, volume, fundamentals)
+        return MarketContext(
+            benchmark, strength, volume, fundamentals, await self._chart(symbol, bars)
+        )
+
+    async def _chart(self, symbol: Symbol, daily: pd.DataFrame | None) -> ChartView:
+        if daily is None:
+            return ChartView()
+        view = await asyncio.to_thread(chart_view, daily, symbol.market, self._clock())
+        return replace(view, session=self._session(symbol, daily))
+
+    def _session(self, symbol: Symbol, daily: pd.DataFrame) -> SessionNote | None:
+        found = self._prices.cached_session(symbol)
+        if found is None:
+            return None
+        bars = found.bars
+        average, last = vwap(bars), float(bars["close"].iloc[-1])
+        return SessionNote(
+            as_of=bars.index[-1].to_pydatetime(),
+            vwap_distance=round(last / average - 1.0, 6) if average else None,
+            momentum=momentum(bars, average, daily_atr(daily)),
+        )
 
     async def _daily(self, symbol: Symbol, daily: pd.DataFrame | None) -> pd.DataFrame | None:
         if daily is not None:

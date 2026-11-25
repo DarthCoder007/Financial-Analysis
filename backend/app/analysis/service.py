@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import structlog
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.analysis.chart import ChartView
 from app.analysis.context import MarketContext, MarketContextLoader
 from app.analysis.factors import (
     VALUATION_MEDIUM,
@@ -27,6 +28,7 @@ from app.analysis.facts import (
     build_facts,
     fdate,
     sentiment_label,
+    structure_line,
     template_narrative,
     with_market_risk,
 )
@@ -71,6 +73,7 @@ from app.news.service import NewsService
 from app.news.stories import cluster
 from app.schemas.analysis import (
     AnalysisReport,
+    ChartStructureInfo,
     Horizon,
     KeyLevels,
     MarketRegime,
@@ -82,10 +85,13 @@ from app.schemas.analysis import (
     ScoringFactors,
     SentimentDriver,
     SentimentSummary,
+    SessionNoteInfo,
     TechnicalComponents,
     TechnicalSummary,
+    TimeframeAlignmentInfo,
     ValuationInfo,
     VolumeInfo,
+    WeeklyTrendInfo,
 )
 from app.schemas.common import Interval, Market, Range
 from app.schemas.indicators import IndicatorSnapshot
@@ -293,12 +299,14 @@ class AnalysisService:
         if key_figures is not None:
             value = valuation_score(key_figures.pe, key_figures.pb, key_figures.not_meaningful)
         valuation = round(cfg.valuation_weight * (value or 0.0), 4)
-        comp = composite(
-            adjusted.score,
-            agg.score,
-            valuation=valuation,
-            bullish_factor=bullish_factor(adjusted, market.regime),
-        )
+        alignment = market.chart.alignment.kind if market.chart.alignment else None
+
+        def combined(factor: float) -> float:
+            return composite(adjusted.score, agg.score, valuation=valuation, bullish_factor=factor)
+
+        comp = combined(bullish_factor(adjusted, market.regime, alignment))
+        by_regime = combined(bullish_factor(adjusted, market.regime))
+        alignment_effect = round(comp - by_regime, 4)
         unc = uncertainty(
             tech,
             agg.score,
@@ -352,6 +360,9 @@ class AnalysisService:
             fundamentals=key_figures if value is not None else None,
             valuation_effect=valuation,
             invalidation_condition=stop.condition if stop else None,
+            chart=market.chart,
+            alignment_effect=alignment_effect,
+            regime_protection=round(by_regime - combined(1.0), 4),
             flow_line=flow_line(flow),
             catalyst_lines=tuple(
                 f"KAP ({fdate(r.published_at)}): {c.impact_summary}"
@@ -435,6 +446,8 @@ class AnalysisService:
             ),
             market_regime=_regime(market),
             factors=_factors(market, adjusted, value, valuation),
+            timeframe_alignment=_alignment(market.chart, alignment_effect),
+            chart_structures=_structures(market.chart, shown),
             catalysts=[
                 ReportCatalyst(
                     id=r.id,
@@ -554,6 +567,7 @@ class AnalysisService:
                 "support_levels": inputs.support,
                 "resistance_levels": inputs.resistance,
                 "market_regime": market.regime,
+                **_chart_computed(market.chart, inputs.price_decimals),
                 "invalidation_level": invalidation_level,
             },
             facts=facts,
@@ -605,6 +619,66 @@ def _regime(market: MarketContext) -> MarketRegime | None:
         return_20d=regime.return_20d,
         volatility_percentile=regime.volatility_percentile,
     )
+
+
+def _alignment(chart: ChartView, effect: float) -> TimeframeAlignmentInfo | None:
+    a, n = chart.alignment, chart.session
+    if a is None:
+        return None
+    w = a.weekly
+    return TimeframeAlignmentInfo(
+        kind=a.kind,
+        as_of=a.as_of,
+        weekly=WeeklyTrendInfo(
+            as_of=w.as_of,
+            direction=w.direction,
+            price_vs_ema20=round(w.price_vs_ema20, 6),
+            price_vs_sma50=None if w.price_vs_sma50 is None else round(w.price_vs_sma50, 6),
+            ema20_slope_8w=round(w.slope, 6),
+        ),
+        daily=a.daily,
+        effect=effect,
+        session=None
+        if n is None
+        else SessionNoteInfo(as_of=n.as_of, vwap_distance=n.vwap_distance, momentum=n.momentum),
+    )
+
+
+def _structures(chart: ChartView, decimals: int) -> list[ChartStructureInfo]:
+    return [
+        ChartStructureInfo(
+            kind=s.kind,
+            direction=s.direction,
+            day=s.day,
+            since=s.since,
+            basis=list(s.basis),
+            level=None if s.level is None else round(s.level, decimals),
+            level_name=s.level_name,
+            volume_ratio=s.volume_ratio,
+            volume_confirmed=s.volume_confirmed,
+            text=structure_line(s, decimals),
+        )
+        for s in chart.structures
+    ]
+
+
+def _chart_computed(chart: ChartView, decimals: int) -> dict[str, object]:
+    """The structured part of the chart for the narrative; its sentences are in the facts."""
+    a = chart.alignment
+    return {
+        "timeframe_alignment": a.kind if a else None,
+        "weekly_trend": a.weekly.direction if a else None,
+        "daily_trend": a.daily if a else None,
+        "chart_structures": [
+            {
+                "kind": s.kind,
+                "direction": s.direction,
+                "volume_confirmed": s.volume_confirmed,
+                **({} if s.level is None else {"level": round(s.level, decimals)}),
+            }
+            for s in chart.structures
+        ],
+    }
 
 
 def _factors(
