@@ -10,7 +10,9 @@ Gerekenler: root erişimli VDS, alan adı (A kaydı sunucunun IPv4 adresine bakm
    İlk çalıştırma bir anahtar yazıp durur. Anahtarı GitHub'da depo > Settings > Deploy keys altına **salt okunur** ekleyin,
    aynı komutu yeniden çalıştırın. (Anahtar eklenmeden kod `git bundle` ile SSH üzerinden `/opt/esvex`'e konabilir; `setup.sh`
    devam eder, `update.sh` için anahtar yine gerekir.)
-3. API anahtarları: `nano /etc/esvex/esvex.env`, sonra `systemctl restart esvex`.
+3. `AUTH_JWT_SECRET` sunucuda kendiliğinden üretilir (`ensure-secrets.sh`; `update.sh` de çalıştırır). Değişirse kimse çıkış yapmaz,
+   uygulama yeni token alır.
+4. API anahtarları: `nano /etc/esvex/esvex.env`, sonra `systemctl restart esvex`.
 
 ## Mevcut verinin taşınması
 `dev.db` tek başına kopyalanmaz: son kayıtlar `dev.db-wal` içinde olabilir. Bilgisayarda backend kapalıyken, `backend/` içinde:
@@ -31,6 +33,8 @@ rm /root/move.db
 ```
 
 ## İşletim
+- `update.sh` Caddy ayarını değiştirmez; `deploy/Caddyfile` değiştiyse `setup.sh`'yi yeniden çalıştırın.
+- Hesaplar (ADR 0018) veritabanındadır: yedekler e-posta adreslerini ve şifre özetlerini (Argon2id) içerir, dikkatle saklayın.
 - Güncelleme (önce yedek alır): `bash /opt/esvex/deploy/update.sh`
 - Günlük: `journalctl -u esvex -f`
 - Yedek: her gün 03:30, 14 gün saklanır: `/var/lib/esvex/backups/`. Elle: `systemctl start esvex-backup`

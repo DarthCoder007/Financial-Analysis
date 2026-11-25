@@ -17,10 +17,60 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     text,
+    true,
 )
+from sqlalchemy.engine.interfaces import ExecutionContext
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UTCDateTime
+from app.domain.owners import user_of
+
+
+def _account(context: ExecutionContext) -> str | None:
+    """Column default: the account of a new row follows from its owner key."""
+    owner: str = context.get_current_parameters()["device_id"]  # type: ignore[attr-defined]
+    return user_of(owner)
+
+
+class UserRow(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)  # always lower case
+    password_hash: Mapped[str] = mapped_column(String(255))  # Argon2id
+    full_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+
+
+class AuthSessionRow(Base):
+    """One sign-in on one device; ends when it expires, on sign-out or when a used refresh token
+    is presented again."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class RefreshTokenRow(Base):
+    """Only the SHA-256 of a token is stored. Used tokens stay until they expire, so that a second
+    use is noticed."""
+
+    __tablename__ = "refresh_tokens"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("auth_sessions.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class NewsItemRow(Base):
@@ -117,11 +167,16 @@ class FetchStateRow(Base):
 
 
 class WatchlistItemRow(Base):
-    """Per-device watchlist (MVP: anonymous device id from the X-Device-Id header)."""
+    """Watchlist of one owner: `device_id` is the X-Device-Id of a guest or the key of an account
+    (app/domain/owners.py)."""
 
     __tablename__ = "watchlist_items"
 
     device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Set for rows of an account, null for guests (see app/domain/owners.py).
+    user_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("users.id"), default=_account, index=True
+    )
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
     added_at: Mapped[datetime] = mapped_column(UTCDateTime())
     # Last time the device opened the asset with a "Yeni KAP" badge (see WatchlistService).
@@ -129,11 +184,15 @@ class WatchlistItemRow(Base):
 
 
 class PortfolioPositionRow(Base):
-    """Per-device position (anonymous device id, see WatchlistItemRow)."""
+    """Position of one owner (see WatchlistItemRow)."""
 
     __tablename__ = "portfolio_positions"
 
     device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Set for rows of an account, null for guests (see app/domain/owners.py).
+    user_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("users.id"), default=_account, index=True
+    )
     symbol: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
     quantity: Mapped[float] = mapped_column(Float)
     average_cost: Mapped[float] = mapped_column(Float)  # per unit, in the asset's currency
@@ -144,13 +203,17 @@ class PortfolioPositionRow(Base):
 
 
 class PortfolioTransactionRow(Base):
-    """What a device bought, sold or received (append-only, the newest entry can be undone).
+    """What an owner bought, sold or received (append-only, the newest entry can be undone).
     The position before and after is kept: undo restores it only while it is unchanged."""
 
     __tablename__ = "portfolio_transactions"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     device_id: Mapped[str] = mapped_column(String(64))
+    # Set for rows of an account, null for guests (see app/domain/owners.py).
+    user_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("users.id"), default=_account, index=True
+    )
     symbol: Mapped[str] = mapped_column(String(32))
     kind: Mapped[str] = mapped_column(String(8))  # buy | sell | dividend
     executed_on: Mapped[dt.date] = mapped_column(Date)
@@ -222,12 +285,16 @@ class RadarSignalRow(Base):
 
 
 class PriceAlertRow(Base):
-    """Threshold set by one device (anonymous device id, see WatchlistItemRow); reported once."""
+    """Threshold set by one owner (see WatchlistItemRow); reported once."""
 
     __tablename__ = "price_alerts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     device_id: Mapped[str] = mapped_column(String(64), index=True)
+    # Set for rows of an account, null for guests (see app/domain/owners.py).
+    user_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("users.id"), default=_account, index=True
+    )
     symbol: Mapped[str] = mapped_column(String(32))
     kind: Mapped[str] = mapped_column(String(16))  # price_above | price_below | rsi_above | ...
     threshold: Mapped[float] = mapped_column(Float)
@@ -254,11 +321,15 @@ class PriceAlertRow(Base):
 
 
 class MorningDigestRow(Base):
-    """One overnight summary per device and day (Europe/Istanbul)."""
+    """One overnight summary per owner (see WatchlistItemRow) and day (Europe/Istanbul)."""
 
     __tablename__ = "morning_digests"
 
     device_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Set for rows of an account, null for guests (see app/domain/owners.py).
+    user_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("users.id"), default=_account, index=True
+    )
     date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
     bullets: Mapped[list[str]] = mapped_column(JSON)
     closes: Mapped[list[dict[str, Any]]] = mapped_column(JSON)

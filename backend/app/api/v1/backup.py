@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.deps import BackupServiceDep, DeviceId
+from app.api.deps import BackupServiceDep, OwnerKey
 from app.api.v1.responses import DATA_ERRORS
 from app.schemas.backup import Backup, RestoreResult
 
@@ -13,8 +13,8 @@ router = APIRouter(prefix="/backup", tags=["backup"])
     summary="Watchlist, positions and transaction log of the device as a portable document",
     responses=DATA_ERRORS,
 )
-async def export_backup(device_id: DeviceId, service: BackupServiceDep) -> Backup:
-    return await service.export(device_id)
+async def export_backup(owner: OwnerKey, service: BackupServiceDep) -> Backup:
+    return await service.export(owner)
 
 
 @router.post(
@@ -23,7 +23,5 @@ async def export_backup(device_id: DeviceId, service: BackupServiceDep) -> Backu
     summary="Merge a backup into the device's lists (all or nothing, deletes nothing)",
     responses=DATA_ERRORS,
 )
-async def restore_backup(
-    body: Backup, device_id: DeviceId, service: BackupServiceDep
-) -> RestoreResult:
-    return await service.restore(device_id, body)
+async def restore_backup(body: Backup, owner: OwnerKey, service: BackupServiceDep) -> RestoreResult:
+    return await service.restore(owner, body)

@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { queryClient } from '@/api/client';
 import { loadServer, useServer } from '@/api/server';
+import { loadSession, useSession } from '@/api/session';
 import { Optional } from '@/components/CrashGuard';
 import { NotificationsHost } from '@/components/NotificationsHost';
 import { SettingsProvider, useSettings, useTheme } from '@/theme/settings';
@@ -27,10 +28,12 @@ function ThemedStack() {
   const t = useTheme();
   const settings = useSettings();
   const server = useServer();
-  const ready = settings.ready && server.ready;
+  const session = useSession();
+  const ready = settings.ready && server.ready && session.ready;
 
   useEffect(() => {
     void loadServer();
+    void loadSession();
   }, []);
 
   useEffect(() => {
@@ -50,24 +53,32 @@ function ThemedStack() {
     };
   }, [t]);
 
-  if (!server.ready) return null; // the first requests must already go to the saved server
+  if (!server.ready || !session.ready) return null; // the first requests must already go to the saved server, as the right user
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="asset/[symbol]" />
-        <Stack.Screen name="position" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="holding" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="price-alert" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="digest" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="restore" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+        <Stack.Protected guard={session.entered} redirectTo="/welcome">
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="asset/[symbol]" />
+          <Stack.Screen name="position" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="holding" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="price-alert" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="digest" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="restore" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="account" options={{ presentation: 'modal' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!session.entered} redirectTo="/">
+          <Stack.Screen name="welcome" />
+        </Stack.Protected>
         <Stack.Screen name="server" options={{ presentation: 'modal' }} />
       </Stack>
-      <Optional>
-        <NotificationsHost />
-      </Optional>
+      {session.entered ? (
+        <Optional>
+          <NotificationsHost />
+        </Optional>
+      ) : null}
     </ThemeProvider>
   );
 }

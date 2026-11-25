@@ -38,6 +38,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an account; guest data of X-Device-Id moves to it */
+        post: operations["register_api_v1_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in; guest data of X-Device-Id moves to the account */
+        post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a refresh token for a new pair (the old one is used up)
+         * @description Presenting a used-up token again ends the session.
+         */
+        post: operations["refresh_api_v1_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the session of a refresh token (idempotent) */
+        post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in account */
+        get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/claim-guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move the guest data of X-Device-Id to the account (idempotent) */
+        post: operations["claim_guest_api_v1_auth_claim_guest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/search": {
         parameters: {
             query?: never;
@@ -728,6 +833,38 @@ export interface components {
              */
             sufficient: boolean;
         };
+        /** AuthSession */
+        AuthSession: {
+            /**
+             * Access Token
+             * @description JWT for `Authorization: Bearer`.
+             */
+            access_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             * @constant
+             */
+            token_type: "bearer";
+            /**
+             * Expires In
+             * @description Lifetime of the access token in seconds.
+             */
+            expires_in: number;
+            /**
+             * Refresh Token
+             * @description Single use: every /auth/refresh answers with the next one.
+             */
+            refresh_token: string;
+            /**
+             * Refresh Expires At
+             * Format: date-time
+             */
+            refresh_expires_at: string;
+            user: components["schemas"]["UserProfile"];
+            /** @description Merge of the device's guest data (register and login with X-Device-Id); null when there was no device id or the merge has to be repeated with /auth/claim-guest. */
+            guest_claim?: components["schemas"]["GuestClaimResult"] | null;
+        };
         /**
          * Backup
          * @description File format of an export. `version` changes when an older app could not read it.
@@ -1282,6 +1419,45 @@ export interface components {
              */
             source: string;
         };
+        /**
+         * GuestClaimResult
+         * @description Guest data of a device that moved to the account. Nothing is ever listed twice.
+         */
+        GuestClaimResult: {
+            /** Watchlist Added */
+            watchlist_added: number;
+            /**
+             * Watchlist Kept
+             * @description Were on the account's watchlist already.
+             */
+            watchlist_kept: number;
+            /** Positions Added */
+            positions_added: number;
+            /**
+             * Positions Kept
+             * @description The account had the same position already.
+             */
+            positions_kept: number;
+            /**
+             * Positions Conflicting
+             * @description Symbols the account holds with another quantity or cost. The account's position stays; the guest's and its log stay on the device, where they are visible after signing out.
+             */
+            positions_conflicting: string[];
+            /** Transactions Added */
+            transactions_added: number;
+            /**
+             * Transactions Kept
+             * @description Were in the account's log already.
+             */
+            transactions_kept: number;
+            /** Price Alerts Added */
+            price_alerts_added: number;
+            /**
+             * Price Alerts Kept
+             * @description The account was waiting for the same already.
+             */
+            price_alerts_kept: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1544,6 +1720,20 @@ export interface components {
             placement: "overlay" | "pane";
             /** Points */
             points: components["schemas"]["ValuePoint"][];
+        };
+        /** LoginRequest */
+        LoginRequest: {
+            /**
+             * Email
+             * Format: email
+             * @example ad@example.com
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
         };
         /** MacdParams */
         MacdParams: {
@@ -2516,6 +2706,14 @@ export interface components {
          * @enum {string}
          */
         Range: "1d" | "1wk" | "1mo" | "3mo" | "6mo" | "1y" | "5y";
+        /** RefreshTokenRequest */
+        RefreshTokenRequest: {
+            /**
+             * Refresh Token
+             * Format: password
+             */
+            refresh_token: string;
+        };
         /**
          * RegimeStats
          * @description Regime of the market's benchmark when the signal appeared; 'unknown': funds or no data.
@@ -2527,6 +2725,23 @@ export interface components {
              */
             regime: "bull" | "sideways" | "bear_volatile" | "unknown";
             stats: components["schemas"]["AuditStats"];
+        };
+        /** RegisterRequest */
+        RegisterRequest: {
+            /**
+             * Email
+             * Format: email
+             * @example ad@example.com
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             * @description At least 8 characters with an upper-case and a lower-case letter, a digit and a special character. 422 with `details.reason = weak_password` and `details.missing` otherwise.
+             */
+            password: string;
+            /** Full Name */
+            full_name?: string | null;
         };
         /**
          * RelativeStrengthInfo
@@ -2968,6 +3183,20 @@ export interface components {
             /** Dividends */
             dividends: number;
         };
+        /** UserProfile */
+        UserProfile: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -3251,6 +3480,293 @@ export interface operations {
             };
         };
     };
+    register_api_v1_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSession"];
+                };
+            };
+            /** @description EMAIL_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    login_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSession"];
+                };
+            };
+            /** @description UNAUTHORIZED | INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    refresh_api_v1_auth_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSession"];
+                };
+            };
+            /** @description UNAUTHORIZED | INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            /** @description UNAUTHORIZED | INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    claim_guest_api_v1_auth_claim_guest_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestClaimResult"];
+                };
+            };
+            /** @description UNAUTHORIZED | INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     search_assets_api_v1_assets_search_get: {
         parameters: {
             query: {
@@ -3271,6 +3787,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetSearchResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -3333,6 +3858,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceSeries"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -3399,6 +3933,15 @@ export interface operations {
                     "application/json": components["schemas"]["IndicatorBundle"];
                 };
             };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description SYMBOL_NOT_FOUND */
             404: {
                 headers: {
@@ -3456,6 +3999,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Fundamentals"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -3517,6 +4069,15 @@ export interface operations {
                     "application/json": components["schemas"]["FundProfile"];
                 };
             };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description SYMBOL_NOT_FOUND */
             404: {
                 headers: {
@@ -3574,6 +4135,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FundBenchmark"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -3641,6 +4211,15 @@ export interface operations {
                     "application/json": components["schemas"]["NewsPage"];
                 };
             };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description SYMBOL_NOT_FOUND */
             404: {
                 headers: {
@@ -3705,6 +4284,15 @@ export interface operations {
                     "application/json": components["schemas"]["NewsPage"];
                 };
             };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description SYMBOL_NOT_FOUND */
             404: {
                 headers: {
@@ -3766,6 +4354,15 @@ export interface operations {
                     "application/json": components["schemas"]["AnalysisReport"];
                 };
             };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description SYMBOL_NOT_FOUND */
             404: {
                 headers: {
@@ -3808,7 +4405,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -3823,6 +4420,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Watchlist"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -3867,7 +4473,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -3886,6 +4492,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Watchlist"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -3930,7 +4545,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path: {
@@ -3951,6 +4566,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description SYMBOL_NOT_FOUND */
             404: {
@@ -3994,7 +4618,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path: {
@@ -4012,6 +4636,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Watchlist"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4056,7 +4689,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4071,6 +4704,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4119,7 +4761,7 @@ export interface operations {
                 limit?: number;
             };
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4134,6 +4776,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionLog"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4178,7 +4829,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4197,6 +4848,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionLog"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4241,7 +4901,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path: {
@@ -4258,6 +4918,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionLog"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4302,7 +4971,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path: {
@@ -4324,6 +4993,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4368,7 +5046,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path: {
@@ -4386,6 +5064,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4430,7 +5117,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path: {
@@ -4451,6 +5138,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description SYMBOL_NOT_FOUND */
             404: {
@@ -4499,12 +5195,12 @@ export interface operations {
                 market?: "ALL" | "BIST" | "TEFAS" | "GLOBAL";
                 /** @description Canonical symbol */
                 symbol?: string | null;
-                /** @description Only the device's watchlist and portfolio (X-Device-Id required). */
+                /** @description Only the own watchlist and portfolio (device id or token required). */
                 mine?: boolean;
                 limit?: number;
             };
             header?: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id"?: string | null;
             };
             path?: never;
@@ -4519,6 +5215,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RadarPage"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4577,6 +5282,15 @@ export interface operations {
                     "application/json": components["schemas"]["RadarPerformance"];
                 };
             };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description SYMBOL_NOT_FOUND */
             404: {
                 headers: {
@@ -4619,7 +5333,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4634,6 +5348,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertPage"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4678,7 +5401,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4693,6 +5416,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceAlertList"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4737,7 +5469,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4756,6 +5488,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceAlertList"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4800,7 +5541,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path: {
@@ -4817,6 +5558,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PriceAlertList"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4861,7 +5611,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4876,6 +5626,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DigestPage"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4920,7 +5679,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4935,6 +5694,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Backup"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */
@@ -4979,7 +5747,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Anonymous per-install id generated by the app (MVP, no auth). */
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
                 "X-Device-Id": string;
             };
             path?: never;
@@ -4998,6 +5766,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RestoreResult"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description SYMBOL_NOT_FOUND */

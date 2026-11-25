@@ -65,7 +65,13 @@
           "enableRemoteNotifications": false
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

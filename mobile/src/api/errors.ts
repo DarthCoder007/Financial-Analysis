@@ -11,6 +11,11 @@ export class TimeoutError extends Error {
   override name = 'TimeoutError';
 }
 
+/** The account's session is over: the portal asks to sign in again. */
+export class SessionEndedError extends Error {
+  override name = 'SessionEndedError';
+}
+
 /** The server could not be reached at all. */
 export class NetworkError extends Error {
   override name = 'NetworkError';
@@ -29,7 +34,18 @@ const UNKNOWN: Problem = {
   message: 'Beklenmeyen bir sorun çıktı. Biraz sonra tekrar deneyin.',
 };
 
+const SIGNED_OUT: Problem = {
+  title: 'Oturumunuz sona erdi',
+  message: 'Hesabınızdaki verileri görmek için yeniden giriş yapın.',
+};
+
 const BY_CODE: Record<string, Problem> = {
+  UNAUTHORIZED: SIGNED_OUT,
+  INVALID_CREDENTIALS: { title: 'Giriş yapılamadı', message: 'E-posta veya şifre hatalı.' },
+  EMAIL_TAKEN: {
+    title: 'Bu e-posta kayıtlı',
+    message: 'Bu adresle bir hesap var. Giriş Yap sekmesinden devam edin.',
+  },
   SYMBOL_NOT_FOUND: {
     title: 'Veri bulunamadı',
     message: 'Bu sembol için fiyat verisi bulunamadı.',
@@ -55,6 +71,7 @@ const BY_CODE: Record<string, Problem> = {
 };
 
 const BY_REASON: Record<string, Problem> = {
+  weak_password: { title: 'Şifre yeterince güçlü değil', message: 'Şifre, aşağıdaki kuralların hepsini sağlamalıdır.' },
   no_position: { title: 'Pozisyon yok', message: 'Temettü eklemek için önce bu varlıkta bir alış kaydedin.' },
   future_date: { title: 'Tarih gelecekte', message: 'Bugün veya daha eski bir tarih girin.' },
   not_latest: { title: 'Geri alınamadı', message: 'Yalnızca son alış veya satış geri alınabilir.' },
@@ -74,7 +91,7 @@ export function describeError(error: unknown): Problem {
   if (error && typeof error === 'object' && 'error' in error) {
     const body = (error as { error?: { code?: unknown; details?: unknown } }).error;
     const details = body?.details as
-      | { max_items?: unknown; list?: unknown; reason?: unknown; current_value?: unknown; symbols?: unknown; available?: unknown; last_date?: unknown }
+      | { max_items?: unknown; list?: unknown; reason?: unknown; current_value?: unknown; symbols?: unknown; available?: unknown; last_date?: unknown; retry_after_seconds?: unknown }
       | null
       | undefined;
     const max = details?.max_items;
@@ -84,6 +101,10 @@ export function describeError(error: unknown): Problem {
       return details?.list === 'portfolio'
         ? { title: 'Portföy dolu', message: `Portföye en fazla ${max} varlık eklenebilir.` }
         : { title: 'Liste dolu', message: `Takip listesine en fazla ${max} varlık eklenebilir.` };
+    }
+    if (typeof details?.retry_after_seconds === 'number' && details.retry_after_seconds > 90) {
+      const minutes = Math.ceil(details.retry_after_seconds / 60);
+      return { title: 'Çok fazla deneme', message: `Güvenlik için kısa bir ara verildi. Yaklaşık ${minutes} dakika sonra tekrar deneyin.` };
     }
     if (details?.reason === 'already_met') {
       const now = typeof details.current_value === 'number' ? ` Şu anki değer ${quantity(details.current_value)}.` : '';
@@ -109,6 +130,7 @@ export function describeError(error: unknown): Problem {
     }
     return (typeof body?.code === 'string' && BY_CODE[body.code]) || UNKNOWN;
   }
+  if (error instanceof SessionEndedError) return SIGNED_OUT;
   if (error instanceof TimeoutError) return SLOW;
   if (error instanceof NetworkError) return OFFLINE;
   return UNKNOWN;

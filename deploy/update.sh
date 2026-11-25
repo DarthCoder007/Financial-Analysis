@@ -12,6 +12,7 @@ main() {
   git pull -q --ff-only
   (cd backend && env UV_PYTHON=/usr/bin/python3.12 UV_PYTHON_DOWNLOADS=never \
     uv sync --frozen --no-dev --compile-bytecode)
+  bash deploy/ensure-secrets.sh
   install -m 644 deploy/esvex.service deploy/esvex-backup.service deploy/esvex-backup.timer \
     /etc/systemd/system/
   systemctl daemon-reload

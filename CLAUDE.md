@@ -14,8 +14,9 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 2. **Teknik analiz:** Geçmiş/güncel OHLCV verisi, indikatörler (RSI, MACD, Bollinger, SMA/EMA, ATR, hacim), grafik verisi.
 3. **Birleşik analiz:** Haber duygu skoru + teknik skor → yapılandırılmış **AL / TUT / SAT olasılık senaryoları** ve gerekçeli özet.
 4. **Sinyal radarı:** Arka planda taranan evrende kurala uyan kurulumlar ve "neden radara girdi?" özeti (§5.3).
-5. **Portföy:** Cihaz bazlı pozisyonlar, kâr/zarar ve uyarı rozetleri (§5.4).
+5. **Portföy:** Cihaz veya hesap bazlı pozisyonlar, kâr/zarar ve uyarı rozetleri (§5.4).
 6. **Bildirimler:** Takip ve portföydeki varlıklar için yerel bildirimler (§5.5).
+7. **Hesap (isteğe bağlı):** Giriş/kayıt portalı; hesapsız kullanım (misafir) her özelliği içerir (§5.12).
 
 ### Yasal çerçeve (ZORUNLU)
 - Uygulama **yatırım danışmanlığı yapmaz**. Türkiye'de yatırım danışmanlığı SPK lisansına tabidir.
@@ -52,7 +53,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   ├── uv.lock
 │   ├── app/
 │   │   ├── main.py           # FastAPI app factory, router kayıtları
-│   │   ├── core/             # config (pydantic-settings), logging, errors, disclaimer, cache, rate_limit
+│   │   ├── core/             # config (pydantic-settings), logging, errors, disclaimer, cache, rate_limit, security_headers
 │   │   ├── api/v1/           # Router'lar: prices, indicators, news, analysis, watchlist, radar, portfolio, alerts, price_alerts, digest, backup, fundamentals, funds, health, meta
 │   │   ├── schemas/          # Pydantic v2 modelleri — API SÖZLEŞMESİ (bkz. §4)
 │   │   ├── domain/           # Saf iş mantığı, I/O yok
@@ -62,6 +63,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   ├── intraday.py   # Son seans: VWAP, önceki kapanış, gün içi momentum
 │   │   │   ├── ledger.py     # Ortalama maliyet, gerçekleşen kâr/zarar (Decimal)
 │   │   │   ├── market_hours.py  # Seans saatleri, fiyat yenileme zamanı gelmiş mi
+│   │   │   ├── owners.py     # Satır sahibi: cihaz kimliği veya `user:<id>`
+│   │   │   ├── passwords.py  # Şifre kuralları (mobilde lib/password.ts ile aynı)
 │   │   │   └── symbols.py    # Sembol normalizasyonu (bkz. §3)
 │   │   ├── providers/        # Fiyat kaynakları — her biri PriceProvider Protocol'ünü uygular
 │   │   │   ├── base.py       # PriceProvider Protocol, PriceFrame (price_kind: ohlcv | nav)
@@ -98,6 +101,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │                     #   invalidation.py (saf), context.py (katmanların verisi), facts.py (TR olgu + şablon metin),
 │   │   │                     #   narrative.py (LLM anlatı + guard), service.py (AnalysisReport),
 │   │   │                     #   repository.py (analysis_reports tablosu), backtest.py (saf, yalnızca script kullanır)
+│   │   ├── auth/             # Hesap: passwords.py (Argon2id), tokens.py (JWT, refresh), throttle.py, repository.py,
+│   │   │                     #   claim.py (misafir verisini birleştirme), service.py (AuthService)
 │   │   ├── watchlist.py      # WatchlistRepository + WatchlistService
 │   │   ├── watchlist_refresh.py  # WatchlistRefresher: takip edilenlerin arka plan yenilemesi
 │   │   ├── radar/            # universe.py (BIST30 + US), rules.py (saf kurallar), facts.py (TR olgu + şablon),
@@ -135,21 +140,26 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
         │   ├── price-alert.tsx       # Modal: Alarm Kur + varlığın alarmları
         │   ├── digest.tsx            # Modal: Sabah bülteni
         │   ├── restore.tsx           # Modal: yedekten geri yükle
+        │   ├── welcome.tsx           # İlk açılış: giriş/kayıt portalı (oturum yok ve misafir seçilmemişse)
+        │   ├── account.tsx           # Modal: Ayarlar → Hesap (portal veya profil + çıkış)
         │   ├── server.tsx            # Modal: Sunucu Bağlantısı (adres, bağlantı testi)
-        │   └── settings.tsx          # Modal: tema, palet, bildirimler, yedekleme, sunucu
+        │   └── settings.tsx          # Modal: hesap, tema, palet, bildirimler, yedekleme, sunucu
         ├── api/              # schema.d.ts (ÜRETİLİR, elle düzenlenmez), client.ts, hooks.ts,
         │                     #   errors.ts (hata → sade Türkçe), baseUrl.ts, config.ts, server.ts (kayıtlı adres,
-        │                     #   bağlantı testi), notifications.ts (bildirim hook'ları), device.ts
+        │                     #   bağlantı testi), notifications.ts (bildirim hook'ları), device.ts,
+        │                     #   transport.ts (zaman aşımlı fetch), session.ts (oturum, token yenileme), auth.ts (giriş hook'ları)
         ├── components/       # ui.tsx, charts.tsx (Sparkline, ShareBar, ScoreBar), PriceChart.tsx (mum/çizgi),
         │                     #   IndicatorPanels.tsx (RSI/MACD), AnalysisFactors.tsx (rejim rozeti, geçersiz kılma kutusu, katmanlar, KAP), FundamentalsPanel.tsx, FundProfilePanel.tsx, BenchmarkCard.tsx, Botanical.tsx (papatya süsleri), ChartSurface.tsx (jestler), useChartView.ts (yakınlaştırma),
         │                     #   Skeleton.tsx, AnalysisProgress.tsx (aşamalı analiz bekleme), WatchlistView.tsx,
         │                     #   PortfolioView.tsx, RadarCard.tsx, RadarBanner.tsx (uygulama içi uyarı bandı),
         │                     #   NotificationsHost.tsx (bildirim denetimi + dokunma; web'de boş),
+        │                     #   AuthPortal.tsx, PasswordRules.tsx (canlı şifre kuralları), ClaimNotice.tsx (birleştirme bilgisi),
         │                     #   Scorecard.tsx (Sinyal Karnesi), NearTerm.tsx (son seans satırı), Crossfade.tsx
         ├── theme/            # tokens.ts (yüzeyler, paletler, spacing, tipografi), settings.tsx (AsyncStorage)
         └── lib/              # format.ts (tr-TR sayı/tarih), motion.ts (hareket azaltma), labels.ts (tek kelimelik etiketler), chartGeometry.ts (saf),
                               #   freshness.ts (gecikmiş veri uyarısı), notifications.ts (+ .web.ts), backgroundTask.ts,
-                              #   priceAlerts.ts (koşul metinleri), backup.ts (yedek okuma),
+                              #   priceAlerts.ts (koşul metinleri), backup.ts (yedek okuma), password.ts (şifre kuralları),
+                              #   secretStore.ts (+ .web.ts),
                               #   crash.ts (genel hata yakalayıcı; ekranı components/CrashGuard.tsx)
 ```
 
@@ -185,6 +195,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | DB | `SQLAlchemy` 2.x async + `aiosqlite` + `alembic`; dev: SQLite (WAL), prod: PostgreSQL | |
 | Önbellek | `cachetools` (dev) → Redis (prod) | |
 | Zamanlayıcı | `APScheduler` 3.x (`AsyncIOScheduler`) | 4.x API'si farklı; `<4` sabit |
+| Kimlik doğrulama | `argon2-cffi`, `pyjwt`, `email-validator` | Argon2id, HS256 access token, e-posta biçimi (ADR 0018) |
 | Log | `structlog` (JSON) | |
 | Test | `pytest`, `pytest-asyncio`, `respx`, `hypothesis`(ops.) | |
 | Kalite | `ruff` (lint+format), `mypy --strict` | |
@@ -196,6 +207,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Navigasyon | `expo-router` | |
 | Sunucu durumu | `@tanstack/react-query` | Önbellek, yeniden deneme, pull-to-refresh |
 | İstemci durumu | React context + `@react-native-async-storage/async-storage` | Ayarlar, cihaz kimliği |
+| Güvenli saklama | `expo-secure-store` | Yalnızca refresh token; web'de AsyncStorage (ADR 0018) |
 | Tip üretimi | `openapi-typescript` (npx ile sabit 7.13.0) + `openapi-fetch` + `openapi-react-query` | TS 6 peer çakışması nedeniyle devDep değil |
 | Grafikler | `react-native-svg` (kendi bileşenleri) | Mum/çizgi, scrub, iki parmakla yakınlaştırma (`react-native-gesture-handler` 3 hook API'si) |
 | Animasyon/jest | `react-native-reanimated`, `react-native-gesture-handler` | |
@@ -303,6 +315,12 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | GET | `/digest` | Son sabah bülteni (en çok 7 gün) | `DigestPage` |
 | GET | `/backup` | Takip listesi + pozisyonlar + işlem günlüğü | `Backup` |
 | POST | `/backup/restore` | Yedeği birleştirir (ya hep ya hiç) | `RestoreResult` |
+| POST | `/auth/register` | `{ "email", "password", "full_name" }` → 201; `X-Device-Id` varsa misafir verisi birleşir | `AuthSession` |
+| POST | `/auth/login` | `{ "email", "password" }`; `X-Device-Id` varsa misafir verisi birleşir | `AuthSession` |
+| POST | `/auth/refresh` | `{ "refresh_token" }` → yeni çift (eskisi biter) | `AuthSession` |
+| POST | `/auth/logout` | `{ "refresh_token" }` → oturumu bitirir | 204 |
+| GET | `/auth/me` | Giriş yapan hesap (Bearer) | `UserProfile` |
+| POST | `/auth/claim-guest` | Bearer + `X-Device-Id`: misafir verisini birleştirir (tekrarlanabilir) | `GuestClaimResult` |
 | GET | `/meta/disclaimer?lang=tr` | Yasal uyarı metni | `Disclaimer` |
 
 - `interval`: `5m` | `15m` (yalnızca `range=1d`) | `1h` | `1d` | `1wk`. `range`: `1d` | `1wk` | `1mo` | `3mo` | `6mo` | `1y` | `5y`.
@@ -317,7 +335,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE,
   `kap-seen`), `/assets/search`, `/radar`, `/radar/performance`, `/portfolio`, `/portfolio/transactions`, `/alerts`,
   `/assets/{symbol}/fundamentals`, `/assets/{symbol}/fund-profile`, `/assets/{symbol}/fund-benchmark`, `/price-alerts`,
-  `/digest`, `/backup`.
+  `/digest`, `/backup`, `/auth/*`.
   `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son deneme/başarı/hata, `items_seen`/
   `items_new`) ile `llm_budget` (`date`, `used_usd`, `limit_usd`, `calls`, `max_calls`, `budget_exhausted`, `resets_at`; sayaç
   okunamazsa `null`) döner. Henüz yok: `/assets/{symbol}`.
@@ -352,7 +370,8 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   `RATE_LIMIT_ANALYSIS_PER_MINUTE`; aşımda 429 `TOO_MANY_REQUESTS` + `Retry-After`. `/health` muaf.
 - **Disclaimer:** analitik alan taşıyan her yanıt (`AnalysisReport`, `Watchlist`, `NewsPage`, `RadarPage`, `RadarPerformance`, `Portfolio`, `TransactionLog`, `PriceSeries`) zorunlu `disclaimer` içerir;
   `test_contract_rules.py` OpenAPI üzerinden denetler.
-- Kimlik doğrulama MVP'de yok (cihaz kimliği header'ı `X-Device-Id` ile watchlist); Faz 3'te JWT/Supabase Auth.
+- **Kimlik (ADR 0018):** hesap isteğe bağlıdır. `Authorization: Bearer` varsa kişisel listeler hesabındır (`X-Device-Id` gerekmez),
+  yoksa `X-Device-Id` ile misafirindir. Geçersiz/süresi dolmuş Bearer → 401 (asla misafire düşmez). Ayrıntı §5.12.
 
 ### 4.2 Çekirdek Şemalar (özet JSON örnekleri)
 
@@ -498,7 +517,8 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
 ```
 Kodlar: `VALIDATION_ERROR`(422), `INVALID_SYMBOL`(422), `MARKET_NOT_SUPPORTED`(422), `SYMBOL_NOT_FOUND`(404),
 `NOT_FOUND`(404, bilinmeyen yol), `PROVIDER_UNAVAILABLE`(503), `RATE_LIMITED`(429, veri sağlayıcı),
-`TOO_MANY_REQUESTS`(429, istemci sınırı),
+`TOO_MANY_REQUESTS`(429, istemci sınırı), `UNAUTHORIZED`(401, `details.reason`: `missing_token` | `invalid_token` | `token_expired` |
+`session_ended`), `INVALID_CREDENTIALS`(401), `EMAIL_TAKEN`(409),
 `LLM_UNAVAILABLE`(dahili; analiz endpoint'i bunu dışarı vermez, `mode = fallback` döner), `INTERNAL`(500).
 Her yanıt `X-Request-ID` header'ı taşır (istemci gönderirse aynısı yansıtılır); `request_id` loglarla eşleşir.
 
@@ -620,7 +640,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   etiket atılmaz ("Türk Telekom Arena" → TTKOM değil). Finans kelimesi geçmeyen spor metninde yalnızca kulüpler etiketlenir.
 - **Tablolar**: `news_items`, `news_item_symbols` (news_id, symbol, match), `fetch_state`, `watchlist_items`,
   `analysis_reports`, `radar_signals`, `portfolio_positions` (migration `0005`), `kap_details` (`0007`), `signal_outcomes` (`0008`),
-  `portfolio_transactions` (`0009`), `macro_digests` (`0010`). Şema değişikliği = yeni
+  `portfolio_transactions` (`0009`), `macro_digests` (`0010`), `llm_usage` (`0011`), `users`/`auth_sessions`/`refresh_tokens` (`0012`). Şema değişikliği = yeni
   Alembic migration (`uv run alembic revision --autogenerate -m "..."`); bir test migration'ların modellerle eşleştiğini
   doğrular.
 
@@ -752,6 +772,23 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - Görev idempotenttir, kotasız sağlayıcı kullanır; sonuç yazıldıktan sonra yeniden hesaplanmaz. Gruplar kurulum ve piyasa rejimidir;
   20 sonuçtan az grupta oran **gösterilmez**. Karne bir kayıttır: skora girmez, kural ayarlamak için kullanılmaz.
 
+### 5.12 Hesap ve misafir modu (uygulandı, `app/auth/`, ADR 0018)
+
+- **Satır sahibi:** kişisel tablolarda `device_id` sahibin anahtarıdır: misafirde cihaz kimliği, hesapta `user:<id>` (header'da `:` olamaz).
+  İsteğe bağlı `user_id` kolonu bu anahtardan yazılır (migration `0012`). Router'lar yalnızca `OwnerKey` / `OptionalOwnerKey` kullanır.
+- **Birleştirme** (`register`, `login`, `claim-guest`; tek işlem): aynı takip/alarm/işlem bir kez kalır; pozisyon işlem günlüğüyle taşınır.
+  Adet veya maliyet farklıysa hesaptaki kalır, misafirinki günlüğüyle cihazda kalır (`positions_conflicting`). Birleşen liste ekleme
+  sınırını aşabilir. Birleştirme hatası girişi bozmaz (`guest_claim = null`, istemci `claim-guest` ile yineler).
+- **Şifre:** Argon2id; 8–128 karakter, büyük + küçük harf, rakam, özel karakter (422 `weak_password`, `details.missing`). Kurallar
+  `domain/passwords.py` ve `mobile/src/lib/password.ts`'de **birlikte** değişir. Şifre ve token hiçbir yere loglanmaz (`SecretStr`).
+- **Token:** access 15 dk (JWT; her istekte oturum ve kullanıcı da denetlenir), refresh 30 gün kayan, tek kullanımlık, DB'de yalnızca SHA-256.
+  Kullanılmış token 30 sn'den sonra yeniden gelirse oturum biter.
+- **Sınırlar:** adres başına 20 deneme/dk ve 30 kayıt/saat, e-posta + adres başına 15 dakikada 10 hatalı deneme. Her yanıtta güvenlik
+  başlıkları; `/auth` ve Bearer'lı yanıtlarda `no-store`.
+- **Mobil:** refresh token `expo-secure-store`'da, access token bellekte; oturum alındığı sunucu adresine bağlıdır. Ağ hatası çıkış
+  yaptırmaz. Sahip değişince React Query önbelleği sıfırlanır (`onOwnerChange`).
+- Henüz yok: e-posta doğrulama, şifre sıfırlama/değiştirme, hesap silme.
+
 ---
 
 ## 6. LLM Kullanım Kuralları
@@ -822,7 +859,10 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   `alert_at` cihazda saklanır. Uygulama kapalıyken yerel bildirim kullanılır (§5.5).
 - **Ekranlar:** Takip listesi (sparkline + günlük değişim + teknik durum etiketi), Varlık detayı (zaman aralığı seçici,
   mum/çizgi grafik, indikatör alt panelleri, analiz kartı, haber listesi), Haber akışı (sentiment rozetli kartlar,
-  KAP filtresi), Arama, Ayarlar.
+  KAP filtresi), Arama, Ayarlar, Giriş/Kayıt Portalı.
+- **Portal:** yuvarlak kırpılmış logo + "Esvex", Giriş Yap / Kayıt Ol, canlı şifre kuralları (`success` tokenı + onay ikonu; kural adı
+  ekran okuyucuya "tamam/eksik" diye okunur), belirgin "Misafir Olarak Devam Et". Rota koruması `Stack.Protected` + `redirectTo`;
+  `server` ekranı korumasızdır.
 - **Analiz kartı:** Baskın senaryo rozeti (yükseliş/baz/düşüş — "AL/SAT" ifadesi kullanılmaz) + 3 senaryo olasılık
   çubuğu + gerekçe maddeleri + riskler + **görünür disclaimer** (katlanabilir olabilir ama ilk görünümde en az bir
   satırı görünür) + `data_as_of`, kaynak ve `mode = fallback` ise "otomatik şablon metin" notu.
@@ -913,6 +953,9 @@ APP_ENV=development
 CORS_ORIGINS=http://localhost:8081
 RATE_LIMIT_PER_MINUTE=300
 RATE_LIMIT_ANALYSIS_PER_MINUTE=20
+AUTH_JWT_SECRET=                 # en az 32 karakter; boşsa her açılışta yenisi (oturumlar sürer)
+AUTH_ACCESS_TOKEN_MINUTES=15
+AUTH_REFRESH_TOKEN_DAYS=30
 PRIMARY_MARKET_PROVIDER=auto     # auto | twelve_data | eodhd | yfinance
 TWELVE_DATA_API_KEY=             # boşsa kullanılmaz
 EODHD_API_KEY=                   # boşsa kullanılmaz (fiyat + haber)
@@ -974,12 +1017,15 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0017) altındadır.
+Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0018) altındadır.
 
 - **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
 - **Durum:** çekirdek yazılım tamam. Son kod commit'i `feat(llm): add daily LLM budget guard, …`: 1199 test, ruff, mypy --strict ve tsc
-  temiz; migration başı `0011`.
+  temiz; migration başı `0011` (`main`).
+- **v2 Faz 1 (`v2-gelistirme` dalı, canlıda değil):** isteğe bağlı hesap, misafir birleştirme, giriş portalı (ADR 0018, §5.12); 1268 test,
+  migration başı `0012`. Web'de üç temada 320/390 px denendi; fiziksel telefonda ve APK'da denenmedi. `expo-secure-store` yerel modüldür:
+  yeni APK derlemesi gerekir.
 - **Veri & analiz:** Twelve Data (ABD anlık), yfinance (BIST/yedek), İş Yatırım (F/K, PD/DD), TCMB kuru + tek bakiye, TEFAS künye ve
   Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v5.1`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği
   (backtest'te v2'den iyi değildir, bağlamdır — ADR 0011); haber skoru olay başına bir gözlem sayar (ADR 0015, ölçülmedi).
@@ -1004,5 +1050,5 @@ Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0017) altın
   Telefondaki APK (`b195cbd`) `1G`, Sinyal Karnesi, İşlem Günlüğü, haber derinliği ve grafik rozetini içermez.
 - **Sıradaki 1 — sunucu tamamlama:** deploy key + `update.sh` denemesi, (istenirse) `dev.db` taşıma, yedeklerin sunucu dışına kopyalanması.
 - **Sıradaki 2 — final APK:** `eas build -p android --profile preview` çıktısının fiziksel telefonda testi.
-- **Sıradaki 3 — genel yayın öncesi:** kullanıcı girişi (Auth), lisanslı piyasa verisi.
+- **Sıradaki 3 — genel yayın öncesi:** e-posta doğrulama, şifre sıfırlama, hesap silme, gizlilik metni; lisanslı piyasa verisi.
 - **Küçük borçlar:** `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.

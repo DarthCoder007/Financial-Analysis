@@ -295,6 +295,25 @@ export function PrimaryButton({
   );
 }
 
+export function SecondaryButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.secondary,
+        { borderColor: t.accent, backgroundColor: pressed ? t.surfaceAlt : t.surface, opacity: disabled ? 0.5 : 1 },
+      ]}>
+      <AppText variant="headline" style={{ textAlign: 'center' }}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
 /** Plain-language warning card (connection, delayed data). Never shows codes or URLs. */
 export function Notice({
   title,
@@ -425,6 +444,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     flexDirection: 'row',
     gap: space.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondary: {
+    minHeight: 50,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

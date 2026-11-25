@@ -22,7 +22,10 @@ export type IconName =
   | 'flat'
   | 'info'
   | 'radar'
-  | 'bell';
+  | 'bell'
+  | 'user'
+  | 'eye'
+  | 'eyeOff';
 
 const PATHS: Record<IconName, string[]> = {
   search: ['M20 20l-3.5-3.5'],
@@ -48,6 +51,9 @@ const PATHS: Record<IconName, string[]> = {
   flat: ['M5 12h14'],
   info: ['M12 11v6M12 7.5v.01'],
   bell: ['M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z', 'M10 20.5a2.2 2.2 0 0 0 4 0'],
+  user: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20.5a7.5 7.5 0 0 1 15 0'],
+  eye: ['M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
+  eyeOff: ['M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M4 20L20 4'],
   radar: ['M12 12l6.4-6.4', 'M16.2 14.6a5 5 0 1 1-2.6-7.3', 'M12 12v.01'],
 };
 

@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query
 
-from app.api.deps import DeviceId, PortfolioServiceDep, SymbolDep, TransactionServiceDep
+from app.api.deps import OwnerKey, PortfolioServiceDep, SymbolDep, TransactionServiceDep
 from app.api.v1.responses import DATA_ERRORS
 from app.domain.symbols import parse_symbol
 from app.schemas.portfolio import (
@@ -22,8 +22,8 @@ router = APIRouter(prefix="/portfolio", tags=["portfolio"])
     summary="Positions with profit/loss, totals per currency and alert badges",
     responses=DATA_ERRORS,
 )
-async def get_portfolio(device_id: DeviceId, service: PortfolioServiceDep) -> Portfolio:
-    return await service.get(device_id)
+async def get_portfolio(owner: OwnerKey, service: PortfolioServiceDep) -> Portfolio:
+    return await service.get(owner)
 
 
 @router.get(
@@ -33,13 +33,13 @@ async def get_portfolio(device_id: DeviceId, service: PortfolioServiceDep) -> Po
     responses=DATA_ERRORS,
 )
 async def get_transactions(
-    device_id: DeviceId,
+    owner: OwnerKey,
     service: TransactionServiceDep,
     symbol: Annotated[str | None, Query(max_length=32, description="Canonical symbol")] = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
 ) -> TransactionLog:
     parsed = parse_symbol(symbol) if symbol is not None else None
-    return await service.log(device_id, parsed, limit=limit)
+    return await service.log(owner, parsed, limit=limit)
 
 
 @router.post(
@@ -54,9 +54,9 @@ async def get_transactions(
     responses=DATA_ERRORS,
 )
 async def add_transaction(
-    body: TransactionInput, device_id: DeviceId, service: TransactionServiceDep
+    body: TransactionInput, owner: OwnerKey, service: TransactionServiceDep
 ) -> TransactionLog:
-    return await service.record(device_id, body)
+    return await service.record(owner, body)
 
 
 @router.delete(
@@ -68,10 +68,10 @@ async def add_transaction(
 )
 async def undo_transaction(
     transaction_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
-    device_id: DeviceId,
+    owner: OwnerKey,
     service: TransactionServiceDep,
 ) -> TransactionLog:
-    return await service.undo(device_id, transaction_id)
+    return await service.undo(owner, transaction_id)
 
 
 @router.put(
@@ -81,9 +81,9 @@ async def undo_transaction(
     responses=DATA_ERRORS,
 )
 async def put_position(
-    symbol: SymbolDep, body: PositionInput, device_id: DeviceId, service: PortfolioServiceDep
+    symbol: SymbolDep, body: PositionInput, owner: OwnerKey, service: PortfolioServiceDep
 ) -> Portfolio:
-    return await service.put(device_id, symbol, body)
+    return await service.put(owner, symbol, body)
 
 
 @router.delete(
@@ -93,9 +93,9 @@ async def put_position(
     responses=DATA_ERRORS,
 )
 async def remove_position(
-    symbol: SymbolDep, device_id: DeviceId, service: PortfolioServiceDep
+    symbol: SymbolDep, owner: OwnerKey, service: PortfolioServiceDep
 ) -> Portfolio:
-    return await service.remove(device_id, symbol)
+    return await service.remove(owner, symbol)
 
 
 @router.post(
@@ -105,6 +105,6 @@ async def remove_position(
     responses=DATA_ERRORS,
 )
 async def mark_alerts_seen(
-    symbol: SymbolDep, body: AlertsSeen, device_id: DeviceId, service: PortfolioServiceDep
+    symbol: SymbolDep, body: AlertsSeen, owner: OwnerKey, service: PortfolioServiceDep
 ) -> None:
-    await service.mark_alerts_seen(device_id, symbol, body.until)
+    await service.mark_alerts_seen(owner, symbol, body.until)

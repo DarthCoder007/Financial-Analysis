@@ -29,12 +29,18 @@ class _Bucket:
 
 
 class RateLimiter:
-    """`per_minute` requests on average, with bursts of up to `per_minute`."""
+    """`limit` requests per window on average, with bursts of up to `limit`."""
 
     def __init__(
-        self, per_minute: int, *, now: Callable[[], float] = time.monotonic, size: int = MAX_CLIENTS
+        self,
+        limit: int,
+        *,
+        window_seconds: float = 60,
+        now: Callable[[], float] = time.monotonic,
+        size: int = MAX_CLIENTS,
     ) -> None:
-        self._capacity = float(per_minute)
+        self._capacity = float(limit)
+        self._rate = self._capacity / window_seconds
         self._now = now
         self._buckets: LRUCache[str, _Bucket] = LRUCache(maxsize=size)
 
@@ -44,13 +50,19 @@ class RateLimiter:
         bucket = self._buckets.get(key)
         if bucket is None:
             bucket = self._buckets[key] = _Bucket(self._capacity, now)
-        rate = self._capacity / 60
-        bucket.tokens = min(self._capacity, bucket.tokens + (now - bucket.updated) * rate)
+        refill = (now - bucket.updated) * self._rate
+        bucket.tokens = min(self._capacity, bucket.tokens + refill)
         bucket.updated = now
         if bucket.tokens >= 1:
             bucket.tokens -= 1
             return 0.0
-        return (1 - bucket.tokens) / rate
+        return (1 - bucket.tokens) / self._rate
+
+    def refund(self, key: str) -> None:
+        """Gives a token back (an attempt that turned out to be legitimate)."""
+        bucket = self._buckets.get(key)
+        if bucket is not None:
+            bucket.tokens = min(self._capacity, bucket.tokens + 1)
 
 
 def client_key(host: str | None) -> str:
@@ -68,8 +80,12 @@ def client_key(host: str | None) -> str:
     return host
 
 
+def client_of(request: Request) -> str:
+    return client_key(request.client.host if request.client else None)
+
+
 def enforce(limiter: RateLimiter, request: Request) -> None:
-    wait = limiter.retry_after(client_key(request.client.host if request.client else None))
+    wait = limiter.retry_after(client_of(request))
     if wait > 0:
         seconds = math.ceil(wait)
         log.warning("rate_limited", path=request.url.path, retry_after=seconds)

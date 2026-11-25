@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import AuditServiceDep, OptionalDeviceId, RadarServiceDep
+from app.api.deps import AuditServiceDep, OptionalOwnerKey, RadarServiceDep
 from app.api.v1.responses import DATA_ERRORS
 from app.domain.symbols import parse_symbol
 from app.schemas.audit import RadarPerformance
@@ -20,19 +20,20 @@ router = APIRouter(tags=["radar"])
 )
 async def radar(
     service: RadarServiceDep,
-    device_id: OptionalDeviceId = None,
+    owner: OptionalOwnerKey,
     setup: RadarSetup | None = None,
     direction: RadarDirection | None = None,
     min_priority: RadarPriority = RadarPriority.LOW,
     market: SearchMarket = "ALL",
     symbol: Annotated[str | None, Query(max_length=32, description="Canonical symbol")] = None,
     mine: Annotated[
-        bool, Query(description="Only the device's watchlist and portfolio (X-Device-Id required).")
+        bool,
+        Query(description="Only the own watchlist and portfolio (device id or token required)."),
     ] = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
 ) -> RadarPage:
     return await service.page(
-        device_id=device_id,
+        device_id=owner,
         mine=mine,
         symbol=parse_symbol(symbol) if symbol is not None else None,
         setup=setup,

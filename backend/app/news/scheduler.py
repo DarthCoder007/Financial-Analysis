@@ -13,6 +13,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.analysis.service import AnalysisService
 from app.audit.service import AuditService
+from app.auth.service import AuthService
 from app.core.config import Settings
 from app.digest.facts import TZ_TR
 from app.digest.service import DigestService
@@ -49,6 +50,7 @@ def build_scheduler(
     kap_details: KapDetailService | None = None,
     audit: AuditService | None = None,
     macro: MacroService | None = None,
+    auth: AuthService | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -131,6 +133,14 @@ def build_scheduler(
             hours=24,
             next_run_time=now + timedelta(minutes=5),
             id="price_alerts_prune",
+        )
+    if auth is not None:
+        scheduler.add_job(
+            _safe("auth_prune", auth.prune),
+            "interval",
+            hours=24,
+            next_run_time=now + timedelta(minutes=7),
+            id="auth_prune",
         )
     if digest is not None and settings.digest_enabled:
         # 09:30 is the first run that writes; the later ones catch up (see DigestService).

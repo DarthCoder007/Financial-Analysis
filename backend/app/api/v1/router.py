@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.v1 import (
     alerts,
     analysis,
+    auth,
     backup,
     digest,
     fundamentals,
@@ -22,6 +23,7 @@ from app.api.v1 import (
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)
 api_router.include_router(meta.router)
+api_router.include_router(auth.router)
 api_router.include_router(search.router)  # before the /assets/{symbol}/... routes
 api_router.include_router(prices.router)
 api_router.include_router(indicators.router)

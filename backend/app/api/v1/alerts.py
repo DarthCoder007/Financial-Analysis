@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.deps import AlertServiceDep, DeviceId
+from app.api.deps import AlertServiceDep, OwnerKey
 from app.api.v1.responses import DATA_ERRORS
 from app.schemas.alerts import AlertPage
 
@@ -13,5 +13,5 @@ router = APIRouter(tags=["alerts"])
     summary="Alerts of the device's assets for local notifications (last 24 hours)",
     responses=DATA_ERRORS,
 )
-async def alerts(device_id: DeviceId, service: AlertServiceDep) -> AlertPage:
-    return await service.page(device_id)
+async def alerts(owner: OwnerKey, service: AlertServiceDep) -> AlertPage:
+    return await service.page(owner)

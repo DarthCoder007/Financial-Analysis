@@ -85,6 +85,7 @@ def test_settings(**overrides: object) -> Settings:
         "database_url": "sqlite+aiosqlite://",
         "db_init": "create_all",
         "scheduler_enabled": False,
+        "auth_argon2_memory_kib": 1024,
         "http_backoff_seconds": 0.0,
         "kap_min_interval_seconds": 0.0,
         "news_tracked_symbols": "",

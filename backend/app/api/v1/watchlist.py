@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.deps import DeviceId, SymbolDep, WatchlistServiceDep
+from app.api.deps import OwnerKey, SymbolDep, WatchlistServiceDep
 from app.api.v1.responses import DATA_ERRORS
 from app.schemas.watchlist import KapSeen, Watchlist, WatchlistAdd
 
@@ -8,8 +8,8 @@ router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
 
 @router.get("", response_model=Watchlist, summary="Watchlist with quotes", responses=DATA_ERRORS)
-async def get_watchlist(device_id: DeviceId, service: WatchlistServiceDep) -> Watchlist:
-    return await service.get(device_id)
+async def get_watchlist(owner: OwnerKey, service: WatchlistServiceDep) -> Watchlist:
+    return await service.get(owner)
 
 
 @router.post(
@@ -19,9 +19,9 @@ async def get_watchlist(device_id: DeviceId, service: WatchlistServiceDep) -> Wa
     responses=DATA_ERRORS,
 )
 async def add_to_watchlist(
-    body: WatchlistAdd, device_id: DeviceId, service: WatchlistServiceDep
+    body: WatchlistAdd, owner: OwnerKey, service: WatchlistServiceDep
 ) -> Watchlist:
-    return await service.add(device_id, body.symbol)
+    return await service.add(owner, body.symbol)
 
 
 @router.post(
@@ -31,9 +31,9 @@ async def add_to_watchlist(
     responses=DATA_ERRORS,
 )
 async def mark_kap_seen(
-    symbol: SymbolDep, body: KapSeen, device_id: DeviceId, service: WatchlistServiceDep
+    symbol: SymbolDep, body: KapSeen, owner: OwnerKey, service: WatchlistServiceDep
 ) -> None:
-    await service.mark_kap_seen(device_id, symbol, body.scored_until)
+    await service.mark_kap_seen(owner, symbol, body.scored_until)
 
 
 @router.delete(
@@ -44,7 +44,7 @@ async def mark_kap_seen(
 )
 async def remove_from_watchlist(
     symbol: SymbolDep,
-    device_id: DeviceId,
+    owner: OwnerKey,
     service: WatchlistServiceDep,
 ) -> Watchlist:
-    return await service.remove(device_id, symbol)
+    return await service.remove(owner, symbol)

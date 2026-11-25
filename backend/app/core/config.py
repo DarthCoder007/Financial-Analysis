@@ -36,6 +36,32 @@ class Settings(BaseSettings):
         default=20, ge=1, description="Analysis requests (each may call the LLM)."
     )
 
+    # ── Accounts (optional: guests use X-Device-Id) ──────
+    auth_jwt_secret: SecretStr | None = Field(
+        default=None,
+        description="Signs access tokens (min. 32 characters). Empty: a new one at every start.",
+    )
+    auth_access_token_minutes: int = Field(default=15, ge=1, le=60)
+    auth_refresh_token_days: int = Field(
+        default=30, ge=1, le=365, description="A session ends when it is unused for so long."
+    )
+    auth_refresh_grace_seconds: int = Field(
+        default=30,
+        ge=0,
+        le=120,
+        description="A refresh token may be repeated for so long: its answer can get lost.",
+    )
+    auth_argon2_memory_kib: int = Field(default=65_536, ge=1_024, le=1_048_576)
+    auth_rate_limit_ip_per_minute: int = Field(
+        default=20, ge=1, description="Sign-in and sign-up attempts per client address."
+    )
+    auth_rate_limit_register_per_hour: int = Field(
+        default=30, ge=1, description="Sign-ups per client address (mobile networks share one)."
+    )
+    auth_rate_limit_email_attempts: int = Field(
+        default=10, ge=1, description="Failed attempts per e-mail and address in 15 minutes."
+    )
+
     # ── Market data ──────────────────────────────────────
     primary_market_provider: Literal["auto", "eodhd", "twelve_data", "yfinance"] = Field(
         default="auto",
@@ -193,6 +219,15 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     eodhd_api_key: SecretStr | None = None
     twelve_data_api_key: SecretStr | None = None
+
+    @field_validator("auth_jwt_secret")
+    @classmethod
+    def _strong_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None or not value.get_secret_value().strip():
+            return None
+        if len(value.get_secret_value()) < 32:
+            raise ValueError("AUTH_JWT_SECRET needs at least 32 characters")
+        return value
 
     @field_validator("primary_market_provider", mode="before")
     @classmethod

@@ -20,10 +20,11 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 def build_engine(database_url: str) -> AsyncEngine:
     is_sqlite = database_url.startswith("sqlite")
     in_memory = is_sqlite and (":memory:" in database_url or database_url.endswith("://"))
-    kwargs: dict[str, object] = {}
+    # Statement parameters (e-mail, password hash) must not end up in error messages and logs.
+    kwargs: dict[str, object] = {"hide_parameters": True}
     if in_memory:
         # One shared connection so every session sees the same in-memory database.
-        kwargs = {"poolclass": StaticPool, "connect_args": {"check_same_thread": False}}
+        kwargs |= {"poolclass": StaticPool, "connect_args": {"check_same_thread": False}}
     engine = create_async_engine(database_url, **kwargs)
 
     if is_sqlite:

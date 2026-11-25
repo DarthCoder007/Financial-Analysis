@@ -5,6 +5,7 @@ from typing import Any
 from app.schemas.common import ErrorResponse
 
 DATA_ERRORS: dict[int | str, dict[str, Any]] = {
+    401: {"model": ErrorResponse, "description": "UNAUTHORIZED (invalid bearer token)"},
     404: {"model": ErrorResponse, "description": "SYMBOL_NOT_FOUND"},
     422: {
         "model": ErrorResponse,

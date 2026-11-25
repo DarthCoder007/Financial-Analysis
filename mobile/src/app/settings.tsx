@@ -6,6 +6,7 @@ import { describeError } from '@/api/errors';
 import { useExportBackup } from '@/api/hooks';
 import { useNotificationState, useTestNotification, useToggleNotifications } from '@/api/notifications';
 import { useServer } from '@/api/server';
+import { useSession } from '@/api/session';
 import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
 import { AppText, Dot, IconButton } from '@/components/ui';
@@ -151,6 +152,23 @@ function BackupSettings() {
   );
 }
 
+function AccountSettings() {
+  const t = useTheme();
+  const { user } = useSession();
+  return (
+    <View style={[styles.group, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <AppText variant="caption" tone="muted" style={styles.groupTitle}>
+        HESAP
+      </AppText>
+      <ActionRow
+        label={user ? (user.full_name ?? user.email) : 'Giriş yap veya kayıt ol'}
+        hint={user ? (user.full_name ? user.email : 'Hesap bilgileri ve çıkış') : 'Misafir olarak kullanıyorsunuz. Listeleriniz hesabınıza taşınır.'}
+        onPress={() => router.push('/account')}
+      />
+    </View>
+  );
+}
+
 const THEMES: { value: ThemePreference; label: string; hint?: string }[] = [
   { value: 'dark', label: 'Koyu', hint: 'Varsayılan' },
   { value: 'light', label: 'Açık' },
@@ -176,6 +194,7 @@ export default function SettingsScreen() {
         <IconButton icon="close" label="Kapat" color={t.text} onPress={() => router.back()} />
       </View>
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xxl }}>
+        <AccountSettings />
         <View style={[styles.group, { backgroundColor: t.surface, borderColor: t.border }]}>
           <AppText variant="caption" tone="muted" style={styles.groupTitle}>
             GÖRÜNÜM

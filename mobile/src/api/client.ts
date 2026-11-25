@@ -1,10 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
-import createFetchClient from 'openapi-fetch';
 import createClient from 'openapi-react-query';
 
-import { NetworkError, TimeoutError } from './errors';
-import type { components, paths } from './schema';
+import type { components } from './schema';
 import { serverUrl } from './server';
+import { authorizedFetch, onOwnerChange } from './session';
+import { type ApiClient, clientPool } from './transport';
 
 /** Generated from docs/openapi.json (`npm run gen:api`). Never edit schema.d.ts by hand. */
 export type Schemas = components['schemas'];
@@ -53,56 +53,12 @@ export type RadarDirection = RadarSignal['direction'];
 export type PriceRange = Schemas['Range'];
 export type PriceInterval = Schemas['Interval'];
 
-/** Above the server's own budgets: 30 s news + up to two LLM calls, and 20 + 12 s for the watchlist. */
-const ANALYSIS_TIMEOUT_MS = 180_000;
-const TIMEOUT_MS = 45_000;
-
-/** fetch with a deadline that covers the body: a phone that lost the network otherwise waits for
- *  minutes. The request is aborted, so a write that timed out cannot finish later on its own. */
-async function fetchWithTimeout(request: Request): Promise<Response> {
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  if (request.signal?.aborted) abort();
-  request.signal?.addEventListener('abort', abort);
-  let expired = false;
-  const timer = setTimeout(
-    () => {
-      expired = true;
-      abort();
-    },
-    request.url.includes('/analysis') ? ANALYSIS_TIMEOUT_MS : TIMEOUT_MS,
-  );
-  try {
-    const response = await fetch(request, { signal: controller.signal });
-    const body = await response.text();
-    // A 204 must not have a body, not even an empty one.
-    return new Response(body || null, { status: response.status, headers: { 'Content-Type': 'application/json' } });
-  } catch (error) {
-    if (expired) throw new TimeoutError('Request timed out');
-    throw request.signal?.aborted ? error : new NetworkError('Request failed', { cause: error });
-  } finally {
-    clearTimeout(timer);
-    request.signal?.removeEventListener('abort', abort);
-  }
-}
-
-type ApiClient = ReturnType<typeof createFetchClient<paths>>;
-const clients = new Map<string, ApiClient>();
-
-function currentClient(): ApiClient {
-  const baseUrl = serverUrl();
-  let client = clients.get(baseUrl);
-  if (!client) {
-    client = createFetchClient<paths>({ baseUrl, fetch: fetchWithTimeout });
-    clients.set(baseUrl, client);
-  }
-  return client;
-}
+const clientFor = clientPool(authorizedFetch);
 
 /** openapi-fetch fixes its base URL when created, but the user can change the server: every call
  *  looks up the client of the current address. */
 export const fetchClient: ApiClient = new Proxy({} as ApiClient, {
-  get: (_, method) => Reflect.get(currentClient(), method),
+  get: (_, method) => Reflect.get(clientFor(serverUrl()), method),
 });
 export const $api = createClient(fetchClient);
 
@@ -110,4 +66,10 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false },
   },
+});
+
+/** Nothing of the old owner may stay on screen or in the cache. Behind the portal nothing is loaded. */
+onOwnerChange((entered) => {
+  if (entered) void queryClient.resetQueries();
+  else queryClient.getQueryCache().getAll().forEach((query) => query.reset());
 });

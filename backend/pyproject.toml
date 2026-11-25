@@ -8,7 +8,9 @@ dependencies = [
     "alembic>=1.20.1",
     "anthropic>=1",
     "apscheduler>=3.11,<4",
+    "argon2-cffi>=25.1.0",
     "cachetools>=8.0.2",
+    "email-validator>=2.2",
     "fastapi>=0.165.0",
     "feedparser>=6.0.14",
     "httpx>=0.28.1",
@@ -16,6 +18,7 @@ dependencies = [
     "pandas>=3.1.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.3",
+    "pyjwt>=2.10",
     "pypdf>=6",
     "sqlalchemy[asyncio]>=2.0",
     "structlog>=26.1.0",
@@ -49,7 +52,7 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "S", "SIM", "RUF", "ASYNC", "DTZ",
 ignore = ["B008"]  # FastAPI Depends()/Query() in defaults
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S311"]
+"tests/**" = ["S101", "S105", "S106", "S311"]
 
 [tool.mypy]
 python_version = "3.12"

@@ -33,6 +33,9 @@ type Surface = {
   neutral: string;
   warn: string;
   warnText: string;
+  /** Something is done or valid (never a price direction); `onSuccess` is a mark on it. */
+  success: string;
+  onSuccess: string;
   skeleton: string;
   shadow: string;
   /** Parts of a whole, largest first: one hue, so that no part looks good or bad. */
@@ -59,6 +62,8 @@ const SURFACES: Record<ThemeName, Surface> = {
     neutral: '#6F7887',
     warn: '#E8B04B',
     warnText: '#F0C274',
+    success: '#4CC38A',
+    onSuccess: '#0F1115',
     skeleton: '#2C323D',
     shadow: 'rgba(0,0,0,0.4)',
     shares: ['#D5DEED', '#AFBFD9', '#889CC0', '#6880A8', '#50678D'],
@@ -80,6 +85,8 @@ const SURFACES: Record<ThemeName, Surface> = {
     neutral: '#98A0AC',
     warn: '#A86F00',
     warnText: '#855800',
+    success: '#17804A',
+    onSuccess: '#FFFFFF',
     skeleton: '#E4E7EC',
     shadow: 'rgba(16,19,24,0.16)',
     shares: ['#1B355C', '#3A5785', '#5C7BAB', '#7D99C4', '#9BB1D4'],
@@ -101,6 +108,8 @@ const SURFACES: Record<ThemeName, Surface> = {
     neutral: '#A07579',
     warn: '#A86F00',
     warnText: '#775000',
+    success: '#136B3D',
+    onSuccess: '#FFFFFF',
     skeleton: '#F6D8DD',
     shadow: 'rgba(158,98,103,0.2)',
     shares: ['#5C2F35', '#804C52', '#9E6267', '#B87B80', '#CF9BA0'],

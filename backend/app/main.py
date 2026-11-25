@@ -18,11 +18,18 @@ from app.analysis.service import AnalysisService
 from app.api.v1.router import api_router
 from app.audit.repository import AuditRepository
 from app.audit.service import AuditService
+from app.auth.claim import GuestClaimService
+from app.auth.passwords import Passwords
+from app.auth.repository import AuthRepository
+from app.auth.service import AuthService
+from app.auth.throttle import AuthThrottle
+from app.auth.tokens import TokenCodec
 from app.backup import BackupService
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging, request_context_middleware
 from app.core.rate_limit import RateLimiter, rate_limit_middleware
+from app.core.security_headers import security_headers_middleware
 from app.db.session import build_engine, build_sessionmaker, init_schema
 from app.digest.repository import DigestRepository
 from app.digest.service import DigestService
@@ -281,6 +288,15 @@ def create_app(
         clock=clock,
         lock=ledger_lock,
     )
+    auth_service = AuthService(
+        AuthRepository(sessionmaker),
+        passwords=Passwords(memory_kib=settings.auth_argon2_memory_kib),
+        tokens=TokenCodec(settings, clock=clock),
+        throttle=AuthThrottle(settings),
+        claims=GuestClaimService(sessionmaker, lock=ledger_lock),
+        settings=settings,
+        clock=clock,
+    )
 
     price_alert_service = PriceAlertService(
         price_alert_repo,
@@ -315,6 +331,7 @@ def create_app(
                 kap_details,
                 audit_service,
                 macro_service,
+                auth_service,
             )
             scheduler.start()
             app.state.scheduler = scheduler
@@ -388,6 +405,7 @@ def create_app(
         clock=clock,
         lock=ledger_lock,
     )
+    app.state.auth_service = auth_service
     app.state.search_service = AssetSearchService(news_service, price_service)
     app.state.scheduler = None
     app.state.analysis_limiter = RateLimiter(settings.rate_limit_analysis_per_minute)
@@ -402,6 +420,7 @@ def create_app(
         expose_headers=["X-Request-ID"],
     )
     app.middleware("http")(request_context_middleware)
+    app.middleware("http")(security_headers_middleware(hsts=settings.is_production))
     register_error_handlers(app)
     app.include_router(api_router)
     return app

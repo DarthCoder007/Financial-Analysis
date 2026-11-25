@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.deps import DeviceId, DigestServiceDep
+from app.api.deps import DigestServiceDep, OwnerKey
 from app.api.v1.responses import DATA_ERRORS
 from app.schemas.digest import DigestPage
 
@@ -13,5 +13,5 @@ router = APIRouter(tags=["digest"])
     summary="Newest morning digest of the device",
     responses=DATA_ERRORS,
 )
-async def get_digest(device_id: DeviceId, service: DigestServiceDep) -> DigestPage:
-    return await service.page(device_id)
+async def get_digest(owner: OwnerKey, service: DigestServiceDep) -> DigestPage:
+    return await service.page(owner)

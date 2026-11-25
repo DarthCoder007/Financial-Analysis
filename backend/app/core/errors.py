@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.request_context import get_request_id
+from app.core.security_headers import SECURITY_HEADERS
 from app.schemas.common import ErrorBody, ErrorResponse
 
 log = structlog.get_logger(__name__)
@@ -21,6 +22,9 @@ class ErrorCode(StrEnum):
     MARKET_NOT_SUPPORTED = "MARKET_NOT_SUPPORTED"
     SYMBOL_NOT_FOUND = "SYMBOL_NOT_FOUND"
     NOT_FOUND = "NOT_FOUND"
+    UNAUTHORIZED = "UNAUTHORIZED"  # missing, expired or revoked token
+    INVALID_CREDENTIALS = "INVALID_CREDENTIALS"
+    EMAIL_TAKEN = "EMAIL_TAKEN"
     PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
     RATE_LIMITED = "RATE_LIMITED"  # an upstream provider throttles us
     TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS"  # this client exceeded our own limit
@@ -58,6 +62,32 @@ class SymbolNotFoundError(AppError):
     code = ErrorCode.SYMBOL_NOT_FOUND
 
 
+class UnauthorizedError(AppError):
+    status_code = 401
+    code = ErrorCode.UNAUTHORIZED
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("Authentication required", details={"reason": reason})
+
+
+class InvalidCredentialsError(AppError):
+    """The same answer for an unknown e-mail, a wrong password and a closed account."""
+
+    status_code = 401
+    code = ErrorCode.INVALID_CREDENTIALS
+
+    def __init__(self) -> None:
+        super().__init__("E-mail or password is wrong")
+
+
+class EmailTakenError(AppError):
+    status_code = 409
+    code = ErrorCode.EMAIL_TAKEN
+
+    def __init__(self) -> None:
+        super().__init__("An account with this e-mail exists")
+
+
 class ProviderUnavailableError(AppError):
     status_code = 503
     code = ErrorCode.PROVIDER_UNAVAILABLE
@@ -90,6 +120,8 @@ def app_error_response(exc: AppError) -> JSONResponse:
     response = error_response(exc.status_code, exc.code, exc.message, exc.details)
     if isinstance(exc, TooManyRequestsError):
         response.headers["Retry-After"] = str(exc.retry_after_seconds)
+    elif exc.status_code == 401:
+        response.headers["WWW-Authenticate"] = "Bearer"
     return response
 
 
@@ -126,7 +158,9 @@ async def _http_handler(_: Request, exc: Exception) -> JSONResponse:
 
 async def _unhandled_handler(_: Request, exc: Exception) -> JSONResponse:
     log.exception("unhandled_error", exc_info=exc)
-    return error_response(500, ErrorCode.INTERNAL, "Internal server error")
+    response = error_response(500, ErrorCode.INTERNAL, "Internal server error")
+    response.headers.update(SECURITY_HEADERS)  # this handler runs outside of the middleware
+    return response
 
 
 def register_error_handlers(app: FastAPI) -> None:

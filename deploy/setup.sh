@@ -73,6 +73,7 @@ id esvex >/dev/null 2>&1 || useradd --system --home-dir /var/lib/esvex --shell /
 install -d -o esvex -g esvex -m 700 /var/lib/esvex
 install -d -m 700 /etc/esvex
 [ -f /etc/esvex/esvex.env ] || install -m 600 "$APP/deploy/esvex.env.example" /etc/esvex/esvex.env
+bash "$APP/deploy/ensure-secrets.sh"
 (cd "$APP/backend" && env UV_PYTHON=/usr/bin/python3.12 UV_PYTHON_DOWNLOADS=never \
   uv sync --frozen --no-dev --compile-bytecode)
 

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { usePortfolio, useWatchlist } from '@/api/hooks';
+import { ClaimNotice } from '@/components/ClaimNotice';
 import { PortfolioView } from '@/components/PortfolioView';
 import { LargeHeader, Screen } from '@/components/Screen';
 import { AppText, IconButton, Segmented } from '@/components/ui';
@@ -44,7 +45,8 @@ export default function HomeScreen() {
           </>
         }
       />
-      <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md }}>
+      <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md, gap: space.md }}>
+        <ClaimNotice />
         <Segmented
           label="Takip listesi veya portföy"
           options={SECTIONS}

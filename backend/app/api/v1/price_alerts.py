@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path
 
-from app.api.deps import DeviceId, PriceAlertServiceDep
+from app.api.deps import OwnerKey, PriceAlertServiceDep
 from app.api.v1.responses import DATA_ERRORS
 from app.schemas.price_alerts import PriceAlertInput, PriceAlertList
 
@@ -15,8 +15,8 @@ router = APIRouter(prefix="/price-alerts", tags=["price-alerts"])
     summary="Price and RSI alerts of the device",
     responses=DATA_ERRORS,
 )
-async def get_price_alerts(device_id: DeviceId, service: PriceAlertServiceDep) -> PriceAlertList:
-    return await service.get(device_id)
+async def get_price_alerts(owner: OwnerKey, service: PriceAlertServiceDep) -> PriceAlertList:
+    return await service.get(owner)
 
 
 @router.post(
@@ -26,9 +26,9 @@ async def get_price_alerts(device_id: DeviceId, service: PriceAlertServiceDep) -
     responses=DATA_ERRORS,
 )
 async def add_price_alert(
-    body: PriceAlertInput, device_id: DeviceId, service: PriceAlertServiceDep
+    body: PriceAlertInput, owner: OwnerKey, service: PriceAlertServiceDep
 ) -> PriceAlertList:
-    return await service.add(device_id, body)
+    return await service.add(owner, body)
 
 
 @router.delete(
@@ -39,7 +39,7 @@ async def add_price_alert(
 )
 async def remove_price_alert(
     alert_id: Annotated[int, Path(ge=1, le=2**31 - 1)],
-    device_id: DeviceId,
+    owner: OwnerKey,
     service: PriceAlertServiceDep,
 ) -> PriceAlertList:
-    return await service.remove(device_id, alert_id)
+    return await service.remove(owner, alert_id)
