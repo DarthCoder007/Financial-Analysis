@@ -61,6 +61,8 @@ function ThemedStack() {
         <Stack.Protected guard={session.entered} redirectTo="/welcome">
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="asset/[symbol]" />
+          <Stack.Screen name="discover/[category]" />
+          <Stack.Screen name="currencies" />
           <Stack.Screen name="position" options={{ presentation: 'modal' }} />
           <Stack.Screen name="holding" options={{ presentation: 'modal' }} />
           <Stack.Screen name="price-alert" options={{ presentation: 'modal' }} />

@@ -6,6 +6,7 @@ from app.api.v1 import (
     auth,
     backup,
     digest,
+    directory,
     fundamentals,
     funds,
     health,
@@ -25,6 +26,7 @@ api_router.include_router(health.router)
 api_router.include_router(meta.router)
 api_router.include_router(auth.router)
 api_router.include_router(search.router)  # before the /assets/{symbol}/... routes
+api_router.include_router(directory.router)  # likewise
 api_router.include_router(prices.router)
 api_router.include_router(indicators.router)
 api_router.include_router(fundamentals.router)

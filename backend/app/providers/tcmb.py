@@ -1,4 +1,4 @@
-"""USD/TRY from the central bank (TCMB), no key needed.
+"""Exchange rates from the central bank (TCMB), no key needed.
 
     GET https://www.tcmb.gov.tr/kurlar/today.xml  (verified 2026-11-23)
     <Tarih_Date Tarih="20.11.2026" ...><Currency Kod="USD"><Unit>1</Unit>
@@ -14,6 +14,7 @@ TRY and USD balances always describe the same amount.
 
 import math
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -37,8 +38,19 @@ class FxQuote:
     date: date
 
 
+@dataclass(frozen=True, slots=True)
+class RateSheet:
+    rates: dict[str, float]  # TRY for one unit, by currency code
+    date: date
+
+
 def parse_usd_try(content: bytes) -> FxQuote:
     """Raises ValueError when the document does not hold a plausible rate."""
+    return _usd(parse_rates(content, ("USD",)))
+
+
+def parse_rates(content: bytes, codes: Sequence[str]) -> RateSheet:
+    """Buying rates of those currencies that have a plausible one. Raises ValueError."""
     text = content.decode("utf-8-sig")  # the parser ignores the declared encoding of a str
     if "<!DOCTYPE" in text:
         raise ValueError("unexpected document type")
@@ -46,15 +58,23 @@ def parse_usd_try(content: bytes) -> FxQuote:
         root = ET.fromstring(text)  # noqa: S314 - no document type, hence no entities
     except ET.ParseError as exc:
         raise ValueError(f"invalid XML: {exc}") from None
-    node = root.find("Currency[@Kod='USD']")
-    if node is None:
-        raise ValueError("no USD entry")
-    unit = float(node.findtext("Unit") or "nan")
-    rate = float(node.findtext("ForexBuying") or "nan") / unit if unit else math.nan
-    if not (math.isfinite(rate) and _PLAUSIBLE[0] < rate < _PLAUSIBLE[1]):
-        raise ValueError(f"implausible rate {rate}")
+    rates: dict[str, float] = {}
+    for node in root.iter("Currency"):
+        code = node.get("Kod")
+        if code is None or code not in codes:
+            continue
+        unit = float(node.findtext("Unit") or "nan")
+        rate = float(node.findtext("ForexBuying") or "nan") / unit if unit else math.nan
+        if math.isfinite(rate) and _PLAUSIBLE[0] < rate < _PLAUSIBLE[1]:
+            rates[code] = rate
     day = datetime.strptime(root.get("Tarih", ""), "%d.%m.%Y").date()  # noqa: DTZ007
-    return FxQuote(rate=rate, date=day)
+    return RateSheet(rates=rates, date=day)
+
+
+def _usd(sheet: RateSheet) -> FxQuote:
+    if "USD" not in sheet.rates:
+        raise ValueError("no plausible USD rate")
+    return FxQuote(rate=sheet.rates["USD"], date=sheet.date)
 
 
 class TcmbClient:
@@ -66,6 +86,14 @@ class TcmbClient:
         self._backoff = backoff_seconds
 
     async def usd_try(self) -> FxQuote:
+        return _quote(await self.rates(("USD",)))
+
+    async def usd_try_on(self, day: date) -> FxQuote:
+        """Rate of a past day, or of the last working day before it."""
+        return _quote(await self.rates_on(day, ("USD",)))
+
+    async def rates(self, codes: Sequence[str]) -> RateSheet:
+        """The latest bulletin."""
         response = await fetch_document(
             self._client,
             RATES_URL,
@@ -73,10 +101,10 @@ class TcmbClient:
             attempts=self._attempts,
             backoff_seconds=self._backoff,
         )
-        return _parse(response.content)
+        return _parse(response.content, codes)
 
-    async def usd_try_on(self, day: date) -> FxQuote:
-        """Rate of a past day, or of the last working day before it."""
+    async def rates_on(self, day: date, codes: Sequence[str]) -> RateSheet:
+        """Bulletin of a past day, or of the last working day before it."""
         for back in range(MAX_LOOKBACK_DAYS + 1):
             at = day - timedelta(days=back)
             if at.weekday() >= 5:
@@ -97,16 +125,24 @@ class TcmbClient:
                 continue  # holiday
             if response.status_code != 200:
                 raise _unavailable(f"returned HTTP {response.status_code}")
-            quote = _parse(response.content)
-            if quote.date != at:
+            sheet = _parse(response.content, codes)
+            if sheet.date != at:
                 raise _unavailable("sent the rate of another day")
-            return quote
+            return sheet
         raise _unavailable("has no rate for this day")
 
 
-def _parse(content: bytes) -> FxQuote:
+def _quote(sheet: RateSheet) -> FxQuote:
     try:
-        return parse_usd_try(content)
+        return _usd(sheet)
+    except ValueError as exc:
+        log.warning("tcmb_unreadable", error=str(exc))
+        raise _unavailable("sent an unreadable rate") from None
+
+
+def _parse(content: bytes, codes: Sequence[str]) -> RateSheet:
+    try:
+        return parse_rates(content, codes)
     except ValueError as exc:
         log.warning("tcmb_unreadable", error=str(exc))
         raise _unavailable("sent an unreadable rate") from None

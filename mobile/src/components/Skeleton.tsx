@@ -129,6 +129,24 @@ export function SearchSkeleton() {
   );
 }
 
+export function DirectorySkeleton() {
+  const t = useTheme();
+  return (
+    <SkeletonGroup label="Liste yükleniyor">
+      {Array.from({ length: 5 }, (_, i) => (
+        <View key={i} style={{ paddingVertical: space.lg, gap: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
+          <View style={styles.between}>
+            <Bone width={72} height={18} />
+            <Bone width={84} height={18} />
+          </View>
+          <Bone width={116} height={22} round={radius.pill} />
+          <Bone height={12} />
+        </View>
+      ))}
+    </SkeletonGroup>
+  );
+}
+
 export function NewsSkeleton() {
   const t = useTheme();
   return (

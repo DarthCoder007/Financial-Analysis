@@ -17,6 +17,7 @@ from app.auth.service import AuthService
 from app.core.config import Settings
 from app.digest.facts import TZ_TR
 from app.digest.service import DigestService
+from app.directory.service import DirectoryService
 from app.macro.service import MacroService
 from app.news.kap_detail import KapDetailService
 from app.news.service import NewsService
@@ -51,6 +52,7 @@ def build_scheduler(
     audit: AuditService | None = None,
     macro: MacroService | None = None,
     auth: AuthService | None = None,
+    directory: DirectoryService | None = None,
 ) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(
         timezone=UTC,
@@ -117,6 +119,14 @@ def build_scheduler(
             minutes=settings.price_refresh_minutes,
             next_run_time=now + timedelta(seconds=15),
             id="watchlist_refresh",
+        )
+    if directory is not None and settings.directory_refresh_minutes > 0:
+        scheduler.add_job(
+            _safe("directory_refresh", directory.warm),
+            "interval",
+            minutes=settings.directory_refresh_minutes,
+            next_run_time=now + timedelta(seconds=20),  # after the company directory
+            id="directory_refresh",
         )
     if analysis is not None:
         scheduler.add_job(

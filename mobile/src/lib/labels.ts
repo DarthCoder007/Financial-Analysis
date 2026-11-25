@@ -1,4 +1,4 @@
-import type { AuditRegime, ChartStructure, MacroInfo, MarketRegime, NewsFlowInfo, RadarDirection, RadarSetup, RadarTrigger, ReportCatalyst, TechnicalStatus, TimeframeAlignment } from '@/api/client';
+import type { AuditRegime, ChartStructure, MacroInfo, MarketRegime, NewsFlowInfo, RadarDirection, RadarSetup, RadarTrigger, ReportCatalyst, TechnicalStatus, TimeframeAlignment, Trend } from '@/api/client';
 import type { Theme } from '@/theme/tokens';
 
 export type Direction = 'bullish' | 'base' | 'bearish' | 'neutral';
@@ -11,6 +11,20 @@ export const STATUS_WORD: Record<TechnicalStatus, string> = {
   overbought: 'Aşırı alım',
   oversold: 'Aşırı satım',
 };
+
+/** Direction of past prices in the market directory, not a forecast. */
+export const DIRECTORY_TREND_WORD: Record<Trend, string> = {
+  bullish: 'Artışa Meyilli',
+  sideways: 'Yatay',
+  bearish: 'Azalışa Meyilli',
+};
+
+export const TREND_NOTE = 'Eğilim etiketi geçmiş fiyatları özetler; fiyatın bundan sonra ne yapacağını söylemez.';
+
+export function trendStyle(t: Theme, trend: Trend): { icon: 'trendUp' | 'trendDown' | 'flat'; text: string; background: string } {
+  const [, text, background] = directionColors(t, trend === 'sideways' ? 'neutral' : trend);
+  return { icon: trend === 'bullish' ? 'trendUp' : trend === 'bearish' ? 'trendDown' : 'flat', text, background };
+}
 
 /** One-word scenario, used on the analysis card. */
 export const SCENARIO_WORD: Record<'bullish' | 'base' | 'bearish', string> = {

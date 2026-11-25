@@ -59,9 +59,18 @@ class TechnicalStatus(StrEnum):
     OVERSOLD = "oversold"
 
 
+class Trend(StrEnum):
+    """Direction of past prices (moving averages or fund returns); it is not a forecast."""
+
+    BULLISH = "bullish"
+    SIDEWAYS = "sideways"
+    BEARISH = "bearish"
+
+
 class AssetType(StrEnum):
     STOCK = "stock"
     FUND = "fund"
+    ETF = "etf"
     INDEX = "index"
     FX = "fx"
 

@@ -163,6 +163,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paged market directory with prices, direction and one plain sentence
+         * @description Categories: stocks (BIST and US), funds (TEFAS), leveraged (US products), fx (rates and metals). `market` only applies to stocks and leveraged. `trend` filters by the direction of past prices; right after a start it only finds what was already loaded, see `coverage`. Prices come from batches and caches; no language model is called.
+         */
+        get: operations["list_directory_api_v1_assets_directory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fx/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exchange rates and precious metals with their daily change
+         * @description Yahoo Finance, with the central bank's daily rates as a fallback for currencies. Gram prices are computed from the ounce and USD/TRY.
+         */
+        get: operations["list_rates_api_v1_fx_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{symbol}/prices": {
         parameters: {
             query?: never;
@@ -791,7 +831,7 @@ export interface components {
          * AssetType
          * @enum {string}
          */
-        AssetType: "stock" | "fund" | "index" | "fx";
+        AssetType: "stock" | "fund" | "etf" | "index" | "fx";
         /**
          * AuditHorizon
          * @description Radar signals. Hit: the close moved in the direction of the signal.
@@ -1206,6 +1246,110 @@ export interface components {
             /** Disclaimer */
             disclaimer: string;
         };
+        /**
+         * DirectoryCoverage
+         * @description How many of the listed assets have been looked at: a trend filter only finds those.
+         */
+        DirectoryCoverage: {
+            /** Known */
+            known: number;
+            /** Total */
+            total: number;
+        };
+        /** DirectoryItem */
+        DirectoryItem: {
+            /**
+             * Symbol
+             * @example BIST:THYAO
+             */
+            symbol: string;
+            /**
+             * Market
+             * @enum {string}
+             */
+            market: "BIST" | "NASDAQ" | "NYSE" | "TEFAS" | "FX";
+            /**
+             * Code
+             * @example THYAO
+             */
+            code: string;
+            /** Name */
+            name: string;
+            asset_type: components["schemas"]["AssetType"];
+            /** Price */
+            price: number | null;
+            /** Currency */
+            currency: string | null;
+            /**
+             * Change 1D
+             * @description Ratio since the previous close.
+             */
+            change_1d: number | null;
+            /** Volume */
+            volume: number | null;
+            /**
+             * Data As Of
+             * @description Time of the price; null for funds (one price per working day).
+             */
+            data_as_of: string | null;
+            /** @description Direction of past prices, not a forecast; null without enough history. */
+            trend: components["schemas"]["Trend"] | null;
+            /**
+             * Summary
+             * @description One plain sentence, written by code from the numbers.
+             */
+            summary: string;
+            leverage: components["schemas"]["LeverageInfo"] | null;
+            /**
+             * Detail Available
+             * @description False: there is no asset screen (rates, metals).
+             */
+            detail_available: boolean;
+            /**
+             * State
+             * @description pending: the price is being loaded, ask again in a few seconds.
+             * @enum {string}
+             */
+            state: "ready" | "pending" | "unavailable";
+        };
+        /** DirectoryNotice */
+        DirectoryNotice: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "risk" | "info";
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+        };
+        /** DirectoryPage */
+        DirectoryPage: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "stocks" | "funds" | "leveraged" | "fx";
+            /** Items */
+            items: components["schemas"]["DirectoryItem"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Total Items
+             * @description Matches so far; assets that turn out not to be traded are dropped.
+             */
+            total_items: number;
+            /** Has Next */
+            has_next: boolean;
+            coverage: components["schemas"]["DirectoryCoverage"];
+            /** Notices */
+            notices: components["schemas"]["DirectoryNotice"][];
+            /** Disclaimer */
+            disclaimer: string;
+        };
         /** Disclaimer */
         Disclaimer: {
             lang: components["schemas"]["Lang"];
@@ -1418,6 +1562,92 @@ export interface components {
              * @example TCMB
              */
             source: string;
+        };
+        /** FxRateItem */
+        FxRateItem: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "USDTRY" | "EURTRY" | "GBPTRY" | "CHFTRY" | "XAUUSD" | "GRAMTRY" | "SILVERTRY";
+            /**
+             * Label
+             * @example USD/TRY
+             */
+            label: string;
+            /**
+             * Name
+             * @example ABD Doları
+             */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "currency" | "metal";
+            /**
+             * Unit
+             * @description What one price buys.
+             * @example 1 USD
+             * @example 1 gram
+             */
+            unit: string;
+            /** Value */
+            value: number;
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "TRY" | "USD";
+            /**
+             * Decimals
+             * @description Decimals to show.
+             */
+            decimals: number;
+            /**
+             * Change 1D
+             * @description Ratio since the close before it; null when that close is unknown.
+             */
+            change_1d: number | null;
+            /** @description Direction of past prices, not a forecast; null without enough history. */
+            trend: components["schemas"]["Trend"] | null;
+            /**
+             * Summary
+             * @description One plain sentence about past prices.
+             */
+            summary: string;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Source
+             * @example Yahoo Finance
+             */
+            source: string;
+        };
+        /** FxRates */
+        FxRates: {
+            /** Items */
+            items: components["schemas"]["FxRateItem"][];
+            /**
+             * Unavailable
+             * @description Rates no source could deliver.
+             */
+            unavailable: ("USDTRY" | "EURTRY" | "GBPTRY" | "CHFTRY" | "XAUUSD" | "GRAMTRY" | "SILVERTRY")[];
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /**
+             * Note
+             * @description Where the metal prices come from.
+             */
+            note: string;
+            /** Disclaimer */
+            disclaimer: string;
         };
         /**
          * GuestClaimResult
@@ -1690,6 +1920,29 @@ export interface components {
              * @description price / last_price - 1 (negative below the price).
              */
             distance: number;
+        };
+        /** LeverageInfo */
+        LeverageInfo: {
+            /**
+             * Factor
+             * @example 3
+             */
+            factor: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "long" | "short";
+            /**
+             * Label
+             * @example 3x Long
+             */
+            label: string;
+            /**
+             * Description
+             * @description What the product aims at, in plain words.
+             */
+            description: string;
         };
         /** LineSeries */
         LineSeries: {
@@ -3183,6 +3436,12 @@ export interface components {
             /** Dividends */
             dividends: number;
         };
+        /**
+         * Trend
+         * @description Direction of past prices (moving averages or fund returns); it is not a forecast.
+         * @enum {string}
+         */
+        Trend: "bullish" | "sideways" | "bearish";
         /** UserProfile */
         UserProfile: {
             /** Id */
@@ -3787,6 +4046,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetSearchResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_directory_api_v1_assets_directory_get: {
+        parameters: {
+            query: {
+                category: "stocks" | "funds" | "leveraged" | "fx";
+                market?: ("bist" | "us") | null;
+                trend?: "all" | "bullish" | "sideways" | "bearish";
+                q?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryPage"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_rates_api_v1_fx_rates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FxRates"];
                 };
             };
             /** @description UNAUTHORIZED (invalid bearer token) */

@@ -27,6 +27,7 @@ ANALYTICAL_FIELDS = {
     "intraday",
     "hit_rate",
     "realized_pnl",
+    "trend",
 }
 
 
@@ -60,8 +61,9 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
                 model = components[schema["$ref"].rsplit("/", 1)[-1]]
                 assert "disclaimer" in model["required"], (method, path)
     # prices, analysis, fundamentals, fund profile and benchmark, radar and its audit, alerts,
-    # digest, two news, three each of watchlist, portfolio, transactions and price alerts
-    assert len(checked) >= 23
+    # digest, directory, rates, two news, three each of watchlist, portfolio, transactions and
+    # price alerts
+    assert len(checked) >= 25
 
 
 @pytest.mark.parametrize(

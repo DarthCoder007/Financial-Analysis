@@ -64,6 +64,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   ├── ledger.py     # Ortalama maliyet, gerçekleşen kâr/zarar (Decimal)
 │   │   │   ├── market_hours.py  # Seans saatleri, fiyat yenileme zamanı gelmiş mi
 │   │   │   ├── owners.py     # Satır sahibi: cihaz kimliği veya `user:<id>`
+│   │   │   ├── trend.py      # Geçmiş fiyat/getiri yönü (dizin etiketi)
 │   │   │   ├── passwords.py  # Şifre kuralları (mobilde lib/password.ts ile aynı)
 │   │   │   └── symbols.py    # Sembol normalizasyonu (bkz. §3)
 │   │   ├── providers/        # Fiyat kaynakları — her biri PriceProvider Protocol'ünü uygular
@@ -72,7 +73,8 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   ├── http.py       # paylaşılan httpx istemcisi, request_with_retry, Pacer (oran sınırı)
 │   │   │   ├── yfinance_provider.py  # BIST (.IS), NASDAQ, NYSE
 │   │   │   ├── tefas_provider.py     # TEFAS fon birim fiyatı (NAV) + fon sayfası (künye, varlık dağılımı)
-│   │   │   ├── tcmb.py               # USD/TRY (döviz alış; günlük + arşiv)
+│   │   │   ├── tcmb.py               # Döviz kurları (döviz alış; günlük + arşiv)
+│   │   │   ├── bulk.py, yahoo_spark.py  # Toplu günlük kapanış (istek başına 20 sembol) + kur/metal
 │   │   │   ├── isyatirim.py          # BIST F/K, PD/DD, piyasa değeri; yedeği yfinance_fundamentals.py
 │   │   │   ├── twelve_data.py        # ABD, gerçek zamanlı (anahtar gerekir)
 │   │   │   ├── eodhd.py              # ABD, 15–20 dk gecikmeli (anahtar gerekir); haber de aynı istemciyi kullanır
@@ -111,6 +113,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   ├── audit/            # Sinyal karnesi: rules.py (saf, audit.v1), repository.py, service.py (günlük görev + özet)
 │   │   ├── alerts.py         # AlertService: bildirime konu olaylar (GET /alerts)
 │   │   ├── price_alerts.py   # PriceAlertRepository + PriceAlertService (fiyat/RSI alarmları)
+│   │   ├── directory/        # Piyasa dizini: universe.py, board.py (bellekte tablo), text.py (şablon cümle), leveraged.py, service.py
 │   │   ├── digest/           # Sabah bülteni: facts.py, text.py (Haiku + guard + şablon), repository.py, service.py
 │   │   ├── backup.py         # Takip + portföy + işlem günlüğü dışa aktarma / geri yükleme
 │   │   ├── scripts/          # export_openapi.py, backtest.py
@@ -286,6 +289,8 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 |---|---|---|---|
 | GET | `/health` | Sağlık + sağlayıcı durumları | `HealthResponse` |
 | GET | `/assets/search?q=&market=ALL&limit=20` | Sembol/isim arama (BIST + TEFAS + Global) | `AssetSearchResponse` |
+| GET | `/assets/directory?category=&market=&trend=all&q=&page=1&page_size=25` | Sayfalı piyasa dizini (LLM'siz) | `DirectoryPage` |
+| GET | `/fx/rates` | Döviz, altın, gümüş ve günlük değişim | `FxRates` |
 | GET | `/assets/{symbol}` | Varlık profili + son fiyat | `AssetDetail` |
 | GET | `/assets/{symbol}/prices?interval=1d&range=6mo` | OHLCV serisi; `range=1d`: son seans + `intraday` | `PriceSeries` |
 | GET | `/assets/{symbol}/indicators?set=rsi14,macd,bbands,sma20,sma50,ema200,atr14&interval=1d&range=6mo` | İndikatör serileri + son değer özeti | `IndicatorBundle` |
@@ -333,7 +338,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
   zorunlu (`schemas/common.py::Instant`; istemciden gelen her tarih bu tiple alınır).
 - ✅ Uygulandı: `/health`, `/meta/disclaimer`, `/assets/{symbol}/prices`, `/assets/{symbol}/indicators`,
   `/assets/{symbol}/news`, `/news/feed`, `/assets/{symbol}/analysis`, `/watchlist` (GET/POST/DELETE,
-  `kap-seen`), `/assets/search`, `/radar`, `/radar/performance`, `/portfolio`, `/portfolio/transactions`, `/alerts`,
+  `kap-seen`), `/assets/search`, `/assets/directory`, `/fx/rates`, `/radar`, `/radar/performance`, `/portfolio`, `/portfolio/transactions`, `/alerts`,
   `/assets/{symbol}/fundamentals`, `/assets/{symbol}/fund-profile`, `/assets/{symbol}/fund-benchmark`, `/price-alerts`,
   `/digest`, `/backup`, `/auth/*`.
   `/health` ayrıca `scheduler_running` ve `news_sources` (kaynak başına son deneme/başarı/hata, `items_seen`/
@@ -789,6 +794,19 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   yaptırmaz. Sahip değişince React Query önbelleği sıfırlanır (`onOwnerChange`).
 - Henüz yok: e-posta doğrulama, şifre sıfırlama/değiştirme, hesap silme.
 
+### 5.13 Piyasa dizini ve canlı kur (uygulandı, `app/directory/`, `services/rates_service.py`, ADR 0019)
+
+- **LLM yok, sembol başına istek yok:** hisse ve kaldıraçlı ETF fiyatı 20'lik toplu istekle (`BulkQuotes`), fon listesi tek TEFAS sayfasından;
+  fon fiyatı yalnızca görünen satır için fonun açık sayfasından (6 sa önbellek). `/api/` uçları dizin için **kullanılmaz** (ADR 0009).
+- **Kapsam:** KAP'taki tüm kodlar (fiyat kaynağında olmayan gizlenir, 24 sa sonra yeniden denenir) + `app/data/us_stocks.json` (> 5 milyar USD,
+  `app.scripts.build_us_stocks`); TEFAS'ta alınabilen fonlar; `leveraged.py`'deki elle seçilmiş ETF'ler. Arca/Cboe kodları `NYSE:` altındadır.
+- **Eğilim** (`domain/trend.py`): kapanış SMA20 ve SMA50'nin üstünde + SMA20 yükseliyor = `bullish`; tersi `bearish`; diğerleri `sideways`.
+  Fon: 1 ay ≥ ±%1 ve 3 ay aynı yönde. Geçmişi anlatır, tahmin değildir; ekranda da yazar. Cümle `directory/text.py` şablonundandır.
+- **Bölünme koruması:** ham veride tek günlük adım 0,75–1,3 (BIST) / 0,4–2,5 (ABD) dışındaysa öncesi kullanılmaz (değişim ve eğilim `null`).
+- **`SnapshotBoard`:** bellekte; piyasa açıkken 15 dk, eski satır hemen sunulur; 429'da 10 dk sessizlik. Bilinmeyen satır 6 sn beklenir
+  (`state=pending`), eğilim filtresi ilk taramayı 9 sn bekler (`coverage`).
+- **Kur:** Yahoo, döviz yedeği TCMB (günlük). Gram = ons × USD/TRY / 31,1034768 (COMEX vadeli). Kur satırının detay ekranı yoktur.
+
 ---
 
 ## 6. LLM Kullanım Kuralları
@@ -878,6 +896,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
     olursa eski veri saatiyle gösterilir. Son fiyat 5 günden eskiyse "Veriler gecikmeli olabilir".
   - Boş takip listesi: tek dokunuşla `BIST:THYAO`, `TEFAS:AFT`, `NASDAQ:AAPL`.
   - Takip listesi, portföy, radar ve haber ekranında iki satır disclaimer görünür (dokununca tamamı).
+- **Piyasa menüsü:** üç sekmenin sol üstünde `MenuButton` (`MarketDrawer.tsx`): Canlı Kur bandı + Hisseler, Fonlar, Kaldıraçlı İşlemler, Döviz.
+  `discover/[category]` sonsuz listedir; detaydan dönünce liste ve kaydırma korunur. Kaldıraçlı satırda çarpan + "Yüksek risk" rozeti zorunlu.
 - Erişilebilirlik: tüm dokunulabilir öğelerde `accessibilityLabel`, min. 44×44 dokunma alanı, dinamik yazı boyutu.
 - Grafik tasarım kararları (renk, eksen, tooltip) `dataviz` skill'indeki ilkelere göre verilir.
 
@@ -961,6 +981,9 @@ TWELVE_DATA_API_KEY=             # boşsa kullanılmaz
 EODHD_API_KEY=                   # boşsa kullanılmaz (fiyat + haber)
 PRICE_REFRESH_MINUTES=10
 FX_CACHE_TTL_SECONDS=3600        # TCMB USD/TRY
+FX_RATES_CACHE_TTL_SECONDS=60    # /fx/rates
+DIRECTORY_PRICE_TTL_SECONDS=900
+DIRECTORY_REFRESH_MINUTES=30     # 0: yalnızca istek gelince
 FUNDAMENTALS_CACHE_TTL_SECONDS=21600
 FUND_PROFILE_CACHE_TTL_SECONDS=21600
 FUND_PROVIDER=tefas
@@ -1017,7 +1040,7 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0018) altındadır.
+Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0019) altındadır.
 
 - **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
@@ -1026,6 +1049,8 @@ Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0018) altın
 - **v2 Faz 1 (`v2-gelistirme` dalı, canlıda değil):** isteğe bağlı hesap, misafir birleştirme, giriş portalı (ADR 0018, §5.12); 1268 test,
   migration başı `0012`. Web'de üç temada 320/390 px denendi; fiziksel telefonda ve APK'da denenmedi. `expo-secure-store` yerel modüldür:
   yeni APK derlemesi gerekir.
+- **v2 Faz 2 (`v2-gelistirme` dalı, canlıda değil):** `≡` çekmece, Canlı Kur, sayfalı piyasa dizini, döviz çevirici (ADR 0019, §5.13); 1361 test,
+  migration yok. Web'de üç temada 320/390 px denendi; fiziksel telefonda denenmedi. `/assets/search` değişmedi (şirket başına tek kod, 62 fon).
 - **Veri & analiz:** Twelve Data (ABD anlık), yfinance (BIST/yedek), İş Yatırım (F/K, PD/DD), TCMB kuru + tek bakiye, TEFAS künye ve
   Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v5.1`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği
   (backtest'te v2'den iyi değildir, bağlamdır — ADR 0011); haber skoru olay başına bir gözlem sayar (ADR 0015, ölçülmedi).

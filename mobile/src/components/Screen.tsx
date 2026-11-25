@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
 import { DaisyCorner } from './Botanical';
-import { AppText } from './ui';
+import { AppText, IconButton } from './ui';
 
 export function Screen({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -31,18 +32,19 @@ export function FormScreen({ children }: { children: ReactNode }) {
   );
 }
 
-export function LargeHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+export function LargeHeader({ title, subtitle, left, right }: { title: string; subtitle?: string; left?: ReactNode; right?: ReactNode }) {
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        paddingLeft: space.xl,
+        paddingLeft: left ? space.sm : space.xl,
         paddingRight: space.sm,
         paddingTop: space.md,
         paddingBottom: space.sm,
         gap: space.xs,
       }}>
+      {left}
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="largeTitle" accessibilityRole="header">
           {title}
@@ -55,6 +57,17 @@ export function LargeHeader({ title, subtitle, right }: { title: string; subtitl
       </View>
       {right}
     </View>
+  );
+}
+
+/** Screens that were opened from another one. */
+export function BackHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <LargeHeader
+      title={title}
+      subtitle={subtitle}
+      left={<IconButton icon="back" label="Geri" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+    />
   );
 }
 

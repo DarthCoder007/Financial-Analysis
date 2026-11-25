@@ -1,0 +1,5222 @@
+{
+ "source": "Yahoo Finance screener, market value above 5 billion USD",
+ "created": "2026-11-25",
+ "stocks": [
+  {
+   "symbol": "NASDAQ:AAPL",
+   "name": "Apple Inc."
+  },
+  {
+   "symbol": "NASDAQ:MSFT",
+   "name": "Microsoft Corporation"
+  },
+  {
+   "symbol": "NASDAQ:NVDA",
+   "name": "NVIDIA Corporation"
+  },
+  {
+   "symbol": "NASDAQ:GOOGL",
+   "name": "Alphabet Inc."
+  },
+  {
+   "symbol": "NASDAQ:GOOG",
+   "name": "Alphabet Inc."
+  },
+  {
+   "symbol": "NASDAQ:AMZN",
+   "name": "Amazon.com, Inc."
+  },
+  {
+   "symbol": "NYSE:TSM",
+   "name": "Taiwan Semiconductor Manufacturing Company Limited"
+  },
+  {
+   "symbol": "NASDAQ:SPCX",
+   "name": "Space Exploration Technologies Corp."
+  },
+  {
+   "symbol": "NASDAQ:META",
+   "name": "Meta Platforms, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TSLA",
+   "name": "Tesla, Inc."
+  },
+  {
+   "symbol": "NASDAQ:AVGO",
+   "name": "Broadcom Inc."
+  },
+  {
+   "symbol": "NYSE:LLY",
+   "name": "Eli Lilly and Company"
+  },
+  {
+   "symbol": "NYSE:BRK.A",
+   "name": "Berkshire Hathaway Inc."
+  },
+  {
+   "symbol": "NYSE:BRK.B",
+   "name": "Berkshire Hathaway Inc."
+  },
+  {
+   "symbol": "NASDAQ:ANT",
+   "name": "Anthropic, PBC"
+  },
+  {
+   "symbol": "NASDAQ:WMT",
+   "name": "Walmart Inc."
+  },
+  {
+   "symbol": "NYSE:JPM",
+   "name": "JPMorgan Chase & Co."
+  },
+  {
+   "symbol": "NYSE:V",
+   "name": "Visa Inc."
+  },
+  {
+   "symbol": "NASDAQ:SKHY",
+   "name": "SK hynix Inc."
+  },
+  {
+   "symbol": "NASDAQ:MU",
+   "name": "Micron Technology, Inc."
+  },
+  {
+   "symbol": "NASDAQ:AMD",
+   "name": "Advanced Micro Devices, Inc."
+  },
+  {
+   "symbol": "NYSE:JNJ",
+   "name": "Johnson & Johnson"
+  },
+  {
+   "symbol": "NYSE:XOM",
+   "name": "ExxonMobil Holdings Corporation"
+  },
+  {
+   "symbol": "NYSE:MA",
+   "name": "Mastercard Incorporated"
+  },
+  {
+   "symbol": "NYSE:ABBV",
+   "name": "AbbVie Inc."
+  },
+  {
+   "symbol": "NASDAQ:ASML",
+   "name": "ASML Holding N.V."
+  },
+  {
+   "symbol": "NASDAQ:COST",
+   "name": "Costco Wholesale Corporation"
+  },
+  {
+   "symbol": "NYSE:KO",
+   "name": "The Coca-Cola Company"
+  },
+  {
+   "symbol": "NYSE:CVX",
+   "name": "Chevron Corporation"
+  },
+  {
+   "symbol": "NYSE:PG",
+   "name": "The Procter & Gamble Company"
+  },
+  {
+   "symbol": "NASDAQ:PLTR",
+   "name": "Palantir Technologies Inc."
+  },
+  {
+   "symbol": "NASDAQ:CSCO",
+   "name": "Cisco Systems, Inc."
+  },
+  {
+   "symbol": "NYSE:HD",
+   "name": "The Home Depot, Inc."
+  },
+  {
+   "symbol": "NYSE:MRK",
+   "name": "Merck & Co., Inc."
+  },
+  {
+   "symbol": "NYSE:BAC",
+   "name": "Bank of America Corporation"
+  },
+  {
+   "symbol": "NYSE:GE",
+   "name": "GE Aerospace"
+  },
+  {
+   "symbol": "NYSE:ORCL",
+   "name": "Oracle Corporation"
+  },
+  {
+   "symbol": "NYSE:UNH",
+   "name": "UnitedHealth Group Incorporated"
+  },
+  {
+   "symbol": "NYSE:NVS",
+   "name": "Novartis AG"
+  },
+  {
+   "symbol": "NASDAQ:PANW",
+   "name": "Palo Alto Networks, Inc."
+  },
+  {
+   "symbol": "NASDAQ:INTC",
+   "name": "Intel Corporation"
+  },
+  {
+   "symbol": "NYSE:PM",
+   "name": "Philip Morris International Inc."
+  },
+  {
+   "symbol": "NYSE:AZN",
+   "name": "AstraZeneca PLC"
+  },
+  {
+   "symbol": "NYSE:HSBC",
+   "name": "HSBC Holdings plc"
+  },
+  {
+   "symbol": "NYSE:SHEL",
+   "name": "Shell plc"
+  },
+  {
+   "symbol": "NYSE:RTX",
+   "name": "RTX Corporation"
+  },
+  {
+   "symbol": "NYSE:RY",
+   "name": "Royal Bank of Canada"
+  },
+  {
+   "symbol": "NYSE:MS",
+   "name": "Morgan Stanley"
+  },
+  {
+   "symbol": "NYSE:TMO",
+   "name": "Thermo Fisher Scientific Inc."
+  },
+  {
+   "symbol": "NASDAQ:AMGN",
+   "name": "Amgen Inc."
+  },
+  {
+   "symbol": "NYSE:TM",
+   "name": "Toyota Motor Corporation"
+  },
+  {
+   "symbol": "NYSE:CAT",
+   "name": "Caterpillar Inc."
+  },
+  {
+   "symbol": "NASDAQ:TXN",
+   "name": "Texas Instruments Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:AMAT",
+   "name": "Applied Materials, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NFLX",
+   "name": "Netflix, Inc."
+  },
+  {
+   "symbol": "NYSE:WFC",
+   "name": "Wells Fargo & Company"
+  },
+  {
+   "symbol": "NYSE:SAP",
+   "name": "SAP SE"
+  },
+  {
+   "symbol": "NASDAQ:LIN",
+   "name": "Linde plc"
+  },
+  {
+   "symbol": "NASDAQ:LRCX",
+   "name": "Lam Research Corporation"
+  },
+  {
+   "symbol": "NYSE:GS",
+   "name": "The Goldman Sachs Group, Inc."
+  },
+  {
+   "symbol": "NYSE:IBM",
+   "name": "International Business Machines Corporation"
+  },
+  {
+   "symbol": "NYSE:MUFG",
+   "name": "Mitsubishi UFJ Financial Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:GILD",
+   "name": "Gilead Sciences, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CRWD",
+   "name": "CrowdStrike Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:BABA",
+   "name": "Alibaba Group Holding Limited"
+  },
+  {
+   "symbol": "NYSE:DIS",
+   "name": "The Walt Disney Company"
+  },
+  {
+   "symbol": "NYSE:AXP",
+   "name": "American Express Company"
+  },
+  {
+   "symbol": "NYSE:ANET",
+   "name": "Arista Networks, Inc."
+  },
+  {
+   "symbol": "NYSE:MCD",
+   "name": "McDonald's Corporation"
+  },
+  {
+   "symbol": "NASDAQ:PEP",
+   "name": "PepsiCo, Inc."
+  },
+  {
+   "symbol": "NYSE:VZ",
+   "name": "Verizon Communications Inc."
+  },
+  {
+   "symbol": "NYSE:TD",
+   "name": "The Toronto-Dominion Bank"
+  },
+  {
+   "symbol": "NYSE:GEV",
+   "name": "GE Vernova Inc."
+  },
+  {
+   "symbol": "NYSE:DELL",
+   "name": "Dell Technologies Inc."
+  },
+  {
+   "symbol": "NYSE:C",
+   "name": "Citigroup Inc."
+  },
+  {
+   "symbol": "NYSE:TTE",
+   "name": "TotalEnergies SE"
+  },
+  {
+   "symbol": "NYSE:ABT",
+   "name": "Abbott Laboratories"
+  },
+  {
+   "symbol": "NYSE:WELL",
+   "name": "Welltower Inc."
+  },
+  {
+   "symbol": "NYSE:APH",
+   "name": "Amphenol Corporation"
+  },
+  {
+   "symbol": "NASDAQ:QCOM",
+   "name": "QUALCOMM Incorporated"
+  },
+  {
+   "symbol": "NYSE:NVO",
+   "name": "Novo Nordisk A/S"
+  },
+  {
+   "symbol": "NYSE:BHP",
+   "name": "BHP Group Limited"
+  },
+  {
+   "symbol": "NYSE:NEE",
+   "name": "NextEra Energy, Inc."
+  },
+  {
+   "symbol": "NYSE:UNP",
+   "name": "Union Pacific Corporation"
+  },
+  {
+   "symbol": "NYSE:BLK",
+   "name": "BlackRock, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TMUS",
+   "name": "T-Mobile US, Inc."
+  },
+  {
+   "symbol": "NASDAQ:KLAC",
+   "name": "KLA Corporation"
+  },
+  {
+   "symbol": "NYSE:DE",
+   "name": "Deere & Company"
+  },
+  {
+   "symbol": "NASDAQ:ARM",
+   "name": "Arm Holdings plc"
+  },
+  {
+   "symbol": "NASDAQ:SHOP",
+   "name": "Shopify Inc."
+  },
+  {
+   "symbol": "NYSE:SONY",
+   "name": "Sony Group Corporation"
+  },
+  {
+   "symbol": "NYSE:SAN",
+   "name": "Banco Santander, S.A."
+  },
+  {
+   "symbol": "NYSE:PFE",
+   "name": "Pfizer Inc."
+  },
+  {
+   "symbol": "NYSE:CRM",
+   "name": "Salesforce, Inc."
+  },
+  {
+   "symbol": "NYSE:SCHW",
+   "name": "The Charles Schwab Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ADI",
+   "name": "Analog Devices, Inc."
+  },
+  {
+   "symbol": "NYSE:TJX",
+   "name": "The TJX Companies, Inc."
+  },
+  {
+   "symbol": "NYSE:DHR",
+   "name": "Danaher Corporation"
+  },
+  {
+   "symbol": "NYSE:COP",
+   "name": "ConocoPhillips"
+  },
+  {
+   "symbol": "NYSE:BUD",
+   "name": "Anheuser-Busch InBev SA/NV"
+  },
+  {
+   "symbol": "NYSE:T",
+   "name": "AT&T Inc."
+  },
+  {
+   "symbol": "NASDAQ:ISRG",
+   "name": "Intuitive Surgical, Inc."
+  },
+  {
+   "symbol": "NYSE:HDB",
+   "name": "HDFC Bank Limited"
+  },
+  {
+   "symbol": "NYSE:CB",
+   "name": "Chubb Limited"
+  },
+  {
+   "symbol": "NYSE:UL",
+   "name": "Unilever PLC"
+  },
+  {
+   "symbol": "NASDAQ:VRTX",
+   "name": "Vertex Pharmaceuticals Incorporated"
+  },
+  {
+   "symbol": "NYSE:SMFG",
+   "name": "Sumitomo Mitsui Financial Group, Inc."
+  },
+  {
+   "symbol": "NYSE:ACN",
+   "name": "Accenture plc"
+  },
+  {
+   "symbol": "NYSE:LMT",
+   "name": "Lockheed Martin Corporation"
+  },
+  {
+   "symbol": "NYSE:PGR",
+   "name": "The Progressive Corporation"
+  },
+  {
+   "symbol": "NYSE:UBS",
+   "name": "UBS Group AG"
+  },
+  {
+   "symbol": "NYSE:UBER",
+   "name": "Uber Technologies, Inc."
+  },
+  {
+   "symbol": "NYSE:SPGI",
+   "name": "S&P Global Inc."
+  },
+  {
+   "symbol": "NYSE:LOW",
+   "name": "Lowe's Companies, Inc."
+  },
+  {
+   "symbol": "NYSE:IBN",
+   "name": "ICICI Bank Limited"
+  },
+  {
+   "symbol": "NYSE:BBVA",
+   "name": "Banco Bilbao Vizcaya Argentaria, S.A."
+  },
+  {
+   "symbol": "NASDAQ:SNY",
+   "name": "Sanofi"
+  },
+  {
+   "symbol": "NYSE:BA",
+   "name": "The Boeing Company"
+  },
+  {
+   "symbol": "NYSE:BTI",
+   "name": "British American Tobacco p.l.c."
+  },
+  {
+   "symbol": "NYSE:MO",
+   "name": "Altria Group, Inc."
+  },
+  {
+   "symbol": "NYSE:SYK",
+   "name": "Stryker Corporation"
+  },
+  {
+   "symbol": "NYSE:SPOT",
+   "name": "Spotify Technology S.A."
+  },
+  {
+   "symbol": "NYSE:BMY",
+   "name": "Bristol-Myers Squibb Company"
+  },
+  {
+   "symbol": "NASDAQ:APP",
+   "name": "AppLovin Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ADP",
+   "name": "Automatic Data Processing, Inc."
+  },
+  {
+   "symbol": "NYSE:MCK",
+   "name": "McKesson Corporation"
+  },
+  {
+   "symbol": "NASDAQ:PDD",
+   "name": "PDD Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:ETN",
+   "name": "Eaton Corporation plc"
+  },
+  {
+   "symbol": "NYSE:MDT",
+   "name": "Medtronic plc"
+  },
+  {
+   "symbol": "NASDAQ:SBUX",
+   "name": "Starbucks Corporation"
+  },
+  {
+   "symbol": "NYSE:RIO",
+   "name": "Rio Tinto Group"
+  },
+  {
+   "symbol": "NYSE:PLD",
+   "name": "Prologis, Inc."
+  },
+  {
+   "symbol": "NYSE:SCCO",
+   "name": "Southern Copper Corporation"
+  },
+  {
+   "symbol": "NASDAQ:MRVL",
+   "name": "Marvell Technology, Inc."
+  },
+  {
+   "symbol": "NYSE:PH",
+   "name": "Parker-Hannifin Corporation"
+  },
+  {
+   "symbol": "NYSE:MFG",
+   "name": "Mizuho Financial Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CME",
+   "name": "CME Group Inc."
+  },
+  {
+   "symbol": "NYSE:BMO",
+   "name": "Bank of Montreal"
+  },
+  {
+   "symbol": "NASDAQ:BKNG",
+   "name": "Booking Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:BP",
+   "name": "BP p.l.c."
+  },
+  {
+   "symbol": "NYSE:SO",
+   "name": "The Southern Company"
+  },
+  {
+   "symbol": "NYSE:COF",
+   "name": "Capital One Financial Corporation"
+  },
+  {
+   "symbol": "NASDAQ:STX",
+   "name": "Seagate Technology Holdings plc"
+  },
+  {
+   "symbol": "NASDAQ:MAR",
+   "name": "Marriott International, Inc."
+  },
+  {
+   "symbol": "NYSE:NEM",
+   "name": "Newmont Corporation"
+  },
+  {
+   "symbol": "NYSE:ENB",
+   "name": "Enbridge Inc."
+  },
+  {
+   "symbol": "NYSE:CVS",
+   "name": "CVS Health Corporation"
+  },
+  {
+   "symbol": "NYSE:PBR",
+   "name": "Petróleo Brasileiro S.A. - Petrobras"
+  },
+  {
+   "symbol": "NYSE:MRSH",
+   "name": "Marsh & McLennan Companies, Inc."
+  },
+  {
+   "symbol": "NYSE:DUK",
+   "name": "Duke Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:BNS",
+   "name": "The Bank of Nova Scotia"
+  },
+  {
+   "symbol": "NYSE:HCA",
+   "name": "HCA Healthcare, Inc."
+  },
+  {
+   "symbol": "NYSE:GSK",
+   "name": "GSK plc"
+  },
+  {
+   "symbol": "NASDAQ:WDC",
+   "name": "Western Digital Corporation"
+  },
+  {
+   "symbol": "NASDAQ:REGN",
+   "name": "Regeneron Pharmaceuticals, Inc."
+  },
+  {
+   "symbol": "NYSE:NET",
+   "name": "Cloudflare, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ABNB",
+   "name": "Airbnb, Inc."
+  },
+  {
+   "symbol": "NYSE:ICE",
+   "name": "Intercontinental Exchange, Inc."
+  },
+  {
+   "symbol": "NASDAQ:FTNT",
+   "name": "Fortinet, Inc."
+  },
+  {
+   "symbol": "NYSE:BNY",
+   "name": "The Bank of New York Mellon Corporation"
+  },
+  {
+   "symbol": "NYSE:WM",
+   "name": "Waste Management, Inc."
+  },
+  {
+   "symbol": "NYSE:MMM",
+   "name": "3M Company"
+  },
+  {
+   "symbol": "NYSE:GD",
+   "name": "General Dynamics Corporation"
+  },
+  {
+   "symbol": "NYSE:PBR.A",
+   "name": "Petróleo Brasileiro S.A. - Petrobras"
+  },
+  {
+   "symbol": "NASDAQ:EQIX",
+   "name": "Equinix, Inc."
+  },
+  {
+   "symbol": "NYSE:NOW",
+   "name": "ServiceNow, Inc."
+  },
+  {
+   "symbol": "NYSE:CM",
+   "name": "Canadian Imperial Bank of Commerce"
+  },
+  {
+   "symbol": "NYSE:UPS",
+   "name": "United Parcel Service, Inc."
+  },
+  {
+   "symbol": "NYSE:SNOW",
+   "name": "Snowflake Inc."
+  },
+  {
+   "symbol": "NASDAQ:CSX",
+   "name": "CSX Corporation"
+  },
+  {
+   "symbol": "NYSE:MPC",
+   "name": "Marathon Petroleum Corporation"
+  },
+  {
+   "symbol": "NYSE:BX",
+   "name": "Blackstone Inc."
+  },
+  {
+   "symbol": "NYSE:CNQ",
+   "name": "Canadian Natural Resources Limited"
+  },
+  {
+   "symbol": "NYSE:PSX",
+   "name": "Phillips 66"
+  },
+  {
+   "symbol": "NYSE:EQNR",
+   "name": "Equinor ASA"
+  },
+  {
+   "symbol": "NASDAQ:CMCSA",
+   "name": "Comcast Corporation"
+  },
+  {
+   "symbol": "NYSE:USB",
+   "name": "U.S. Bancorp"
+  },
+  {
+   "symbol": "NASDAQ:ADBE",
+   "name": "Adobe Inc."
+  },
+  {
+   "symbol": "NASDAQ:CTAS",
+   "name": "Cintas Corporation"
+  },
+  {
+   "symbol": "NYSE:VLO",
+   "name": "Valero Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:BN",
+   "name": "Brookfield Corporation"
+  },
+  {
+   "symbol": "NYSE:MSI",
+   "name": "Motorola Solutions, Inc."
+  },
+  {
+   "symbol": "NYSE:WAT",
+   "name": "Waters Corporation"
+  },
+  {
+   "symbol": "NASDAQ:MRNA",
+   "name": "Moderna, Inc."
+  },
+  {
+   "symbol": "NYSE:TT",
+   "name": "Trane Technologies plc"
+  },
+  {
+   "symbol": "NYSE:PNC",
+   "name": "The PNC Financial Services Group, Inc."
+  },
+  {
+   "symbol": "NYSE:SHW",
+   "name": "The Sherwin-Williams Company"
+  },
+  {
+   "symbol": "NYSE:ECL",
+   "name": "Ecolab Inc."
+  },
+  {
+   "symbol": "NYSE:GLW",
+   "name": "Corning Incorporated"
+  },
+  {
+   "symbol": "NYSE:EMR",
+   "name": "Emerson Electric Co."
+  },
+  {
+   "symbol": "NASDAQ:MDLZ",
+   "name": "Mondelez International, Inc."
+  },
+  {
+   "symbol": "NYSE:AMT",
+   "name": "American Tower Corporation"
+  },
+  {
+   "symbol": "NYSE:PWR",
+   "name": "Quanta Services, Inc."
+  },
+  {
+   "symbol": "NYSE:ING",
+   "name": "ING Groep N.V."
+  },
+  {
+   "symbol": "NYSE:ELV",
+   "name": "Elevance Health, Inc."
+  },
+  {
+   "symbol": "NYSE:RCL",
+   "name": "Royal Caribbean Cruises Ltd."
+  },
+  {
+   "symbol": "NYSE:KKR",
+   "name": "KKR & Co. Inc."
+  },
+  {
+   "symbol": "NYSE:HWM",
+   "name": "Howmet Aerospace Inc."
+  },
+  {
+   "symbol": "NYSE:MCO",
+   "name": "Moody's Corporation"
+  },
+  {
+   "symbol": "NASDAQ:SNDK",
+   "name": "Sandisk Corporation"
+  },
+  {
+   "symbol": "NASDAQ:MNST",
+   "name": "Monster Beverage Corporation"
+  },
+  {
+   "symbol": "NYSE:TRV",
+   "name": "The Travelers Companies, Inc."
+  },
+  {
+   "symbol": "NYSE:BAM",
+   "name": "Brookfield Asset Management Ltd."
+  },
+  {
+   "symbol": "NYSE:WMB",
+   "name": "The Williams Companies, Inc."
+  },
+  {
+   "symbol": "NYSE:NGG",
+   "name": "National Grid plc"
+  },
+  {
+   "symbol": "NASDAQ:CEG",
+   "name": "Constellation Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:JCI",
+   "name": "Johnson Controls International plc"
+  },
+  {
+   "symbol": "NYSE:AEM",
+   "name": "Agnico Eagle Mines Limited"
+  },
+  {
+   "symbol": "NASDAQ:HLT",
+   "name": "Hilton Worldwide Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:ITW",
+   "name": "Illinois Tool Works Inc."
+  },
+  {
+   "symbol": "NYSE:CP",
+   "name": "Canadian Pacific Kansas City Limited"
+  },
+  {
+   "symbol": "NASDAQ:CDNS",
+   "name": "Cadence Design Systems, Inc."
+  },
+  {
+   "symbol": "NYSE:CL",
+   "name": "Colgate-Palmolive Company"
+  },
+  {
+   "symbol": "NYSE:NOC",
+   "name": "Northrop Grumman Corporation"
+  },
+  {
+   "symbol": "NYSE:TGT",
+   "name": "Target Corporation"
+  },
+  {
+   "symbol": "NYSE:EPD",
+   "name": "Enterprise Products Partners L.P."
+  },
+  {
+   "symbol": "NASDAQ:SNPS",
+   "name": "Synopsys, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ORLY",
+   "name": "O'Reilly Automotive, Inc."
+  },
+  {
+   "symbol": "NYSE:RSG",
+   "name": "Republic Services, Inc."
+  },
+  {
+   "symbol": "NYSE:EOG",
+   "name": "EOG Resources, Inc."
+  },
+  {
+   "symbol": "NYSE:ITUB",
+   "name": "Itaú Unibanco Holding S.A."
+  },
+  {
+   "symbol": "NYSE:CNI",
+   "name": "Canadian National Railway Company"
+  },
+  {
+   "symbol": "NYSE:SPG",
+   "name": "Simon Property Group, Inc."
+  },
+  {
+   "symbol": "NYSE:AJG",
+   "name": "Arthur J. Gallagher & Co."
+  },
+  {
+   "symbol": "NYSE:CVNA",
+   "name": "Carvana Co."
+  },
+  {
+   "symbol": "NYSE:E",
+   "name": "Eni S.p.A."
+  },
+  {
+   "symbol": "NASDAQ:MELI",
+   "name": "MercadoLibre, Inc."
+  },
+  {
+   "symbol": "NYSE:AMX",
+   "name": "América Móvil, S.A.B. de C.V."
+  },
+  {
+   "symbol": "NYSE:SU",
+   "name": "Suncor Energy Inc."
+  },
+  {
+   "symbol": "NYSE:AON",
+   "name": "Aon plc"
+  },
+  {
+   "symbol": "NYSE:TAK",
+   "name": "Takeda Pharmaceutical Company Limited"
+  },
+  {
+   "symbol": "NYSE:NSC",
+   "name": "Norfolk Southern Corporation"
+  },
+  {
+   "symbol": "NASDAQ:DASH",
+   "name": "DoorDash, Inc."
+  },
+  {
+   "symbol": "NYSE:FDX",
+   "name": "FedEx Corporation"
+  },
+  {
+   "symbol": "NASDAQ:INTU",
+   "name": "Intuit Inc."
+  },
+  {
+   "symbol": "NYSE:RACE",
+   "name": "Ferrari N.V."
+  },
+  {
+   "symbol": "NYSE:SLB",
+   "name": "SLB N.V."
+  },
+  {
+   "symbol": "NASDAQ:ROST",
+   "name": "Ross Stores, Inc."
+  },
+  {
+   "symbol": "NYSE:CI",
+   "name": "The Cigna Group"
+  },
+  {
+   "symbol": "NASDAQ:HON",
+   "name": "Honeywell International Inc."
+  },
+  {
+   "symbol": "NYSE:APO",
+   "name": "Apollo Global Management, Inc."
+  },
+  {
+   "symbol": "NASDAQ:GM",
+   "name": "General Motors Company"
+  },
+  {
+   "symbol": "NYSE:LYG",
+   "name": "Lloyds Banking Group plc"
+  },
+  {
+   "symbol": "NYSE:KMI",
+   "name": "Kinder Morgan, Inc."
+  },
+  {
+   "symbol": "NYSE:BCS",
+   "name": "Barclays PLC"
+  },
+  {
+   "symbol": "NYSE:APD",
+   "name": "Air Products and Chemicals, Inc."
+  },
+  {
+   "symbol": "NYSE:MFC",
+   "name": "Manulife Financial Corporation"
+  },
+  {
+   "symbol": "NYSE:FCX",
+   "name": "Freeport-McMoRan Inc."
+  },
+  {
+   "symbol": "NYSE:RELX",
+   "name": "RELX PLC"
+  },
+  {
+   "symbol": "NASDAQ:AEP",
+   "name": "American Electric Power Company, Inc."
+  },
+  {
+   "symbol": "NYSE:COR",
+   "name": "Cencora, Inc."
+  },
+  {
+   "symbol": "NYSE:ALL",
+   "name": "The Allstate Corporation"
+  },
+  {
+   "symbol": "NASDAQ:KMB",
+   "name": "Kimberly-Clark Corporation"
+  },
+  {
+   "symbol": "NYSE:VRT",
+   "name": "Vertiv Holdings Co"
+  },
+  {
+   "symbol": "NASDAQ:NTES",
+   "name": "NetEase, Inc."
+  },
+  {
+   "symbol": "NYSE:GWW",
+   "name": "W.W. Grainger, Inc."
+  },
+  {
+   "symbol": "NYSE:TRP",
+   "name": "TC Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:CAH",
+   "name": "Cardinal Health, Inc."
+  },
+  {
+   "symbol": "NYSE:BSX",
+   "name": "Boston Scientific Corporation"
+  },
+  {
+   "symbol": "NYSE:ASX",
+   "name": "ASE Technology Holding Co., Ltd."
+  },
+  {
+   "symbol": "NYSE:CRH",
+   "name": "CRH plc"
+  },
+  {
+   "symbol": "NYSE:PSA",
+   "name": "Public Storage"
+  },
+  {
+   "symbol": "NYSE:AFL",
+   "name": "Aflac Incorporated"
+  },
+  {
+   "symbol": "NYSE:DLR",
+   "name": "Digital Realty Trust, Inc."
+  },
+  {
+   "symbol": "NYSE:TDG",
+   "name": "TransDigm Group Incorporated"
+  },
+  {
+   "symbol": "NYSE:URI",
+   "name": "United Rentals, Inc."
+  },
+  {
+   "symbol": "NYSE:MET",
+   "name": "MetLife, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ARGX",
+   "name": "argenx SE"
+  },
+  {
+   "symbol": "NYSE:LNG",
+   "name": "Cheniere Energy, Inc."
+  },
+  {
+   "symbol": "NYSE:TRGP",
+   "name": "Targa Resources Corp."
+  },
+  {
+   "symbol": "NASDAQ:NXPI",
+   "name": "NXP Semiconductors N.V."
+  },
+  {
+   "symbol": "NYSE:EW",
+   "name": "Edwards Lifesciences Corporation"
+  },
+  {
+   "symbol": "NYSE:DB",
+   "name": "Deutsche Bank Aktiengesellschaft"
+  },
+  {
+   "symbol": "NASDAQ:FAST",
+   "name": "Fastenal Company"
+  },
+  {
+   "symbol": "NYSE:TEL",
+   "name": "TE Connectivity plc"
+  },
+  {
+   "symbol": "NYSE:NWG",
+   "name": "NatWest Group plc"
+  },
+  {
+   "symbol": "NYSE:BDX",
+   "name": "Becton, Dickinson and Company"
+  },
+  {
+   "symbol": "NYSE:NU",
+   "name": "Nu Holdings Ltd."
+  },
+  {
+   "symbol": "NYSE:D",
+   "name": "Dominion Energy, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NDAQ",
+   "name": "Nasdaq, Inc."
+  },
+  {
+   "symbol": "NASDAQ:HOOD",
+   "name": "Robinhood Markets, Inc."
+  },
+  {
+   "symbol": "NASDAQ:MPWR",
+   "name": "Monolithic Power Systems, Inc."
+  },
+  {
+   "symbol": "NYSE:CMI",
+   "name": "Cummins Inc."
+  },
+  {
+   "symbol": "NYSE:TFC",
+   "name": "Truist Financial Corporation"
+  },
+  {
+   "symbol": "NYSE:O",
+   "name": "Realty Income Corporation"
+  },
+  {
+   "symbol": "NASDAQ:DDOG",
+   "name": "Datadog, Inc."
+  },
+  {
+   "symbol": "NYSE:MPLX",
+   "name": "MPLX LP"
+  },
+  {
+   "symbol": "NASDAQ:PCAR",
+   "name": "PACCAR Inc"
+  },
+  {
+   "symbol": "NYSE:DEO",
+   "name": "Diageo plc"
+  },
+  {
+   "symbol": "NYSE:B",
+   "name": "Barrick Mining Corporation"
+  },
+  {
+   "symbol": "NASDAQ:IDXX",
+   "name": "IDEXX Laboratories, Inc."
+  },
+  {
+   "symbol": "NYSE:NUE",
+   "name": "Nucor Corporation"
+  },
+  {
+   "symbol": "NYSE:WPM",
+   "name": "Wheaton Precious Metals Corp."
+  },
+  {
+   "symbol": "NYSE:AZO",
+   "name": "AutoZone, Inc."
+  },
+  {
+   "symbol": "NYSE:DAL",
+   "name": "Delta Air Lines, Inc."
+  },
+  {
+   "symbol": "NYSE:OKE",
+   "name": "ONEOK, Inc."
+  },
+  {
+   "symbol": "NYSE:NKE",
+   "name": "NIKE, Inc."
+  },
+  {
+   "symbol": "NYSE:OXY",
+   "name": "Occidental Petroleum Corporation"
+  },
+  {
+   "symbol": "NYSE:GRMN",
+   "name": "Garmin Ltd."
+  },
+  {
+   "symbol": "NYSE:HPE",
+   "name": "Hewlett Packard Enterprise Company"
+  },
+  {
+   "symbol": "NYSE:INFY",
+   "name": "Infosys Limited"
+  },
+  {
+   "symbol": "NYSE:AME",
+   "name": "AMETEK, Inc."
+  },
+  {
+   "symbol": "NASDAQ:XEL",
+   "name": "Xcel Energy Inc."
+  },
+  {
+   "symbol": "NYSE:SRE",
+   "name": "Sempra"
+  },
+  {
+   "symbol": "NASDAQ:CCEP",
+   "name": "Coca-Cola Europacific Partners PLC"
+  },
+  {
+   "symbol": "NASDAQ:ADSK",
+   "name": "Autodesk, Inc."
+  },
+  {
+   "symbol": "NYSE:ETR",
+   "name": "Entergy Corporation"
+  },
+  {
+   "symbol": "NASDAQ:KDP",
+   "name": "Keurig Dr Pepper Inc."
+  },
+  {
+   "symbol": "NASDAQ:EBAY",
+   "name": "eBay Inc."
+  },
+  {
+   "symbol": "NYSE:VMRK",
+   "name": "Vivmark Residential"
+  },
+  {
+   "symbol": "NASDAQ:FANG",
+   "name": "Diamondback Energy, Inc."
+  },
+  {
+   "symbol": "NYSE:A",
+   "name": "Agilent Technologies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:HONA",
+   "name": "Honeywell Aerospace Inc."
+  },
+  {
+   "symbol": "NYSE:FERG",
+   "name": "Ferguson Enterprises Inc."
+  },
+  {
+   "symbol": "NYSE:CVE",
+   "name": "Cenovus Energy Inc."
+  },
+  {
+   "symbol": "NYSE:HUM",
+   "name": "Humana Inc."
+  },
+  {
+   "symbol": "NYSE:LHX",
+   "name": "L3Harris Technologies, Inc."
+  },
+  {
+   "symbol": "NYSE:F",
+   "name": "Ford Motor Company"
+  },
+  {
+   "symbol": "NYSE:DVN",
+   "name": "Devon Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:WAB",
+   "name": "Westinghouse Air Brake Technologies Corporation"
+  },
+  {
+   "symbol": "NASDAQ:EXC",
+   "name": "Exelon Corporation"
+  },
+  {
+   "symbol": "NASDAQ:PYPL",
+   "name": "PayPal Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ROP",
+   "name": "Roper Technologies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TRI",
+   "name": "Thomson Reuters Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ONC",
+   "name": "BeOne Medicines AG"
+  },
+  {
+   "symbol": "NYSE:CMG",
+   "name": "Chipotle Mexican Grill, Inc."
+  },
+  {
+   "symbol": "NYSE:FNV",
+   "name": "Franco-Nevada Corporation"
+  },
+  {
+   "symbol": "NYSE:HEI",
+   "name": "HEICO Corporation"
+  },
+  {
+   "symbol": "NYSE:WCN",
+   "name": "Waste Connections, Inc."
+  },
+  {
+   "symbol": "NYSE:FITB",
+   "name": "Fifth Third Bancorp"
+  },
+  {
+   "symbol": "NYSE:TEVA",
+   "name": "Teva Pharmaceutical Industries Limited"
+  },
+  {
+   "symbol": "NYSE:VYLR",
+   "name": "Vylor Inc."
+  },
+  {
+   "symbol": "NYSE:VTR",
+   "name": "Ventas, Inc."
+  },
+  {
+   "symbol": "NASDAQ:BKR",
+   "name": "Baker Hughes Company"
+  },
+  {
+   "symbol": "NYSE:XYZ",
+   "name": "Block, Inc."
+  },
+  {
+   "symbol": "NYSE:KEYS",
+   "name": "Keysight Technologies, Inc."
+  },
+  {
+   "symbol": "NYSE:MSCI",
+   "name": "MSCI Inc."
+  },
+  {
+   "symbol": "NYSE:BE",
+   "name": "Bloom Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:YUM",
+   "name": "Yum! Brands, Inc."
+  },
+  {
+   "symbol": "NYSE:ED",
+   "name": "Consolidated Edison, Inc."
+  },
+  {
+   "symbol": "NYSE:CARR",
+   "name": "Carrier Global Corporation"
+  },
+  {
+   "symbol": "NYSE:STT",
+   "name": "State Street Corporation"
+  },
+  {
+   "symbol": "NYSE:VEEV",
+   "name": "Veeva Systems Inc."
+  },
+  {
+   "symbol": "NYSE:VIK",
+   "name": "Viking Holdings Ltd"
+  },
+  {
+   "symbol": "NYSE:AMP",
+   "name": "Ameriprise Financial, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NTRA",
+   "name": "Natera, Inc."
+  },
+  {
+   "symbol": "NYSE:HMC",
+   "name": "Honda Motor Co., Ltd."
+  },
+  {
+   "symbol": "NYSE:FMX",
+   "name": "Fomento Económico Mexicano, S.A.B. de C.V."
+  },
+  {
+   "symbol": "NYSE:MT",
+   "name": "ArcelorMittal S.A."
+  },
+  {
+   "symbol": "NASDAQ:WDAY",
+   "name": "Workday, Inc."
+  },
+  {
+   "symbol": "NYSE:RKT",
+   "name": "Rocket Companies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:LITE",
+   "name": "Lumentum Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:LYV",
+   "name": "Live Nation Entertainment, Inc."
+  },
+  {
+   "symbol": "NYSE:AIG",
+   "name": "American International Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TTWO",
+   "name": "Take-Two Interactive Software, Inc."
+  },
+  {
+   "symbol": "NASDAQ:FER",
+   "name": "Ferrovial N.V."
+  },
+  {
+   "symbol": "NYSE:ROK",
+   "name": "Rockwell Automation, Inc."
+  },
+  {
+   "symbol": "NASDAQ:PAYX",
+   "name": "Paychex, Inc."
+  },
+  {
+   "symbol": "NYSE:DHI",
+   "name": "D.R. Horton, Inc."
+  },
+  {
+   "symbol": "NYSE:VALE",
+   "name": "Vale S.A."
+  },
+  {
+   "symbol": "NYSE:ABEV",
+   "name": "Ambev S.A."
+  },
+  {
+   "symbol": "NYSE:IQV",
+   "name": "IQVIA Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:HLN",
+   "name": "Haleon plc"
+  },
+  {
+   "symbol": "NYSE:NOK",
+   "name": "Nokia Oyj"
+  },
+  {
+   "symbol": "NYSE:PRU",
+   "name": "Prudential Financial, Inc."
+  },
+  {
+   "symbol": "NYSE:KR",
+   "name": "The Kroger Co."
+  },
+  {
+   "symbol": "NYSE:VST",
+   "name": "Vistra Corp."
+  },
+  {
+   "symbol": "NYSE:SE",
+   "name": "Sea Limited"
+  },
+  {
+   "symbol": "NYSE:SYY",
+   "name": "Sysco Corporation"
+  },
+  {
+   "symbol": "NYSE:RBLX",
+   "name": "Roblox Corporation"
+  },
+  {
+   "symbol": "NYSE:CBRE",
+   "name": "CBRE Group, Inc."
+  },
+  {
+   "symbol": "NYSE:EL",
+   "name": "The Estée Lauder Companies Inc."
+  },
+  {
+   "symbol": "NYSE:AU",
+   "name": "AngloGold Ashanti plc"
+  },
+  {
+   "symbol": "NYSE:WEC",
+   "name": "WEC Energy Group, Inc."
+  },
+  {
+   "symbol": "NYSE:SLF",
+   "name": "Sun Life Financial Inc."
+  },
+  {
+   "symbol": "NYSE:CHT",
+   "name": "Chunghwa Telecom Co., Ltd."
+  },
+  {
+   "symbol": "NYSE:UI",
+   "name": "Ubiquiti Inc."
+  },
+  {
+   "symbol": "NASDAQ:BIIB",
+   "name": "Biogen Inc."
+  },
+  {
+   "symbol": "NYSE:COHR",
+   "name": "Coherent Corp."
+  },
+  {
+   "symbol": "NYSE:FIX",
+   "name": "Comfort Systems USA, Inc."
+  },
+  {
+   "symbol": "NYSE:KB",
+   "name": "KB Financial Group Inc."
+  },
+  {
+   "symbol": "NYSE:MLM",
+   "name": "Martin Marietta Materials, Inc."
+  },
+  {
+   "symbol": "NASDAQ:RVMD",
+   "name": "Revolution Medicines, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ZS",
+   "name": "Zscaler, Inc."
+  },
+  {
+   "symbol": "NASDAQ:GEHC",
+   "name": "GE HealthCare Technologies Inc."
+  },
+  {
+   "symbol": "NYSE:CCL",
+   "name": "Carnival Corporation Ltd."
+  },
+  {
+   "symbol": "NYSE:PEG",
+   "name": "Public Service Enterprise Group Incorporated"
+  },
+  {
+   "symbol": "NYSE:ALC",
+   "name": "Alcon Inc."
+  },
+  {
+   "symbol": "NASDAQ:INSM",
+   "name": "Insmed Incorporated"
+  },
+  {
+   "symbol": "NYSE:HIG",
+   "name": "The Hartford Insurance Group, Inc."
+  },
+  {
+   "symbol": "NYSE:VMC",
+   "name": "Vulcan Materials Company"
+  },
+  {
+   "symbol": "NASDAQ:FOXA",
+   "name": "Fox Corporation"
+  },
+  {
+   "symbol": "NYSE:HSY",
+   "name": "The Hershey Company"
+  },
+  {
+   "symbol": "NASDAQ:TEAM",
+   "name": "Atlassian Corporation"
+  },
+  {
+   "symbol": "NYSE:IX",
+   "name": "ORIX Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ODFL",
+   "name": "Old Dominion Freight Line, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ACGL",
+   "name": "Arch Capital Group Ltd."
+  },
+  {
+   "symbol": "NASDAQ:MDLN",
+   "name": "Medline Inc."
+  },
+  {
+   "symbol": "NASDAQ:JD",
+   "name": "JD.com, Inc."
+  },
+  {
+   "symbol": "NYSE:CCI",
+   "name": "Crown Castle Inc."
+  },
+  {
+   "symbol": "NYSE:STM",
+   "name": "STMicroelectronics N.V."
+  },
+  {
+   "symbol": "NASDAQ:OKTA",
+   "name": "Okta, Inc."
+  },
+  {
+   "symbol": "NYSE:BSBR",
+   "name": "Banco Santander (Brasil) S.A."
+  },
+  {
+   "symbol": "NASDAQ:GMAB",
+   "name": "Genmab A/S"
+  },
+  {
+   "symbol": "NYSE:RMD",
+   "name": "ResMed Inc."
+  },
+  {
+   "symbol": "NYSE:CIEN",
+   "name": "Ciena Corporation"
+  },
+  {
+   "symbol": "NYSE:HEI.A",
+   "name": "HEICO Corporation"
+  },
+  {
+   "symbol": "NASDAQ:MSTR",
+   "name": "Strategy Inc"
+  },
+  {
+   "symbol": "NASDAQ:UAL",
+   "name": "United Airlines Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:IBKR",
+   "name": "Interactive Brokers Group, Inc."
+  },
+  {
+   "symbol": "NYSE:EXR",
+   "name": "Extra Space Storage Inc."
+  },
+  {
+   "symbol": "NYSE:ZTS",
+   "name": "Zoetis Inc."
+  },
+  {
+   "symbol": "NASDAQ:ERIC",
+   "name": "Telefonaktiebolaget LM Ericsson (publ)"
+  },
+  {
+   "symbol": "NASDAQ:ALAB",
+   "name": "Astera Labs, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TER",
+   "name": "Teradyne, Inc."
+  },
+  {
+   "symbol": "NYSE:MTD",
+   "name": "Mettler-Toledo International Inc."
+  },
+  {
+   "symbol": "NYSE:UMC",
+   "name": "United Microelectronics Corporation"
+  },
+  {
+   "symbol": "NYSE:SKYD",
+   "name": "Skydance Corporation"
+  },
+  {
+   "symbol": "NYSE:SN",
+   "name": "SharkNinja, Inc."
+  },
+  {
+   "symbol": "NASDAQ:WTW",
+   "name": "Willis Towers Watson Public Limited Company"
+  },
+  {
+   "symbol": "NASDAQ:NTAP",
+   "name": "NetApp, Inc."
+  },
+  {
+   "symbol": "NYSE:EQT",
+   "name": "EQT Corporation"
+  },
+  {
+   "symbol": "NYSE:CNC",
+   "name": "Centene Corporation"
+  },
+  {
+   "symbol": "NYSE:IR",
+   "name": "Ingersoll Rand Inc."
+  },
+  {
+   "symbol": "NYSE:AEE",
+   "name": "Ameren Corporation"
+  },
+  {
+   "symbol": "NASDAQ:FISV",
+   "name": "Fiserv, Inc."
+  },
+  {
+   "symbol": "NYSE:ADM",
+   "name": "Archer-Daniels-Midland Company"
+  },
+  {
+   "symbol": "NYSE:NTR",
+   "name": "Nutrien Ltd."
+  },
+  {
+   "symbol": "NASDAQ:DXCM",
+   "name": "DexCom, Inc."
+  },
+  {
+   "symbol": "NASDAQ:RKLB",
+   "name": "Rocket Lab Corporation"
+  },
+  {
+   "symbol": "NYSE:P",
+   "name": "Everpure, Inc."
+  },
+  {
+   "symbol": "NASDAQ:RPRX",
+   "name": "Royalty Pharma plc"
+  },
+  {
+   "symbol": "NASDAQ:MCHP",
+   "name": "Microchip Technology Incorporated"
+  },
+  {
+   "symbol": "NYSE:KHC",
+   "name": "The Kraft Heinz Company"
+  },
+  {
+   "symbol": "NYSE:PCG",
+   "name": "PG&E Corporation"
+  },
+  {
+   "symbol": "NYSE:RJF",
+   "name": "Raymond James Financial, Inc."
+  },
+  {
+   "symbol": "NASDAQ:VOD",
+   "name": "Vodafone Group Public Limited Company"
+  },
+  {
+   "symbol": "NASDAQ:ESLT",
+   "name": "Elbit Systems Ltd."
+  },
+  {
+   "symbol": "NYSE:IRM",
+   "name": "Iron Mountain Incorporated"
+  },
+  {
+   "symbol": "NYSE:MTB",
+   "name": "M&T Bank Corporation"
+  },
+  {
+   "symbol": "NASDAQ:STLD",
+   "name": "Steel Dynamics, Inc."
+  },
+  {
+   "symbol": "NYSE:DG",
+   "name": "Dollar General Corporation"
+  },
+  {
+   "symbol": "NASDAQ:CPRT",
+   "name": "Copart, Inc."
+  },
+  {
+   "symbol": "NYSE:SUNB",
+   "name": "Sunbelt Rentals Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:FTS",
+   "name": "Fortis Inc."
+  },
+  {
+   "symbol": "NASDAQ:ROIV",
+   "name": "Roivant Sciences Ltd."
+  },
+  {
+   "symbol": "NYSE:PUK",
+   "name": "Prudential plc"
+  },
+  {
+   "symbol": "NYSE:ARES",
+   "name": "Ares Management Corporation"
+  },
+  {
+   "symbol": "NYSE:AWK",
+   "name": "American Water Works Company, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NTRS",
+   "name": "Northern Trust Corporation"
+  },
+  {
+   "symbol": "NASDAQ:BSP",
+   "name": "Bending Spoons S.p.A."
+  },
+  {
+   "symbol": "NASDAQ:ILMN",
+   "name": "Illumina, Inc."
+  },
+  {
+   "symbol": "NYSE:GFI",
+   "name": "Gold Fields Limited"
+  },
+  {
+   "symbol": "NYSE:OTIS",
+   "name": "Otis Worldwide Corporation"
+  },
+  {
+   "symbol": "NASDAQ:HBAN",
+   "name": "Huntington Bancshares Incorporated"
+  },
+  {
+   "symbol": "NYSE:LH",
+   "name": "Labcorp Holdings Inc."
+  },
+  {
+   "symbol": "NASDAQ:RYAAY",
+   "name": "Ryanair Holdings plc"
+  },
+  {
+   "symbol": "NYSE:SHG",
+   "name": "Shinhan Financial Group Co., Ltd."
+  },
+  {
+   "symbol": "NASDAQ:CINF",
+   "name": "Cincinnati Financial Corporation"
+  },
+  {
+   "symbol": "NYSE:VG",
+   "name": "Venture Global, Inc."
+  },
+  {
+   "symbol": "NYSE:ATO",
+   "name": "Atmos Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:WRB",
+   "name": "W. R. Berkley Corporation"
+  },
+  {
+   "symbol": "NYSE:DGX",
+   "name": "Quest Diagnostics Incorporated"
+  },
+  {
+   "symbol": "NYSE:VLTO",
+   "name": "Veralto Corporation"
+  },
+  {
+   "symbol": "NYSE:PHG",
+   "name": "Koninklijke Philips N.V."
+  },
+  {
+   "symbol": "NYSE:CPAY",
+   "name": "Corpay, Inc."
+  },
+  {
+   "symbol": "NYSE:TDY",
+   "name": "Teledyne Technologies Incorporated"
+  },
+  {
+   "symbol": "NYSE:CPNG",
+   "name": "Coupang, Inc."
+  },
+  {
+   "symbol": "NYSE:PBA",
+   "name": "Pembina Pipeline Corporation"
+  },
+  {
+   "symbol": "NYSE:DTE",
+   "name": "DTE Energy Company"
+  },
+  {
+   "symbol": "NASDAQ:VRSN",
+   "name": "VeriSign, Inc."
+  },
+  {
+   "symbol": "NASDAQ:EXPE",
+   "name": "Expedia Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CTSH",
+   "name": "Cognizant Technology Solutions Corporation"
+  },
+  {
+   "symbol": "NASDAQ:DLTR",
+   "name": "Dollar Tree, Inc."
+  },
+  {
+   "symbol": "NYSE:CQP",
+   "name": "Cheniere Energy Partners, L.P."
+  },
+  {
+   "symbol": "NYSE:HPQ",
+   "name": "HP Inc."
+  },
+  {
+   "symbol": "NYSE:TWLO",
+   "name": "Twilio Inc."
+  },
+  {
+   "symbol": "NYSE:TS",
+   "name": "Tenaris S.A."
+  },
+  {
+   "symbol": "NASDAQ:AXON",
+   "name": "Axon Enterprise, Inc."
+  },
+  {
+   "symbol": "NYSE:BAP",
+   "name": "Credicorp Ltd."
+  },
+  {
+   "symbol": "NYSE:VICI",
+   "name": "VICI Properties Inc."
+  },
+  {
+   "symbol": "NYSE:FE",
+   "name": "FirstEnergy Corp."
+  },
+  {
+   "symbol": "NYSE:EME",
+   "name": "EMCOR Group, Inc."
+  },
+  {
+   "symbol": "NYSE:PPG",
+   "name": "PPG Industries, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ULTA",
+   "name": "Ulta Beauty, Inc."
+  },
+  {
+   "symbol": "NASDAQ:COIN",
+   "name": "Coinbase Global, Inc."
+  },
+  {
+   "symbol": "NYSE:EC",
+   "name": "Ecopetrol S.A."
+  },
+  {
+   "symbol": "NYSE:ES",
+   "name": "Eversource Energy"
+  },
+  {
+   "symbol": "NYSE:DOV",
+   "name": "Dover Corporation"
+  },
+  {
+   "symbol": "NASDAQ:FWONK",
+   "name": "Formula One Group"
+  },
+  {
+   "symbol": "NYSE:DRI",
+   "name": "Darden Restaurants, Inc."
+  },
+  {
+   "symbol": "NYSE:BBD",
+   "name": "Banco Bradesco S.A."
+  },
+  {
+   "symbol": "NYSE:CCJ",
+   "name": "Cameco Corporation"
+  },
+  {
+   "symbol": "NYSE:CHD",
+   "name": "Church & Dwight Co., Inc."
+  },
+  {
+   "symbol": "NASDAQ:TW",
+   "name": "Tradeweb Markets Inc."
+  },
+  {
+   "symbol": "NYSE:CNP",
+   "name": "CenterPoint Energy, Inc."
+  },
+  {
+   "symbol": "NYSE:QSR",
+   "name": "Restaurant Brands International Inc."
+  },
+  {
+   "symbol": "NYSE:PPL",
+   "name": "PPL Corporation"
+  },
+  {
+   "symbol": "NASDAQ:VRSK",
+   "name": "Verisk Analytics, Inc."
+  },
+  {
+   "symbol": "NASDAQ:FWONA",
+   "name": "Formula One Group"
+  },
+  {
+   "symbol": "NYSE:HAL",
+   "name": "Halliburton Company"
+  },
+  {
+   "symbol": "NYSE:BRO",
+   "name": "Brown & Brown, Inc."
+  },
+  {
+   "symbol": "NYSE:WST",
+   "name": "West Pharmaceutical Services, Inc."
+  },
+  {
+   "symbol": "NYSE:CFG",
+   "name": "Citizens Financial Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ZM",
+   "name": "Zoom Communications, Inc."
+  },
+  {
+   "symbol": "NYSE:NMR",
+   "name": "Nomura Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CASY",
+   "name": "Casey's General Stores, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TCOM",
+   "name": "Trip.com Group Limited"
+  },
+  {
+   "symbol": "NYSE:AER",
+   "name": "AerCap Holdings N.V."
+  },
+  {
+   "symbol": "NYSE:EXPD",
+   "name": "Expeditors International of Washington, Inc."
+  },
+  {
+   "symbol": "NYSE:IHG",
+   "name": "InterContinental Hotels Group PLC"
+  },
+  {
+   "symbol": "NYSE:TPR",
+   "name": "Tapestry, Inc."
+  },
+  {
+   "symbol": "NYSE:STE",
+   "name": "STERIS plc"
+  },
+  {
+   "symbol": "NYSE:GPN",
+   "name": "Global Payments Inc."
+  },
+  {
+   "symbol": "NYSE:TECK",
+   "name": "Teck Resources Limited"
+  },
+  {
+   "symbol": "NASDAQ:UTHR",
+   "name": "United Therapeutics Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ECHO",
+   "name": "EchoStar Corporation"
+  },
+  {
+   "symbol": "NASDAQ:INCY",
+   "name": "Incyte Corporation"
+  },
+  {
+   "symbol": "NYSE:LVS",
+   "name": "Las Vegas Sands Corp."
+  },
+  {
+   "symbol": "NYSE:WSM",
+   "name": "Williams-Sonoma, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NBIS",
+   "name": "Nebius Group N.V."
+  },
+  {
+   "symbol": "NASDAQ:FLEX",
+   "name": "Flex Ltd."
+  },
+  {
+   "symbol": "NYSE:PHM",
+   "name": "PulteGroup, Inc."
+  },
+  {
+   "symbol": "NYSE:OMC",
+   "name": "Omnicom Group Inc."
+  },
+  {
+   "symbol": "NYSE:BBDO",
+   "name": "Banco Bradesco S.A."
+  },
+  {
+   "symbol": "NASDAQ:FOX",
+   "name": "Fox Corporation"
+  },
+  {
+   "symbol": "NYSE:EIX",
+   "name": "Edison International"
+  },
+  {
+   "symbol": "NASDAQ:ON",
+   "name": "ON Semiconductor Corporation"
+  },
+  {
+   "symbol": "NYSE:CLS",
+   "name": "Celestica Inc."
+  },
+  {
+   "symbol": "NYSE:MKL",
+   "name": "Markel Group Inc."
+  },
+  {
+   "symbol": "NYSE:USFD",
+   "name": "US Foods Holding Corp."
+  },
+  {
+   "symbol": "NASDAQ:FCNCA",
+   "name": "First Citizens BancShares, Inc."
+  },
+  {
+   "symbol": "NYSE:ATI",
+   "name": "ATI Inc."
+  },
+  {
+   "symbol": "NYSE:STZ",
+   "name": "Constellation Brands, Inc."
+  },
+  {
+   "symbol": "NYSE:RL",
+   "name": "Ralph Lauren Corporation"
+  },
+  {
+   "symbol": "NASDAQ:CRWV",
+   "name": "CoreWeave, Inc."
+  },
+  {
+   "symbol": "NYSE:RF",
+   "name": "Regions Financial Corporation"
+  },
+  {
+   "symbol": "NYSE:JBL",
+   "name": "Jabil Inc."
+  },
+  {
+   "symbol": "NASDAQ:PFG",
+   "name": "Principal Financial Group, Inc."
+  },
+  {
+   "symbol": "NYSE:AMRZ",
+   "name": "Amrize Ltd"
+  },
+  {
+   "symbol": "NYSE:FTI",
+   "name": "TechnipFMC plc"
+  },
+  {
+   "symbol": "NYSE:IOT",
+   "name": "Samsara Inc."
+  },
+  {
+   "symbol": "NASDAQ:VTRS",
+   "name": "Viatris Inc."
+  },
+  {
+   "symbol": "NYSE:Q",
+   "name": "Qnity Electronics, Inc."
+  },
+  {
+   "symbol": "NYSE:HUBB",
+   "name": "Hubbell Incorporated"
+  },
+  {
+   "symbol": "NYSE:LUV",
+   "name": "Southwest Airlines Co."
+  },
+  {
+   "symbol": "NYSE:L",
+   "name": "Loews Corporation"
+  },
+  {
+   "symbol": "NYSE:CMS",
+   "name": "CMS Energy Corporation"
+  },
+  {
+   "symbol": "NASDAQ:BNTX",
+   "name": "BioNTech SE"
+  },
+  {
+   "symbol": "NYSE:THC",
+   "name": "Tenet Healthcare Corporation"
+  },
+  {
+   "symbol": "NYSE:RBRK",
+   "name": "Rubrik, Inc."
+  },
+  {
+   "symbol": "NYSE:XYL",
+   "name": "Xylem Inc."
+  },
+  {
+   "symbol": "NASDAQ:TROW",
+   "name": "T. Rowe Price Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ALNY",
+   "name": "Alnylam Pharmaceuticals, Inc."
+  },
+  {
+   "symbol": "NYSE:PKG",
+   "name": "Packaging Corporation of America"
+  },
+  {
+   "symbol": "NYSE:TSN",
+   "name": "Tyson Foods, Inc."
+  },
+  {
+   "symbol": "NYSE:SW",
+   "name": "Smurfit Westrock Plc"
+  },
+  {
+   "symbol": "NASDAQ:ARXS",
+   "name": "Arxis, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CDW",
+   "name": "CDW Corporation"
+  },
+  {
+   "symbol": "NASDAQ:CBRS",
+   "name": "Cerebras Systems Inc."
+  },
+  {
+   "symbol": "NYSE:EFX",
+   "name": "Equifax Inc."
+  },
+  {
+   "symbol": "NYSE:KGC",
+   "name": "Kinross Gold Corporation"
+  },
+  {
+   "symbol": "NYSE:NI",
+   "name": "NiSource Inc."
+  },
+  {
+   "symbol": "NASDAQ:BIDU",
+   "name": "Baidu, Inc."
+  },
+  {
+   "symbol": "NYSE:IFF",
+   "name": "International Flavors & Fragrances Inc."
+  },
+  {
+   "symbol": "NYSE:BBY",
+   "name": "Best Buy Co., Inc."
+  },
+  {
+   "symbol": "NYSE:DOW",
+   "name": "Dow Inc."
+  },
+  {
+   "symbol": "NASDAQ:LPLA",
+   "name": "LPL Financial Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:U",
+   "name": "Unity Software Inc."
+  },
+  {
+   "symbol": "NYSE:SYF",
+   "name": "Synchrony Financial"
+  },
+  {
+   "symbol": "NASDAQ:PTC",
+   "name": "PTC Inc."
+  },
+  {
+   "symbol": "NYSE:KEY",
+   "name": "KeyCorp"
+  },
+  {
+   "symbol": "NYSE:WIT",
+   "name": "Wipro Limited"
+  },
+  {
+   "symbol": "NASDAQ:JBHT",
+   "name": "J.B. Hunt Transport Services, Inc."
+  },
+  {
+   "symbol": "NYSE:RS",
+   "name": "Reliance, Inc."
+  },
+  {
+   "symbol": "NYSE:BR",
+   "name": "Broadridge Financial Solutions, Inc."
+  },
+  {
+   "symbol": "NYSE:AMCR",
+   "name": "Amcor plc"
+  },
+  {
+   "symbol": "NASDAQ:TSCO",
+   "name": "Tractor Supply Company"
+  },
+  {
+   "symbol": "NYSE:ZBH",
+   "name": "Zimmer Biomet Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:GH",
+   "name": "Guardant Health, Inc."
+  },
+  {
+   "symbol": "NYSE:BCE",
+   "name": "BCE Inc."
+  },
+  {
+   "symbol": "NYSE:LEN",
+   "name": "Lennar Corporation"
+  },
+  {
+   "symbol": "NASDAQ:EVRG",
+   "name": "Evergy, Inc."
+  },
+  {
+   "symbol": "NYSE:XPO",
+   "name": "XPO, Inc."
+  },
+  {
+   "symbol": "NYSE:BIP",
+   "name": "Brookfield Infrastructure Partners Inc."
+  },
+  {
+   "symbol": "NASDAQ:AFRM",
+   "name": "Affirm Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:RGLD",
+   "name": "Royal Gold, Inc."
+  },
+  {
+   "symbol": "NYSE:DD",
+   "name": "DuPont de Nemours, Inc."
+  },
+  {
+   "symbol": "NASDAQ:GFS",
+   "name": "GLOBALFOUNDRIES Inc."
+  },
+  {
+   "symbol": "NASDAQ:WWD",
+   "name": "Woodward, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CRDO",
+   "name": "Credo Technology Group Holding Ltd"
+  },
+  {
+   "symbol": "NASDAQ:EXE",
+   "name": "Expand Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:LEN.B",
+   "name": "Lennar Corporation"
+  },
+  {
+   "symbol": "NYSE:BEKE",
+   "name": "KE Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:FTV",
+   "name": "Fortive Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ENTG",
+   "name": "Entegris, Inc."
+  },
+  {
+   "symbol": "NYSE:TOST",
+   "name": "Toast, Inc."
+  },
+  {
+   "symbol": "NYSE:CIB",
+   "name": "Grupo Cibest S.A."
+  },
+  {
+   "symbol": "NYSE:GIS",
+   "name": "General Mills, Inc."
+  },
+  {
+   "symbol": "NYSE:ITT",
+   "name": "ITT Inc."
+  },
+  {
+   "symbol": "NYSE:NRG",
+   "name": "NRG Energy, Inc."
+  },
+  {
+   "symbol": "NYSE:RCI",
+   "name": "Rogers Communications Inc."
+  },
+  {
+   "symbol": "NASDAQ:SWKS",
+   "name": "Skyworks Solutions, Inc."
+  },
+  {
+   "symbol": "NYSE:APG",
+   "name": "APi Group Corporation"
+  },
+  {
+   "symbol": "NYSE:VIV",
+   "name": "Telefônica Brasil S.A."
+  },
+  {
+   "symbol": "NYSE:CNH",
+   "name": "CNH Industrial N.V."
+  },
+  {
+   "symbol": "NASDAQ:LNT",
+   "name": "Alliant Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:GFL",
+   "name": "GFL Environmental Inc."
+  },
+  {
+   "symbol": "NYSE:SNA",
+   "name": "Snap-on Incorporated"
+  },
+  {
+   "symbol": "NYSE:BCH",
+   "name": "Banco de Chile"
+  },
+  {
+   "symbol": "NASDAQ:SSNC",
+   "name": "SS&C Technologies Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:LYB",
+   "name": "LyondellBasell Industries N.V."
+  },
+  {
+   "symbol": "NYSE:ROL",
+   "name": "Rollins, Inc."
+  },
+  {
+   "symbol": "NASDAQ:SBAC",
+   "name": "SBA Communications Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ASND",
+   "name": "Ascendis Pharma A/S"
+  },
+  {
+   "symbol": "NYSE:RGA",
+   "name": "Reinsurance Group of America, Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:FFIV",
+   "name": "F5, Inc."
+  },
+  {
+   "symbol": "NYSE:TPL",
+   "name": "Texas Pacific Land Corporation"
+  },
+  {
+   "symbol": "NYSE:AS",
+   "name": "Amer Sports, Inc."
+  },
+  {
+   "symbol": "NYSE:ESS",
+   "name": "Essex Property Trust, Inc."
+  },
+  {
+   "symbol": "NASDAQ:GEN",
+   "name": "Gen Digital Inc."
+  },
+  {
+   "symbol": "NASDAQ:NDSN",
+   "name": "Nordson Corporation"
+  },
+  {
+   "symbol": "NYSE:PR",
+   "name": "Permian Resources Corporation"
+  },
+  {
+   "symbol": "NYSE:RBA",
+   "name": "RB Global, Inc."
+  },
+  {
+   "symbol": "NYSE:FDXF",
+   "name": "FedEx Freight Holding Company, Inc."
+  },
+  {
+   "symbol": "NYSE:RDDT",
+   "name": "Reddit, Inc."
+  },
+  {
+   "symbol": "NYSE:YUMC",
+   "name": "Yum China Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:BALL",
+   "name": "Ball Corporation"
+  },
+  {
+   "symbol": "NASDAQ:BBIO",
+   "name": "BridgeBio Pharma, Inc."
+  },
+  {
+   "symbol": "NYSE:PFGC",
+   "name": "Performance Food Group Company"
+  },
+  {
+   "symbol": "NYSE:SNX",
+   "name": "TD SYNNEX Corporation"
+  },
+  {
+   "symbol": "NYSE:H",
+   "name": "Hyatt Hotels Corporation"
+  },
+  {
+   "symbol": "NYSE:KIM",
+   "name": "Kimco Realty Corporation"
+  },
+  {
+   "symbol": "NYSE:WF",
+   "name": "Woori Financial Group Inc."
+  },
+  {
+   "symbol": "NYSE:BEN",
+   "name": "Franklin Templeton Inc."
+  },
+  {
+   "symbol": "NYSE:CF",
+   "name": "CF Industries Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:TU",
+   "name": "TELUS Corporation"
+  },
+  {
+   "symbol": "NYSE:SBS",
+   "name": "Companhia de Saneamento Básico do Estado de São Paulo - SABESP"
+  },
+  {
+   "symbol": "NASDAQ:RIVN",
+   "name": "Rivian Automotive, Inc."
+  },
+  {
+   "symbol": "NASDAQ:EWBC",
+   "name": "East West Bancorp, Inc."
+  },
+  {
+   "symbol": "NYSE:GPC",
+   "name": "Genuine Parts Company"
+  },
+  {
+   "symbol": "NASDAQ:WMG",
+   "name": "Warner Music Group Corp."
+  },
+  {
+   "symbol": "NASDAQ:HST",
+   "name": "Host Hotels & Resorts, Inc."
+  },
+  {
+   "symbol": "NYSE:GIB",
+   "name": "CGI Inc."
+  },
+  {
+   "symbol": "NYSE:JLL",
+   "name": "Jones Lang LaSalle Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:MEDP",
+   "name": "Medpace Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:IP",
+   "name": "International Paper Company"
+  },
+  {
+   "symbol": "NASDAQ:SOFI",
+   "name": "SoFi Technologies, Inc."
+  },
+  {
+   "symbol": "NYSE:BG",
+   "name": "Bunge Global SA"
+  },
+  {
+   "symbol": "NASDAQ:KSPI",
+   "name": "Joint Stock Company Kaspi.kz"
+  },
+  {
+   "symbol": "NYSE:J",
+   "name": "Jacobs Solutions Inc."
+  },
+  {
+   "symbol": "NASDAQ:CHTR",
+   "name": "Charter Communications, Inc."
+  },
+  {
+   "symbol": "NYSE:RVTY",
+   "name": "Revvity, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NBIX",
+   "name": "Neurocrine Biosciences, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CHRW",
+   "name": "C.H. Robinson Worldwide, Inc."
+  },
+  {
+   "symbol": "NYSE:JHX",
+   "name": "James Hardie Industries plc"
+  },
+  {
+   "symbol": "NYSE:MAS",
+   "name": "Masco Corporation"
+  },
+  {
+   "symbol": "NYSE:NVT",
+   "name": "nVent Electric plc"
+  },
+  {
+   "symbol": "NYSE:WES",
+   "name": "Western Midstream Partners, LP"
+  },
+  {
+   "symbol": "NASDAQ:CHKP",
+   "name": "Check Point Software Technologies Ltd."
+  },
+  {
+   "symbol": "NYSE:TYL",
+   "name": "Tyler Technologies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:PAA",
+   "name": "Plains All American Pipeline, L.P."
+  },
+  {
+   "symbol": "NYSE:IEX",
+   "name": "IDEX Corporation"
+  },
+  {
+   "symbol": "NASDAQ:FTAI",
+   "name": "FTAI Aviation Ltd."
+  },
+  {
+   "symbol": "NYSE:OVV",
+   "name": "Ovintiv Inc."
+  },
+  {
+   "symbol": "NASDAQ:EXEL",
+   "name": "Exelixis, Inc."
+  },
+  {
+   "symbol": "NASDAQ:HTHT",
+   "name": "H World Group Limited"
+  },
+  {
+   "symbol": "NYSE:MGA",
+   "name": "Magna International Inc."
+  },
+  {
+   "symbol": "NYSE:SWK",
+   "name": "Stanley Black & Decker, Inc."
+  },
+  {
+   "symbol": "NYSE:CW",
+   "name": "Curtiss-Wright Corporation"
+  },
+  {
+   "symbol": "NYSE:ALLE",
+   "name": "Allegion plc"
+  },
+  {
+   "symbol": "NYSE:EG",
+   "name": "Everest Group, Ltd."
+  },
+  {
+   "symbol": "NYSE:INVH",
+   "name": "Invitation Homes Inc."
+  },
+  {
+   "symbol": "NYSE:AIZ",
+   "name": "Assurant, Inc."
+  },
+  {
+   "symbol": "NYSE:LDOS",
+   "name": "Leidos Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:NVR",
+   "name": "NVR, Inc."
+  },
+  {
+   "symbol": "NYSE:CRL",
+   "name": "Charles River Laboratories International, Inc."
+  },
+  {
+   "symbol": "NYSE:CSL",
+   "name": "Carlisle Companies Incorporated"
+  },
+  {
+   "symbol": "NYSE:EMA",
+   "name": "Emera Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:LAMR",
+   "name": "Lamar Advertising Company"
+  },
+  {
+   "symbol": "NASDAQ:FSLR",
+   "name": "First Solar, Inc."
+  },
+  {
+   "symbol": "NASDAQ:JAZZ",
+   "name": "Jazz Pharmaceuticals plc"
+  },
+  {
+   "symbol": "NYSE:BURL",
+   "name": "Burlington Stores, Inc."
+  },
+  {
+   "symbol": "NYSE:ULS",
+   "name": "UL Solutions Inc."
+  },
+  {
+   "symbol": "NYSE:CLH",
+   "name": "Clean Harbors, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NWS",
+   "name": "News Corporation"
+  },
+  {
+   "symbol": "NYSE:TME",
+   "name": "Tencent Music Entertainment Group"
+  },
+  {
+   "symbol": "NASDAQ:HAS",
+   "name": "Hasbro, Inc."
+  },
+  {
+   "symbol": "NYSE:GKOS",
+   "name": "Glaukos Corporation"
+  },
+  {
+   "symbol": "NYSE:WPC",
+   "name": "W. P. Carey Inc."
+  },
+  {
+   "symbol": "NASDAQ:SMCI",
+   "name": "Super Micro Computer, Inc."
+  },
+  {
+   "symbol": "NASDAQ:MTSI",
+   "name": "MACOM Technology Solutions Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TLN",
+   "name": "Talen Energy Corporation"
+  },
+  {
+   "symbol": "NASDAQ:APA",
+   "name": "APA Corporation"
+  },
+  {
+   "symbol": "NYSE:ARMK",
+   "name": "Aramark"
+  },
+  {
+   "symbol": "NYSE:CRBG",
+   "name": "Corebridge Financial, Inc."
+  },
+  {
+   "symbol": "NYSE:RBC",
+   "name": "RBC Bearings Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:DOCU",
+   "name": "DocuSign, Inc."
+  },
+  {
+   "symbol": "NYSE:TRU",
+   "name": "TransUnion"
+  },
+  {
+   "symbol": "NYSE:FICO",
+   "name": "Fair Isaac Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ZBRA",
+   "name": "Zebra Technologies Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ICLR",
+   "name": "ICON Public Limited Company"
+  },
+  {
+   "symbol": "NYSE:SOLV",
+   "name": "Solventum Corporation"
+  },
+  {
+   "symbol": "NYSE:WY",
+   "name": "Weyerhaeuser Company"
+  },
+  {
+   "symbol": "NYSE:PNFP",
+   "name": "Pinnacle Financial Partners, Inc."
+  },
+  {
+   "symbol": "NYSE:ZTO",
+   "name": "ZTO Express (Cayman) Inc."
+  },
+  {
+   "symbol": "NYSE:SGI",
+   "name": "Somnigroup International Inc."
+  },
+  {
+   "symbol": "NASDAQ:ERIE",
+   "name": "Erie Indemnity Company"
+  },
+  {
+   "symbol": "NASDAQ:MANH",
+   "name": "Manhattan Associates, Inc."
+  },
+  {
+   "symbol": "NASDAQ:COKE",
+   "name": "Coca-Cola Consolidated, Inc."
+  },
+  {
+   "symbol": "NYSE:BSAC",
+   "name": "Banco Santander-Chile"
+  },
+  {
+   "symbol": "NYSE:DINO",
+   "name": "HF Sinclair Corporation"
+  },
+  {
+   "symbol": "NYSE:AVY",
+   "name": "Avery Dennison Corporation"
+  },
+  {
+   "symbol": "NYSE:OHI",
+   "name": "Omega Healthcare Investors, Inc."
+  },
+  {
+   "symbol": "NASDAQ:LOGI",
+   "name": "Logitech International S.A."
+  },
+  {
+   "symbol": "NYSE:DOC",
+   "name": "Healthpeak Properties, Inc."
+  },
+  {
+   "symbol": "NYSE:TOL",
+   "name": "Toll Brothers, Inc."
+  },
+  {
+   "symbol": "NYSE:FIS",
+   "name": "Fidelity National Information Services, Inc."
+  },
+  {
+   "symbol": "NYSE:CX",
+   "name": "CEMEX, S.A.B. de C.V."
+  },
+  {
+   "symbol": "NYSE:WCC",
+   "name": "WESCO International, Inc."
+  },
+  {
+   "symbol": "NYSE:PKX",
+   "name": "POSCO Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:EQH",
+   "name": "Equitable Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:SUI",
+   "name": "Sun Communities, Inc."
+  },
+  {
+   "symbol": "NYSE:DKS",
+   "name": "DICK'S Sporting Goods, Inc."
+  },
+  {
+   "symbol": "NYSE:BAX",
+   "name": "Baxter International Inc."
+  },
+  {
+   "symbol": "NYSE:NLY",
+   "name": "Annaly Capital Management, Inc."
+  },
+  {
+   "symbol": "NYSE:PAG",
+   "name": "Penske Automotive Group, Inc."
+  },
+  {
+   "symbol": "NYSE:AHR",
+   "name": "American Healthcare REIT, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NWSA",
+   "name": "News Corporation"
+  },
+  {
+   "symbol": "NYSE:BF.A",
+   "name": "Brown-Forman Corporation"
+  },
+  {
+   "symbol": "NASDAQ:LSCC",
+   "name": "Lattice Semiconductor Corporation"
+  },
+  {
+   "symbol": "NASDAQ:CG",
+   "name": "The Carlyle Group Inc."
+  },
+  {
+   "symbol": "NYSE:RNR",
+   "name": "RenaissanceRe Holdings Ltd."
+  },
+  {
+   "symbol": "NYSE:SJM",
+   "name": "The J. M. Smucker Company"
+  },
+  {
+   "symbol": "NYSE:TKO",
+   "name": "TKO Group Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:LECO",
+   "name": "Lincoln Electric Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:REG",
+   "name": "Regency Centers Corporation"
+  },
+  {
+   "symbol": "NASDAQ:TSEM",
+   "name": "Tower Semiconductor Ltd."
+  },
+  {
+   "symbol": "NYSE:PAC",
+   "name": "Grupo Aeroportuario del Pacífico, S.A.B. de C.V."
+  },
+  {
+   "symbol": "NYSE:CACI",
+   "name": "CACI International Inc"
+  },
+  {
+   "symbol": "NYSE:RPM",
+   "name": "RPM International Inc."
+  },
+  {
+   "symbol": "NYSE:TXT",
+   "name": "Textron Inc."
+  },
+  {
+   "symbol": "NASDAQ:CSGP",
+   "name": "CoStar Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ARCC",
+   "name": "Ares Capital Corporation"
+  },
+  {
+   "symbol": "NYSE:SQM",
+   "name": "Sociedad Química y Minera de Chile S.A."
+  },
+  {
+   "symbol": "NASDAQ:CART",
+   "name": "Maplebear Inc."
+  },
+  {
+   "symbol": "NYSE:MAA",
+   "name": "Mid-America Apartment Communities, Inc."
+  },
+  {
+   "symbol": "NYSE:DT",
+   "name": "Dynatrace, Inc."
+  },
+  {
+   "symbol": "NYSE:GME",
+   "name": "GameStop Corp."
+  },
+  {
+   "symbol": "NYSE:BF.B",
+   "name": "Brown-Forman Corporation"
+  },
+  {
+   "symbol": "NYSE:EHC",
+   "name": "Encompass Health Corporation"
+  },
+  {
+   "symbol": "NYSE:MKC.V",
+   "name": "McCormick & Company, Incorporated"
+  },
+  {
+   "symbol": "NYSE:CCK",
+   "name": "Crown Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:CLX",
+   "name": "The Clorox Company"
+  },
+  {
+   "symbol": "NYSE:MKC",
+   "name": "McCormick & Company, Incorporated"
+  },
+  {
+   "symbol": "NYSE:PAAS",
+   "name": "Pan American Silver Corp."
+  },
+  {
+   "symbol": "NASDAQ:BMRN",
+   "name": "BioMarin Pharmaceutical Inc."
+  },
+  {
+   "symbol": "NYSE:AFG",
+   "name": "American Financial Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TIGO",
+   "name": "Millicom International Cellular S.A."
+  },
+  {
+   "symbol": "NYSE:W",
+   "name": "Wayfair Inc."
+  },
+  {
+   "symbol": "NYSE:LTM",
+   "name": "LATAM Airlines Group S.A."
+  },
+  {
+   "symbol": "NYSE:CNA",
+   "name": "CNA Financial Corporation"
+  },
+  {
+   "symbol": "NYSE:WTRG",
+   "name": "Essential Utilities, Inc."
+  },
+  {
+   "symbol": "NYSE:ELAN",
+   "name": "Elanco Animal Health Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:BSY",
+   "name": "Bentley Systems, Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:FROG",
+   "name": "JFrog Ltd."
+  },
+  {
+   "symbol": "NYSE:JBS",
+   "name": "JBS N.V."
+  },
+  {
+   "symbol": "NASDAQ:SAIL",
+   "name": "SailPoint, Inc."
+  },
+  {
+   "symbol": "NYSE:PS",
+   "name": "Pershing Square Inc."
+  },
+  {
+   "symbol": "NYSE:SNN",
+   "name": "Smith & Nephew plc"
+  },
+  {
+   "symbol": "NYSE:BJ",
+   "name": "BJ's Wholesale Club Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:WSO",
+   "name": "Watsco, Inc."
+  },
+  {
+   "symbol": "NYSE:CRS",
+   "name": "Carpenter Technology Corporation"
+  },
+  {
+   "symbol": "NYSE:RDY",
+   "name": "Dr. Reddy's Laboratories Limited"
+  },
+  {
+   "symbol": "NASDAQ:AKAM",
+   "name": "Akamai Technologies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:BTSG",
+   "name": "BrightSpring Health Services, Inc."
+  },
+  {
+   "symbol": "NYSE:GDDY",
+   "name": "GoDaddy Inc."
+  },
+  {
+   "symbol": "NYSE:PEN",
+   "name": "Penumbra, Inc."
+  },
+  {
+   "symbol": "NYSE:HRL",
+   "name": "Hormel Foods Corporation"
+  },
+  {
+   "symbol": "NYSE:EMBJ",
+   "name": "Embraer S.A."
+  },
+  {
+   "symbol": "NASDAQ:CHYM",
+   "name": "Chime Financial, Inc."
+  },
+  {
+   "symbol": "NASDAQ:JKHY",
+   "name": "Jack Henry & Associates, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TRMB",
+   "name": "Trimble Inc."
+  },
+  {
+   "symbol": "NYSE:UNM",
+   "name": "Unum Group"
+  },
+  {
+   "symbol": "NASDAQ:NTNX",
+   "name": "Nutanix, Inc."
+  },
+  {
+   "symbol": "NYSE:PNW",
+   "name": "Pinnacle West Capital Corporation"
+  },
+  {
+   "symbol": "NYSE:RTO",
+   "name": "Rentokil Initial plc"
+  },
+  {
+   "symbol": "NASDAQ:LULU",
+   "name": "lululemon athletica inc."
+  },
+  {
+   "symbol": "NYSE:QXO",
+   "name": "QXO, Inc."
+  },
+  {
+   "symbol": "NASDAQ:MKSI",
+   "name": "MKS Inc."
+  },
+  {
+   "symbol": "NYSE:CRCL",
+   "name": "Circle Internet Group"
+  },
+  {
+   "symbol": "NYSE:MTZ",
+   "name": "MasTec, Inc."
+  },
+  {
+   "symbol": "NYSE:YPF",
+   "name": "YPF Sociedad Anónima"
+  },
+  {
+   "symbol": "NYSE:CR",
+   "name": "Crane Company"
+  },
+  {
+   "symbol": "NYSE:IVZ",
+   "name": "Invesco Ltd."
+  },
+  {
+   "symbol": "NYSE:ELS",
+   "name": "Equity LifeStyle Properties, Inc."
+  },
+  {
+   "symbol": "NYSE:FLUT",
+   "name": "Flutter Entertainment plc"
+  },
+  {
+   "symbol": "NYSE:GWRE",
+   "name": "Guidewire Software, Inc."
+  },
+  {
+   "symbol": "NYSE:WSO.B",
+   "name": "Watsco, Inc."
+  },
+  {
+   "symbol": "NASDAQ:SEIC",
+   "name": "SEI Investments Company"
+  },
+  {
+   "symbol": "NYSE:AEG",
+   "name": "Aegon Ltd."
+  },
+  {
+   "symbol": "NASDAQ:TXRH",
+   "name": "Texas Roadhouse, Inc."
+  },
+  {
+   "symbol": "NYSE:FNF",
+   "name": "Fidelity National Financial, Inc."
+  },
+  {
+   "symbol": "NYSE:GNRC",
+   "name": "Generac Holdings Inc."
+  },
+  {
+   "symbol": "NASDAQ:FIVE",
+   "name": "Five Below, Inc."
+  },
+  {
+   "symbol": "NYSE:CDE",
+   "name": "Coeur Mining, Inc."
+  },
+  {
+   "symbol": "NYSE:LII",
+   "name": "Lennox International Inc."
+  },
+  {
+   "symbol": "NYSE:KEP",
+   "name": "Korea Electric Power Corporation"
+  },
+  {
+   "symbol": "NYSE:AMH",
+   "name": "American Homes 4 Rent"
+  },
+  {
+   "symbol": "NYSE:WTS",
+   "name": "Watts Water Technologies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:DPZ",
+   "name": "Domino's Pizza, Inc."
+  },
+  {
+   "symbol": "NASDAQ:COO",
+   "name": "The Cooper Companies, Inc."
+  },
+  {
+   "symbol": "NYSE:RRC",
+   "name": "Range Resources Corporation"
+  },
+  {
+   "symbol": "NYSE:HII",
+   "name": "Huntington Ingalls Industries, Inc."
+  },
+  {
+   "symbol": "NYSE:DTM",
+   "name": "DT Midstream, Inc."
+  },
+  {
+   "symbol": "NYSE:MICC",
+   "name": "The Magnum Ice Cream Company N.V."
+  },
+  {
+   "symbol": "NYSE:GL",
+   "name": "Globe Life Inc."
+  },
+  {
+   "symbol": "NYSE:SUZ",
+   "name": "Suzano S.A."
+  },
+  {
+   "symbol": "NYSE:MAIR",
+   "name": "Madison Air Solutions Corporation"
+  },
+  {
+   "symbol": "NYSE:MLI",
+   "name": "Mueller Industries, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ALGN",
+   "name": "Align Technology, Inc."
+  },
+  {
+   "symbol": "NYSE:IT",
+   "name": "Gartner, Inc."
+  },
+  {
+   "symbol": "NYSE:PNR",
+   "name": "Pentair plc"
+  },
+  {
+   "symbol": "NASDAQ:LI",
+   "name": "Li Auto Inc."
+  },
+  {
+   "symbol": "NYSE:UDR",
+   "name": "UDR, Inc."
+  },
+  {
+   "symbol": "NYSE:GGG",
+   "name": "Graco Inc."
+  },
+  {
+   "symbol": "NYSE:ALLY",
+   "name": "Ally Financial Inc."
+  },
+  {
+   "symbol": "NYSE:NYT",
+   "name": "The New York Times Company"
+  },
+  {
+   "symbol": "NASDAQ:GRAB",
+   "name": "Grab Holdings Limited"
+  },
+  {
+   "symbol": "NYSE:FDS",
+   "name": "FactSet Research Systems Inc."
+  },
+  {
+   "symbol": "NYSE:AR",
+   "name": "Antero Resources Corporation"
+  },
+  {
+   "symbol": "NYSE:DECK",
+   "name": "Deckers Outdoor Corporation"
+  },
+  {
+   "symbol": "NASDAQ:TECH",
+   "name": "Bio-Techne Corporation"
+  },
+  {
+   "symbol": "NASDAQ:GLPI",
+   "name": "Gaming and Leisure Properties, Inc."
+  },
+  {
+   "symbol": "NYSE:PINS",
+   "name": "Pinterest, Inc."
+  },
+  {
+   "symbol": "NASDAQ:WSE",
+   "name": "Wise Group plc"
+  },
+  {
+   "symbol": "NYSE:PCOR",
+   "name": "Procore Technologies, Inc."
+  },
+  {
+   "symbol": "NYSE:PAYC",
+   "name": "Paycom Software, Inc."
+  },
+  {
+   "symbol": "NASDAQ:GSAT",
+   "name": "Globalstar, Inc."
+  },
+  {
+   "symbol": "NYSE:HZN",
+   "name": "Bright Horizon Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:BNT",
+   "name": "Brookfield Wealth Solutions Ltd."
+  },
+  {
+   "symbol": "NYSE:UHS",
+   "name": "Universal Health Services, Inc."
+  },
+  {
+   "symbol": "NYSE:AGI",
+   "name": "Alamos Gold Inc."
+  },
+  {
+   "symbol": "NYSE:FMS",
+   "name": "Fresenius Medical Care AG"
+  },
+  {
+   "symbol": "NYSE:EVR",
+   "name": "Evercore Inc."
+  },
+  {
+   "symbol": "NYSE:TLK",
+   "name": "Perusahaan Perseroan (Persero) PT Telekomunikasi Indonesia Tbk"
+  },
+  {
+   "symbol": "NASDAQ:SIRI",
+   "name": "Sirius XM Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:IONQ",
+   "name": "IonQ, Inc."
+  },
+  {
+   "symbol": "NASDAQ:HALO",
+   "name": "Halozyme Therapeutics, Inc."
+  },
+  {
+   "symbol": "NYSE:R",
+   "name": "Ryder System, Inc."
+  },
+  {
+   "symbol": "NYSE:EGP",
+   "name": "EastGroup Properties, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NTSK",
+   "name": "Netskope, Inc."
+  },
+  {
+   "symbol": "NYSE:ACM",
+   "name": "AECOM"
+  },
+  {
+   "symbol": "NASDAQ:RGEN",
+   "name": "Repligen Corporation"
+  },
+  {
+   "symbol": "NYSE:LTH",
+   "name": "Life Time Group Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:MOH",
+   "name": "Molina Healthcare, Inc."
+  },
+  {
+   "symbol": "NYSE:AES",
+   "name": "The AES Corporation"
+  },
+  {
+   "symbol": "NYSE:RRX",
+   "name": "Regal Rexnord Corporation"
+  },
+  {
+   "symbol": "NYSE:MOG.B",
+   "name": "Moog Inc."
+  },
+  {
+   "symbol": "NASDAQ:ENSG",
+   "name": "The Ensign Group, Inc."
+  },
+  {
+   "symbol": "NYSE:OGE",
+   "name": "OGE Energy Corp."
+  },
+  {
+   "symbol": "NYSE:STLA",
+   "name": "Stellantis N.V."
+  },
+  {
+   "symbol": "NYSE:FRO",
+   "name": "Frontline plc"
+  },
+  {
+   "symbol": "NASDAQ:AGNC",
+   "name": "AGNC Investment Corp."
+  },
+  {
+   "symbol": "NYSE:UHAL",
+   "name": "U-Haul Holding Company"
+  },
+  {
+   "symbol": "NYSE:ONON",
+   "name": "On Holding AG"
+  },
+  {
+   "symbol": "NYSE:FHN",
+   "name": "First Horizon Corporation"
+  },
+  {
+   "symbol": "NYSE:MOG.A",
+   "name": "Moog Inc."
+  },
+  {
+   "symbol": "NYSE:FLS",
+   "name": "Flowserve Corporation"
+  },
+  {
+   "symbol": "NYSE:PSO",
+   "name": "Pearson plc"
+  },
+  {
+   "symbol": "NYSE:BAH",
+   "name": "Booz Allen Hamilton Holding Corporation"
+  },
+  {
+   "symbol": "NYSE:AIT",
+   "name": "Applied Industrial Technologies, Inc."
+  },
+  {
+   "symbol": "NYSE:BWXT",
+   "name": "BWX Technologies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NXT",
+   "name": "Nextpower Inc."
+  },
+  {
+   "symbol": "NYSE:FN",
+   "name": "Fabrinet"
+  },
+  {
+   "symbol": "NYSE:HUBS",
+   "name": "HubSpot, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ACGLO",
+   "name": "Arch Capital Group Ltd."
+  },
+  {
+   "symbol": "NYSE:SKM",
+   "name": "SK Telecom Co., Ltd."
+  },
+  {
+   "symbol": "NYSE:SF",
+   "name": "Stifel Financial Corp."
+  },
+  {
+   "symbol": "NYSE:DVA",
+   "name": "DaVita Inc."
+  },
+  {
+   "symbol": "NYSE:QGEN",
+   "name": "Qiagen N.V."
+  },
+  {
+   "symbol": "NASDAQ:KRYS",
+   "name": "Krystal Biotech, Inc."
+  },
+  {
+   "symbol": "NYSE:BXP",
+   "name": "BXP, Inc."
+  },
+  {
+   "symbol": "NYSE:KNX",
+   "name": "Knight-Swift Transportation Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:CUBE",
+   "name": "CubeSmart"
+  },
+  {
+   "symbol": "NYSE:BWA",
+   "name": "BorgWarner Inc."
+  },
+  {
+   "symbol": "NYSE:AVTR",
+   "name": "Avantor, Inc."
+  },
+  {
+   "symbol": "NYSE:ALSN",
+   "name": "Allison Transmission Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:WTFC",
+   "name": "Wintrust Financial Corporation"
+  },
+  {
+   "symbol": "NASDAQ:PCVX",
+   "name": "Vaxcyte, Inc."
+  },
+  {
+   "symbol": "NYSE:TTC",
+   "name": "The Toro Company"
+  },
+  {
+   "symbol": "NASDAQ:SOLS",
+   "name": "Solstice Advanced Materials, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TEM",
+   "name": "Tempus AI, Inc."
+  },
+  {
+   "symbol": "NASDAQ:MDGL",
+   "name": "Madrigal Pharmaceuticals, Inc."
+  },
+  {
+   "symbol": "NYSE:SCI",
+   "name": "Service Corporation International"
+  },
+  {
+   "symbol": "NYSE:CPT",
+   "name": "Camden Property Trust"
+  },
+  {
+   "symbol": "NYSE:CTRE",
+   "name": "CareTrust REIT, Inc."
+  },
+  {
+   "symbol": "NASDAQ:LLYVK",
+   "name": "Liberty Live Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:PODD",
+   "name": "Insulet Corporation"
+  },
+  {
+   "symbol": "NYSE:SSB",
+   "name": "SouthState Bank Corporation"
+  },
+  {
+   "symbol": "NYSE:ORI",
+   "name": "Old Republic International Corporation"
+  },
+  {
+   "symbol": "NYSE:FRT",
+   "name": "Federal Realty Investment Trust"
+  },
+  {
+   "symbol": "NYSE:BIO",
+   "name": "Bio-Rad Laboratories, Inc."
+  },
+  {
+   "symbol": "NASDAQ:BPYPP",
+   "name": "Brookfield Property Partners L.P."
+  },
+  {
+   "symbol": "NASDAQ:HSIC",
+   "name": "Henry Schein, Inc."
+  },
+  {
+   "symbol": "NASDAQ:UMBF",
+   "name": "UMB Financial Corporation"
+  },
+  {
+   "symbol": "NASDAQ:INIO",
+   "name": "Innio N.V."
+  },
+  {
+   "symbol": "NYSE:AM",
+   "name": "Antero Midstream Corporation"
+  },
+  {
+   "symbol": "NASDAQ:SYRE",
+   "name": "Spyre Therapeutics, Inc."
+  },
+  {
+   "symbol": "NASDAQ:LLYVA",
+   "name": "Liberty Live Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:PRAX",
+   "name": "Praxis Precision Medicines, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TTEK",
+   "name": "Tetra Tech, Inc."
+  },
+  {
+   "symbol": "NYSE:DCI",
+   "name": "Donaldson Company, Inc."
+  },
+  {
+   "symbol": "NYSE:ALB",
+   "name": "Albemarle Corporation"
+  },
+  {
+   "symbol": "NYSE:STN",
+   "name": "Stantec Inc."
+  },
+  {
+   "symbol": "NYSE:GMED",
+   "name": "Globus Medical, Inc."
+  },
+  {
+   "symbol": "NYSE:BRX",
+   "name": "Brixmor Property Group Inc."
+  },
+  {
+   "symbol": "NYSE:ADC",
+   "name": "Agree Realty Corporation"
+  },
+  {
+   "symbol": "NYSE:HLI",
+   "name": "Houlihan Lokey, Inc."
+  },
+  {
+   "symbol": "NYSE:AYI",
+   "name": "Acuity Inc."
+  },
+  {
+   "symbol": "NYSE:OC",
+   "name": "Owens Corning"
+  },
+  {
+   "symbol": "NYSE:RHP",
+   "name": "Ryman Hospitality Properties, Inc."
+  },
+  {
+   "symbol": "NYSE:LEVI",
+   "name": "Levi Strauss & Co."
+  },
+  {
+   "symbol": "NASDAQ:NVMI",
+   "name": "Nova Ltd."
+  },
+  {
+   "symbol": "NYSE:KNSL",
+   "name": "Kinsale Capital Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:MTCH",
+   "name": "Match Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:PCTY",
+   "name": "Paylocity Holding Corporation"
+  },
+  {
+   "symbol": "NYSE:YMM",
+   "name": "Full Truck Alliance Co. Ltd."
+  },
+  {
+   "symbol": "NYSE:MUSA",
+   "name": "Murphy USA Inc."
+  },
+  {
+   "symbol": "NASDAQ:LFUS",
+   "name": "Littelfuse, Inc."
+  },
+  {
+   "symbol": "NYSE:UHAL.B",
+   "name": "U-Haul Holding Company"
+  },
+  {
+   "symbol": "NYSE:AA",
+   "name": "Alcoa Corporation"
+  },
+  {
+   "symbol": "NYSE:JEF",
+   "name": "Jefferies Financial Group Inc."
+  },
+  {
+   "symbol": "NYSE:ATR",
+   "name": "AptarGroup, Inc."
+  },
+  {
+   "symbol": "NYSE:BEP",
+   "name": "Brookfield Renewable Partners L.P."
+  },
+  {
+   "symbol": "NYSE:FIG",
+   "name": "Figma, Inc."
+  },
+  {
+   "symbol": "NASDAQ:BPOP",
+   "name": "Popular, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ZION",
+   "name": "Zions Bancorporation, National Association"
+  },
+  {
+   "symbol": "NYSE:IAG",
+   "name": "IAMGOLD Corporation"
+  },
+  {
+   "symbol": "NYSE:SARO",
+   "name": "StandardAero, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ONB",
+   "name": "Old National Bancorp"
+  },
+  {
+   "symbol": "NYSE:AMG",
+   "name": "Affiliated Managers Group, Inc."
+  },
+  {
+   "symbol": "NYSE:AOS",
+   "name": "A. O. Smith Corporation"
+  },
+  {
+   "symbol": "NYSE:TIMB",
+   "name": "TIM S.A."
+  },
+  {
+   "symbol": "NYSE:PRI",
+   "name": "Primerica, Inc."
+  },
+  {
+   "symbol": "NYSE:JAN",
+   "name": "Janus Living, Inc."
+  },
+  {
+   "symbol": "NYSE:WMS",
+   "name": "Advanced Drainage Systems, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CBC",
+   "name": "Central Bancompany, Inc."
+  },
+  {
+   "symbol": "NASDAQ:PAYP",
+   "name": "PayPay Corporation"
+  },
+  {
+   "symbol": "NYSE:VOYA",
+   "name": "Voya Financial, Inc."
+  },
+  {
+   "symbol": "NASDAQ:MORN",
+   "name": "Morningstar, Inc."
+  },
+  {
+   "symbol": "NYSE:HNGE",
+   "name": "Hinge Health, Inc."
+  },
+  {
+   "symbol": "NASDAQ:DRS",
+   "name": "Leonardo DRS, Inc."
+  },
+  {
+   "symbol": "NYSE:MHK",
+   "name": "Mohawk Industries, Inc."
+  },
+  {
+   "symbol": "NASDAQ:WYNN",
+   "name": "Wynn Resorts, Limited"
+  },
+  {
+   "symbol": "NASDAQ:CAE",
+   "name": "CAE Inc."
+  },
+  {
+   "symbol": "NASDAQ:DKNG",
+   "name": "DraftKings Inc."
+  },
+  {
+   "symbol": "NYSE:ESTC",
+   "name": "Elastic N.V."
+  },
+  {
+   "symbol": "NYSE:MGM",
+   "name": "MGM Resorts International"
+  },
+  {
+   "symbol": "NYSE:GGB",
+   "name": "Gerdau S.A."
+  },
+  {
+   "symbol": "NYSE:SNAP",
+   "name": "Snap Inc."
+  },
+  {
+   "symbol": "NYSE:ARW",
+   "name": "Arrow Electronics, Inc."
+  },
+  {
+   "symbol": "NASDAQ:SAIA",
+   "name": "Saia, Inc."
+  },
+  {
+   "symbol": "NASDAQ:SMTC",
+   "name": "Semtech Corporation"
+  },
+  {
+   "symbol": "NYSE:HMY",
+   "name": "Harmony Gold Mining Company Limited"
+  },
+  {
+   "symbol": "NASDAQ:BRKR",
+   "name": "Bruker Corporation"
+  },
+  {
+   "symbol": "NYSE:ALV",
+   "name": "Autoliv, Inc."
+  },
+  {
+   "symbol": "NYSE:XPEV",
+   "name": "XPeng Inc."
+  },
+  {
+   "symbol": "NASDAQ:AGNCN",
+   "name": "AGNC Investment Corp."
+  },
+  {
+   "symbol": "NASDAQ:ENLT",
+   "name": "Enlight Renewable Energy Ltd"
+  },
+  {
+   "symbol": "NASDAQ:ALKS",
+   "name": "Alkermes plc"
+  },
+  {
+   "symbol": "NYSE:OSK",
+   "name": "Oshkosh Corporation"
+  },
+  {
+   "symbol": "NYSE:THG",
+   "name": "The Hanover Insurance Group, Inc."
+  },
+  {
+   "symbol": "NYSE:JXN",
+   "name": "Jackson Financial Inc."
+  },
+  {
+   "symbol": "NYSE:PB",
+   "name": "Prosperity Bancshares, Inc."
+  },
+  {
+   "symbol": "NASDAQ:VSAT",
+   "name": "Viasat, Inc."
+  },
+  {
+   "symbol": "NYSE:EAT",
+   "name": "Brinker International, Inc."
+  },
+  {
+   "symbol": "NYSE:IDA",
+   "name": "IDACORP, Inc."
+  },
+  {
+   "symbol": "NYSE:ONTO",
+   "name": "Onto Innovation Inc."
+  },
+  {
+   "symbol": "NYSE:DOCN",
+   "name": "DigitalOcean Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:VFC",
+   "name": "V.F. Corporation"
+  },
+  {
+   "symbol": "NASDAQ:CYTK",
+   "name": "Cytokinetics, Incorporated"
+  },
+  {
+   "symbol": "NYSE:OSCR",
+   "name": "Oscar Health, Inc."
+  },
+  {
+   "symbol": "NYSE:BMNR",
+   "name": "Bitmine Immersion Technologies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:AGNCM",
+   "name": "AGNC Investment Corp."
+  },
+  {
+   "symbol": "NYSE:EPAM",
+   "name": "EPAM Systems, Inc."
+  },
+  {
+   "symbol": "NYSE:PRMB",
+   "name": "Primo Brands Corporation"
+  },
+  {
+   "symbol": "NYSE:S",
+   "name": "SentinelOne, Inc."
+  },
+  {
+   "symbol": "NASDAQ:COLB",
+   "name": "Columbia Banking System, Inc."
+  },
+  {
+   "symbol": "NASDAQ:AAL",
+   "name": "American Airlines Group Inc."
+  },
+  {
+   "symbol": "NYSE:CIG.C",
+   "name": "Companhia Energética de Minas Gerais - CEMIG"
+  },
+  {
+   "symbol": "NYSE:CHWY",
+   "name": "Chewy, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TPG",
+   "name": "TPG Inc."
+  },
+  {
+   "symbol": "NYSE:CNM",
+   "name": "Core & Main, Inc."
+  },
+  {
+   "symbol": "NYSE:ZETA",
+   "name": "Zeta Global Holdings Corp."
+  },
+  {
+   "symbol": "NYSE:GAP",
+   "name": "The Gap, Inc."
+  },
+  {
+   "symbol": "NYSE:NNN",
+   "name": "NNN REIT, Inc."
+  },
+  {
+   "symbol": "NYSE:KT",
+   "name": "KT Corporation"
+  },
+  {
+   "symbol": "NYSE:COMP",
+   "name": "Compass, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ASTS",
+   "name": "AST SpaceMobile, Inc."
+  },
+  {
+   "symbol": "NASDAQ:HQY",
+   "name": "HealthEquity, Inc."
+  },
+  {
+   "symbol": "NYSE:SSD",
+   "name": "Simpson Manufacturing Co., Inc."
+  },
+  {
+   "symbol": "NASDAQ:DBX",
+   "name": "Dropbox, Inc."
+  },
+  {
+   "symbol": "NYSE:WLK",
+   "name": "Westlake Corporation"
+  },
+  {
+   "symbol": "NASDAQ:AEIS",
+   "name": "Advanced Energy Industries, Inc."
+  },
+  {
+   "symbol": "NYSE:TAP.A",
+   "name": "Molson Coors Beverage Company"
+  },
+  {
+   "symbol": "NASDAQ:KNSA",
+   "name": "Kiniksa Pharmaceuticals International, plc"
+  },
+  {
+   "symbol": "NASDAQ:STRL",
+   "name": "Sterling Infrastructure, Inc."
+  },
+  {
+   "symbol": "NYSE:VMI",
+   "name": "Valmont Industries, Inc."
+  },
+  {
+   "symbol": "NASDAQ:AMKR",
+   "name": "Amkor Technology, Inc."
+  },
+  {
+   "symbol": "NYSE:TBBB",
+   "name": "BBB Foods Inc."
+  },
+  {
+   "symbol": "NASDAQ:CGNX",
+   "name": "Cognex Corporation"
+  },
+  {
+   "symbol": "NASDAQ:VNOM",
+   "name": "Viper Energy, Inc."
+  },
+  {
+   "symbol": "NASDAQ:DSGX",
+   "name": "The Descartes Systems Group Inc."
+  },
+  {
+   "symbol": "NYSE:EDU",
+   "name": "New Oriental Education & Technology Group Inc."
+  },
+  {
+   "symbol": "NYSE:AXS",
+   "name": "AXIS Capital Holdings Limited"
+  },
+  {
+   "symbol": "NYSE:NCLH",
+   "name": "Norwegian Cruise Line Holdings Ltd."
+  },
+  {
+   "symbol": "NYSE:REXR",
+   "name": "Rexford Industrial Realty, Inc."
+  },
+  {
+   "symbol": "NASDAQ:VLY",
+   "name": "Valley National Bancorp"
+  },
+  {
+   "symbol": "NASDAQ:POOL",
+   "name": "Pool Corporation"
+  },
+  {
+   "symbol": "NYSE:LNC",
+   "name": "Lincoln National Corporation"
+  },
+  {
+   "symbol": "NYSE:AWI",
+   "name": "Armstrong World Industries, Inc."
+  },
+  {
+   "symbol": "NYSE:AXTA",
+   "name": "Axalta Coating Systems Ltd."
+  },
+  {
+   "symbol": "NYSE:ELPC",
+   "name": "Companhia Paranaense de Energia"
+  },
+  {
+   "symbol": "NYSE:HBM",
+   "name": "Hudbay Minerals Inc."
+  },
+  {
+   "symbol": "NASDAQ:CBSH",
+   "name": "Commerce Bancshares, Inc."
+  },
+  {
+   "symbol": "NYSE:MSGK",
+   "name": "MSG Knickerbockers Corp."
+  },
+  {
+   "symbol": "NYSE:ZWS",
+   "name": "Zurn Elkay Water Solutions Corporation"
+  },
+  {
+   "symbol": "NASDAQ:BOKF",
+   "name": "BOK Financial Corporation"
+  },
+  {
+   "symbol": "NYSE:WAL",
+   "name": "Western Alliance Bancorporation"
+  },
+  {
+   "symbol": "NYSE:APTV",
+   "name": "Aptiv PLC"
+  },
+  {
+   "symbol": "NYSE:TAP",
+   "name": "Molson Coors Beverage Company"
+  },
+  {
+   "symbol": "NASDAQ:FCFS",
+   "name": "FirstCash Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CGON",
+   "name": "CG Oncology, Inc."
+  },
+  {
+   "symbol": "NYSE:HL",
+   "name": "Hecla Mining Company"
+  },
+  {
+   "symbol": "NASDAQ:AUR",
+   "name": "Aurora Innovation, Inc."
+  },
+  {
+   "symbol": "NYSE:DAR",
+   "name": "Darling Ingredients Inc."
+  },
+  {
+   "symbol": "NASDAQ:GTLB",
+   "name": "GitLab Inc."
+  },
+  {
+   "symbol": "NYSE:TFII",
+   "name": "TFI International Inc."
+  },
+  {
+   "symbol": "NYSE:ANF",
+   "name": "Abercrombie & Fitch Co."
+  },
+  {
+   "symbol": "NYSE:ARE",
+   "name": "Alexandria Real Estate Equities, Inc."
+  },
+  {
+   "symbol": "NASDAQ:SFD",
+   "name": "Smithfield Foods, Inc."
+  },
+  {
+   "symbol": "NYSE:SSL",
+   "name": "Sasol Limited"
+  },
+  {
+   "symbol": "NASDAQ:AMRX",
+   "name": "Amneal Pharmaceuticals, Inc."
+  },
+  {
+   "symbol": "NYSE:CAG",
+   "name": "Conagra Brands, Inc."
+  },
+  {
+   "symbol": "NYSE:ESI",
+   "name": "Element Solutions Inc"
+  },
+  {
+   "symbol": "NASDAQ:LINE",
+   "name": "Lineage, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TTAN",
+   "name": "ServiceTitan, Inc."
+  },
+  {
+   "symbol": "NASDAQ:IMVT",
+   "name": "Immunovant, Inc."
+  },
+  {
+   "symbol": "NYSE:G",
+   "name": "Genpact Limited"
+  },
+  {
+   "symbol": "NASDAQ:SLAB",
+   "name": "Silicon Laboratories Inc."
+  },
+  {
+   "symbol": "NYSE:FR",
+   "name": "First Industrial Realty Trust, Inc."
+  },
+  {
+   "symbol": "NASDAQ:RMBS",
+   "name": "Rambus Inc."
+  },
+  {
+   "symbol": "NASDAQ:TWST",
+   "name": "Twist Bioscience Corporation"
+  },
+  {
+   "symbol": "NYSE:TRNO",
+   "name": "Terreno Realty Corporation"
+  },
+  {
+   "symbol": "NYSE:AGCO",
+   "name": "AGCO Corporation"
+  },
+  {
+   "symbol": "NYSE:UGI",
+   "name": "UGI Corporation"
+  },
+  {
+   "symbol": "NYSE:KMX",
+   "name": "CarMax, Inc."
+  },
+  {
+   "symbol": "NYSE:BLCO",
+   "name": "Bausch + Lomb Corporation"
+  },
+  {
+   "symbol": "NASDAQ:VCTR",
+   "name": "Victory Capital Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:TXG",
+   "name": "10x Genomics, Inc."
+  },
+  {
+   "symbol": "NYSE:STAG",
+   "name": "STAG Industrial, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CROX",
+   "name": "Crocs, Inc."
+  },
+  {
+   "symbol": "NASDAQ:SANM",
+   "name": "Sanmina Corporation"
+  },
+  {
+   "symbol": "NYSE:CHE",
+   "name": "Chemed Corporation"
+  },
+  {
+   "symbol": "NYSE:VSXY",
+   "name": "Victorias Secret & Co."
+  },
+  {
+   "symbol": "NYSE:MOD",
+   "name": "Modexus Solutions, Inc."
+  },
+  {
+   "symbol": "NASDAQ:DUOL",
+   "name": "Duolingo, Inc."
+  },
+  {
+   "symbol": "NYSE:ADT",
+   "name": "ADT Inc."
+  },
+  {
+   "symbol": "NYSE:EGO",
+   "name": "Eldorado Gold Corporation"
+  },
+  {
+   "symbol": "NYSE:LW",
+   "name": "Lamb Weston Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CPB",
+   "name": "The Campbell's Company"
+  },
+  {
+   "symbol": "NYSE:SPXC",
+   "name": "SPX Technologies, Inc."
+  },
+  {
+   "symbol": "NYSE:NFG",
+   "name": "National Fuel Gas Company"
+  },
+  {
+   "symbol": "NYSE:RAL",
+   "name": "Ralliant Corporation"
+  },
+  {
+   "symbol": "NASDAQ:XP",
+   "name": "XP Inc."
+  },
+  {
+   "symbol": "NYSE:PACS",
+   "name": "PACS Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CHRD",
+   "name": "Chord Energy Corporation"
+  },
+  {
+   "symbol": "NYSE:FSS",
+   "name": "Federal Signal Corporation"
+  },
+  {
+   "symbol": "NASDAQ:NAVN",
+   "name": "Navan, Inc."
+  },
+  {
+   "symbol": "NYSE:EMN",
+   "name": "Eastman Chemical Company"
+  },
+  {
+   "symbol": "NASDAQ:ARWR",
+   "name": "Arrowhead Pharmaceuticals, Inc."
+  },
+  {
+   "symbol": "NYSE:TKR",
+   "name": "The Timken Company"
+  },
+  {
+   "symbol": "NASDAQ:PPC",
+   "name": "Pilgrim's Pride Corporation"
+  },
+  {
+   "symbol": "NYSE:SOBO",
+   "name": "South Bow Corporation"
+  },
+  {
+   "symbol": "NYSE:HR",
+   "name": "Healthcare Realty Trust Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:ZG",
+   "name": "Zillow Group, Inc."
+  },
+  {
+   "symbol": "NYSE:MAC",
+   "name": "The Macerich Company"
+  },
+  {
+   "symbol": "NASDAQ:RUSHB",
+   "name": "Rush Enterprises, Inc."
+  },
+  {
+   "symbol": "NASDAQ:Z",
+   "name": "Zillow Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:QLYS",
+   "name": "Qualys, Inc."
+  },
+  {
+   "symbol": "NYSE:PBF",
+   "name": "PBF Energy Inc."
+  },
+  {
+   "symbol": "NYSE:MBGL",
+   "name": "Mobility Global, Inc."
+  },
+  {
+   "symbol": "NYSE:MSA",
+   "name": "MSA Safety Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:EXLS",
+   "name": "ExlService Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:ETSY",
+   "name": "Etsy, Inc."
+  },
+  {
+   "symbol": "NYSE:SM",
+   "name": "SM Energy Company"
+  },
+  {
+   "symbol": "NASDAQ:FSV",
+   "name": "FirstService Corporation"
+  },
+  {
+   "symbol": "NYSE:FAF",
+   "name": "First American Financial Corporation"
+  },
+  {
+   "symbol": "NYSE:NIO",
+   "name": "NIO Inc."
+  },
+  {
+   "symbol": "NYSE:KVYO",
+   "name": "Klaviyo, Inc."
+  },
+  {
+   "symbol": "NASDAQ:VIAV",
+   "name": "Viavi Solutions Inc."
+  },
+  {
+   "symbol": "NYSE:PDI",
+   "name": "PIMCO Dynamic Income Fund"
+  },
+  {
+   "symbol": "NYSE:TFX",
+   "name": "Teleflex Incorporated"
+  },
+  {
+   "symbol": "NYSE:NEU",
+   "name": "NewMarket Corporation"
+  },
+  {
+   "symbol": "NYSE:IBP",
+   "name": "Installed Building Products, Inc."
+  },
+  {
+   "symbol": "NYSE:TEX",
+   "name": "Terex Corporation"
+  },
+  {
+   "symbol": "NASDAQ:URBN",
+   "name": "Urban Outfitters, Inc."
+  },
+  {
+   "symbol": "NYSE:BLDR",
+   "name": "Builders FirstSource, Inc."
+  },
+  {
+   "symbol": "NASDAQ:VFS",
+   "name": "VinFast Auto Ltd."
+  },
+  {
+   "symbol": "NYSE:KEX",
+   "name": "Kirby Corporation"
+  },
+  {
+   "symbol": "NASDAQ:CHDN",
+   "name": "Churchill Downs Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:IDCC",
+   "name": "InterDigital, Inc."
+  },
+  {
+   "symbol": "NYSE:OMF",
+   "name": "OneMain Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:RLI",
+   "name": "RLI Corp."
+  },
+  {
+   "symbol": "NYSE:SWX",
+   "name": "Southwest Gas Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:EPRT",
+   "name": "Essential Properties Realty Trust, Inc."
+  },
+  {
+   "symbol": "NYSE:VNO",
+   "name": "Vornado Realty Trust"
+  },
+  {
+   "symbol": "NYSE:GATX",
+   "name": "GATX Corporation"
+  },
+  {
+   "symbol": "NASDAQ:SRRK",
+   "name": "Scholar Rock Holding Corporation"
+  },
+  {
+   "symbol": "NYSE:TXNM",
+   "name": "TXNM Energy, Inc."
+  },
+  {
+   "symbol": "NYSE:CAVA",
+   "name": "CAVA Group, Inc."
+  },
+  {
+   "symbol": "NYSE:GIL",
+   "name": "Gildan Activewear Inc."
+  },
+  {
+   "symbol": "NYSE:MOS",
+   "name": "The Mosaic Company"
+  },
+  {
+   "symbol": "NYSE:PATH",
+   "name": "UiPath, Inc."
+  },
+  {
+   "symbol": "NASDAQ:NXST",
+   "name": "Nexstar Media Group, Inc."
+  },
+  {
+   "symbol": "NYSE:ELF",
+   "name": "e.l.f. Beauty, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CVLT",
+   "name": "Commvault Systems, Inc."
+  },
+  {
+   "symbol": "NYSE:LAD",
+   "name": "Lithia Motors, Inc."
+  },
+  {
+   "symbol": "NYSE:CLF",
+   "name": "Cleveland-Cliffs Inc."
+  },
+  {
+   "symbol": "NASDAQ:LYFT",
+   "name": "Lyft, Inc."
+  },
+  {
+   "symbol": "NASDAQ:GLBE",
+   "name": "Global-E Online Ltd."
+  },
+  {
+   "symbol": "NYSE:OWL",
+   "name": "Blue Owl Capital Inc."
+  },
+  {
+   "symbol": "NASDAQ:CWST",
+   "name": "Casella Waste Systems, Inc."
+  },
+  {
+   "symbol": "NYSE:BOX",
+   "name": "Box, Inc."
+  },
+  {
+   "symbol": "NASDAQ:SUPN",
+   "name": "Supernus, Inc."
+  },
+  {
+   "symbol": "NASDAQ:FTDR",
+   "name": "Frontdoor, Inc."
+  },
+  {
+   "symbol": "NASDAQ:UBSI",
+   "name": "United Bankshares, Inc."
+  },
+  {
+   "symbol": "NYSE:M",
+   "name": "Macy's, Inc."
+  },
+  {
+   "symbol": "NYSE:MP",
+   "name": "MP Materials Corp."
+  },
+  {
+   "symbol": "NYSE:CMC",
+   "name": "Commercial Metals Company"
+  },
+  {
+   "symbol": "NYSE:INGM",
+   "name": "Ingram Micro Holding Corporation"
+  },
+  {
+   "symbol": "NASDAQ:COGT",
+   "name": "Cogent Biosciences, Inc."
+  },
+  {
+   "symbol": "NASDAQ:BZ",
+   "name": "Kanzhun Limited"
+  },
+  {
+   "symbol": "NYSE:JBTM",
+   "name": "JBT Marel Corporation"
+  },
+  {
+   "symbol": "NASDAQ:AAON",
+   "name": "AAON, Inc."
+  },
+  {
+   "symbol": "NYSE:RYN",
+   "name": "Rayonier Inc."
+  },
+  {
+   "symbol": "NYSE:GXO",
+   "name": "GXO Logistics, Inc."
+  },
+  {
+   "symbol": "NASDAQ:SAIC",
+   "name": "Science Applications International Corporation"
+  },
+  {
+   "symbol": "NYSE:LOAR",
+   "name": "Loar Holdings Inc."
+  },
+  {
+   "symbol": "NASDAQ:SIGI",
+   "name": "Selective Insurance Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:XMTR",
+   "name": "Xometry, Inc."
+  },
+  {
+   "symbol": "NASDAQ:JSM",
+   "name": "Navient Corporation SR NT 6% 121543"
+  },
+  {
+   "symbol": "NYSE:MGY",
+   "name": "Magnolia Oil & Gas Corporation"
+  },
+  {
+   "symbol": "NYSE:OR",
+   "name": "OR Royalties Inc."
+  },
+  {
+   "symbol": "NASDAQ:TTMI",
+   "name": "TTM Technologies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:AVT",
+   "name": "Avnet, Inc."
+  },
+  {
+   "symbol": "NYSE:AMTM",
+   "name": "Amentum Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:NOV",
+   "name": "NOV Inc."
+  },
+  {
+   "symbol": "NYSE:FNB",
+   "name": "F.N.B. Corporation"
+  },
+  {
+   "symbol": "NYSE:CPA",
+   "name": "Copa Holdings, S.A."
+  },
+  {
+   "symbol": "NASDAQ:ACT",
+   "name": "Enact Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:NE",
+   "name": "Noble Corporation plc"
+  },
+  {
+   "symbol": "NYSE:ACI",
+   "name": "Albertsons Companies, Inc."
+  },
+  {
+   "symbol": "NASDAQ:OCTV",
+   "name": "Octave Intelligence plc"
+  },
+  {
+   "symbol": "NYSE:WEX",
+   "name": "WEX Inc."
+  },
+  {
+   "symbol": "NYSE:VNT",
+   "name": "Vontier Corporation"
+  },
+  {
+   "symbol": "NYSE:VIPS",
+   "name": "Vipshop Holdings Limited"
+  },
+  {
+   "symbol": "NYSE:GBCI",
+   "name": "Glacier Bancorp, Inc."
+  },
+  {
+   "symbol": "NASDAQ:IBRX",
+   "name": "ImmunityBio, Inc."
+  },
+  {
+   "symbol": "NYSE:RYAN",
+   "name": "Ryan Specialty Holdings, Inc."
+  },
+  {
+   "symbol": "NYSE:RNG",
+   "name": "RingCentral, Inc."
+  },
+  {
+   "symbol": "NYSE:MSM",
+   "name": "MSC Industrial Direct Co., Inc."
+  },
+  {
+   "symbol": "NYSE:TFPM",
+   "name": "Triple Flag Precious Metals Corp."
+  },
+  {
+   "symbol": "NASDAQ:CZR",
+   "name": "Caesars Entertainment, Inc."
+  },
+  {
+   "symbol": "NYSE:MTDR",
+   "name": "Matador Resources Company"
+  },
+  {
+   "symbol": "NYSE:FBIN",
+   "name": "Fortune Brands Innovations, Inc."
+  },
+  {
+   "symbol": "NYSE:BIRK",
+   "name": "Birkenstock Holding plc"
+  },
+  {
+   "symbol": "NASDAQ:MIDD",
+   "name": "The Middleby Corporation"
+  },
+  {
+   "symbol": "NYSE:FLR",
+   "name": "Fluor Corporation"
+  },
+  {
+   "symbol": "NYSE:WH",
+   "name": "Wyndham Hotels & Resorts, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CRUS",
+   "name": "Cirrus Logic, Inc."
+  },
+  {
+   "symbol": "NASDAQ:HUT",
+   "name": "Hut 8 Corp."
+  },
+  {
+   "symbol": "NASDAQ:FIGR",
+   "name": "Figure Technology Solutions, Inc."
+  },
+  {
+   "symbol": "NYSE:AN",
+   "name": "AutoNation, Inc."
+  },
+  {
+   "symbol": "NASDAQ:MKTX",
+   "name": "MarketAxess Holdings Inc."
+  },
+  {
+   "symbol": "NYSE:ESNT",
+   "name": "Essent Group Ltd."
+  },
+  {
+   "symbol": "NYSE:FCN",
+   "name": "FTI Consulting, Inc."
+  },
+  {
+   "symbol": "NASDAQ:VICR",
+   "name": "Vicor Corporation"
+  },
+  {
+   "symbol": "NYSE:BBUC",
+   "name": "Brookfield Business Corporation"
+  },
+  {
+   "symbol": "NYSE:NJR",
+   "name": "New Jersey Resources Corporation"
+  },
+  {
+   "symbol": "NYSE:WPP",
+   "name": "WPP plc"
+  },
+  {
+   "symbol": "NYSE:HRB",
+   "name": "H&R Block, Inc."
+  },
+  {
+   "symbol": "NYSE:HOMB",
+   "name": "Home BancShares, Inc."
+  },
+  {
+   "symbol": "NYSE:BEPC",
+   "name": "Brookfield Renewable Corporation"
+  },
+  {
+   "symbol": "NASDAQ:OTEX",
+   "name": "Open Text Corporation"
+  },
+  {
+   "symbol": "NASDAQ:VRNS",
+   "name": "Varonis Systems, Inc."
+  },
+  {
+   "symbol": "NYSE:EXP",
+   "name": "Eagle Materials Inc."
+  },
+  {
+   "symbol": "NYSE:INGR",
+   "name": "Ingredion Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:FORM",
+   "name": "FormFactor, Inc."
+  },
+  {
+   "symbol": "NYSE:OUT",
+   "name": "OUTFRONT Media Inc."
+  },
+  {
+   "symbol": "NASDAQ:POWL",
+   "name": "Powell Industries, Inc."
+  },
+  {
+   "symbol": "NYSE:JMKE",
+   "name": "Jersey Mike's Subs Inc."
+  },
+  {
+   "symbol": "NYSE:HXL",
+   "name": "Hexcel Corporation"
+  },
+  {
+   "symbol": "NYSE:SBSW",
+   "name": "Sibanye Stillwater Limited"
+  },
+  {
+   "symbol": "NYSE:GTES",
+   "name": "Gates Industrial Corporation Ltd."
+  },
+  {
+   "symbol": "NYSE:PSN",
+   "name": "Parsons Corporation"
+  },
+  {
+   "symbol": "NASDAQ:BLTE",
+   "name": "Belite Bio, Inc"
+  },
+  {
+   "symbol": "NASDAQ:GRFS",
+   "name": "Grifols, S.A."
+  },
+  {
+   "symbol": "NASDAQ:WFRD",
+   "name": "Weatherford International Corp"
+  },
+  {
+   "symbol": "NYSE:RIG",
+   "name": "Transocean Ltd."
+  },
+  {
+   "symbol": "NYSE:MATX",
+   "name": "Matson, Inc."
+  },
+  {
+   "symbol": "NYSE:UGP",
+   "name": "Ultrapar Participações S.A."
+  },
+  {
+   "symbol": "NYSE:LPX",
+   "name": "Louisiana-Pacific Corporation"
+  },
+  {
+   "symbol": "NASDAQ:ERAS",
+   "name": "Erasca, Inc."
+  },
+  {
+   "symbol": "NYSE:POR",
+   "name": "Portland General Electric Company"
+  },
+  {
+   "symbol": "NASDAQ:VEON",
+   "name": "VEON Ltd."
+  },
+  {
+   "symbol": "NASDAQ:SBRA",
+   "name": "Sabra Health Care REIT, Inc."
+  },
+  {
+   "symbol": "NYSE:VIST",
+   "name": "Vista Energy, S.A.B. de C.V."
+  },
+  {
+   "symbol": "NYSE:AG",
+   "name": "First Majestic Silver Corp."
+  },
+  {
+   "symbol": "NYSE:TAL",
+   "name": "TAL Education Group"
+  },
+  {
+   "symbol": "NYSE:ESE",
+   "name": "ESCO Technologies Inc."
+  },
+  {
+   "symbol": "NASDAQ:ATAT",
+   "name": "Atour Lifestyle Holdings Limited"
+  },
+  {
+   "symbol": "NASDAQ:LFST",
+   "name": "LifeStance Health Group, Inc."
+  },
+  {
+   "symbol": "NYSE:BYD",
+   "name": "Boyd Gaming Corporation"
+  },
+  {
+   "symbol": "NYSE:MTG",
+   "name": "MGIC Investment Corporation"
+  },
+  {
+   "symbol": "NYSE:CTVA",
+   "name": "Corteva, Inc."
+  },
+  {
+   "symbol": "NYSE:ASB",
+   "name": "Associated Banc-Corp"
+  },
+  {
+   "symbol": "NYSE:HAE",
+   "name": "Haemonetics Corporation"
+  },
+  {
+   "symbol": "NYSE:NPO",
+   "name": "Enpro Inc."
+  },
+  {
+   "symbol": "NYSE:GVA",
+   "name": "Granite Construction Incorporated"
+  },
+  {
+   "symbol": "NASDAQ:CAKE",
+   "name": "The Cheesecake Factory Incorporated"
+  },
+  {
+   "symbol": "NYSE:ENIC",
+   "name": "Enel Chile S.A."
+  },
+  {
+   "symbol": "NYSE:IFS",
+   "name": "Intercorp Financial Services Inc."
+  },
+  {
+   "symbol": "NASDAQ:IREN",
+   "name": "IREN Limited"
+  },
+  {
+   "symbol": "NASDAQ:KTOS",
+   "name": "Kratos Defense & Security Solutions, Inc."
+  },
+  {
+   "symbol": "NYSE:OGC",
+   "name": "OceanaGold Corporation"
+  },
+  {
+   "symbol": "NYSE:SGHC",
+   "name": "Super Group (SGHC) Limited"
+  },
+  {
+   "symbol": "NYSE:ABCB",
+   "name": "Ameris Bancorp"
+  },
+  {
+   "symbol": "NYSE:CHH",
+   "name": "Choice Hotels International, Inc."
+  },
+  {
+   "symbol": "NYSE:WFG",
+   "name": "West Fraser Timber Co. Ltd."
+  },
+  {
+   "symbol": "NYSE:BXSL",
+   "name": "Blackstone Secured Lending Fund"
+  },
+  {
+   "symbol": "NYSE:MAIN",
+   "name": "Main Street Capital Corporation"
+  },
+  {
+   "symbol": "NYSE:CON",
+   "name": "Concentra Group Holdings Parent, Inc."
+  },
+  {
+   "symbol": "NYSE:ST",
+   "name": "Sensata Technologies Holding plc"
+  },
+  {
+   "symbol": "NYSE:YOU",
+   "name": "Clear Secure, Inc."
+  },
+  {
+   "symbol": "NYSE:TREX",
+   "name": "Trex Company, Inc."
+  },
+  {
+   "symbol": "NASDAQ:BGC",
+   "name": "BGC Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:REYN",
+   "name": "Reynolds Consumer Products Inc."
+  },
+  {
+   "symbol": "NYSE:OBDC",
+   "name": "Blue Owl Capital Corporation"
+  },
+  {
+   "symbol": "NYSE:FND",
+   "name": "Floor & Decor Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:PSMT",
+   "name": "PriceSmart, Inc."
+  },
+  {
+   "symbol": "NYSE:DY",
+   "name": "Dycom Industries, Inc."
+  },
+  {
+   "symbol": "NASDAQ:BCPC",
+   "name": "Balchem Corporation"
+  },
+  {
+   "symbol": "NASDAQ:WAY",
+   "name": "Waystar Holding Corp."
+  },
+  {
+   "symbol": "NASDAQ:PECO",
+   "name": "Phillips Edison & Company, Inc."
+  },
+  {
+   "symbol": "NYSE:DLB",
+   "name": "Dolby Laboratories, Inc."
+  },
+  {
+   "symbol": "NYSE:MANE",
+   "name": "Veradermics, Incorporated"
+  },
+  {
+   "symbol": "NYSE:VAL",
+   "name": "Valaris Limited"
+  },
+  {
+   "symbol": "NASDAQ:MMED",
+   "name": "MiniMed Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CVCO",
+   "name": "Cavco Industries, Inc."
+  },
+  {
+   "symbol": "NYSE:BILL",
+   "name": "BILL Holdings, Inc."
+  },
+  {
+   "symbol": "NASDAQ:RUSHA",
+   "name": "Rush Enterprises, Inc."
+  },
+  {
+   "symbol": "NASDAQ:OZK",
+   "name": "Bank OZK"
+  },
+  {
+   "symbol": "NASDAQ:NICE",
+   "name": "NICE Ltd."
+  },
+  {
+   "symbol": "NYSE:WTM",
+   "name": "White Mountains Insurance Group, Ltd."
+  },
+  {
+   "symbol": "NASDAQ:AUGO",
+   "name": "Aura Minerals Inc."
+  },
+  {
+   "symbol": "NYSE:DOCS",
+   "name": "Doximity, Inc."
+  },
+  {
+   "symbol": "NASDAQ:BRZE",
+   "name": "Braze, Inc."
+  },
+  {
+   "symbol": "NYSE:BIPC",
+   "name": "Brookfield Infrastructure Corporation"
+  },
+  {
+   "symbol": "NYSE:OGS",
+   "name": "ONE Gas, Inc."
+  },
+  {
+   "symbol": "NYSE:SKY",
+   "name": "Champion Homes, Inc."
+  },
+  {
+   "symbol": "NYSE:AUB",
+   "name": "Atlantic Union Bankshares Corporation"
+  },
+  {
+   "symbol": "NASDAQ:MWH",
+   "name": "SOLV Energy, Inc."
+  },
+  {
+   "symbol": "NYSE:GHC",
+   "name": "Graham Holdings Company"
+  },
+  {
+   "symbol": "NYSE:INSW",
+   "name": "International Seaways, Inc."
+  },
+  {
+   "symbol": "NASDAQ:MMSI",
+   "name": "Merit Medical Systems, Inc."
+  },
+  {
+   "symbol": "NASDAQ:EWTX",
+   "name": "Edgewise Therapeutics, Inc."
+  },
+  {
+   "symbol": "NYSE:ORA",
+   "name": "Ormat Technologies, Inc."
+  },
+  {
+   "symbol": "NYSE:MTN",
+   "name": "Vail Resorts, Inc."
+  },
+  {
+   "symbol": "NYSE:SR",
+   "name": "Spire Inc."
+  },
+  {
+   "symbol": "NASDAQ:PTCT",
+   "name": "PTC Therapeutics, Inc."
+  },
+  {
+   "symbol": "NASDAQ:LIVN",
+   "name": "LivaNova PLC"
+  },
+  {
+   "symbol": "NYSE:CIG",
+   "name": "Companhia Energética de Minas Gerais - CEMIG"
+  },
+  {
+   "symbol": "NYSE:FPS",
+   "name": "Forgent Power Solutions, Inc."
+  },
+  {
+   "symbol": "NYSE:BVN",
+   "name": "Compañía de Minas Buenaventura S.A.A."
+  },
+  {
+   "symbol": "NYSE:CMBT",
+   "name": "Cmb.Tech NV"
+  },
+  {
+   "symbol": "NYSE:CNX",
+   "name": "CNX Resources Corporation"
+  },
+  {
+   "symbol": "NASDAQ:LSTR",
+   "name": "Landstar System, Inc."
+  },
+  {
+   "symbol": "NASDAQ:ACIW",
+   "name": "ACI Worldwide, Inc."
+  },
+  {
+   "symbol": "NYSE:CNO",
+   "name": "CNO Financial Group, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CAI",
+   "name": "Caris Life Sciences, Inc."
+  },
+  {
+   "symbol": "NASDAQ:OMAB",
+   "name": "Grupo Aeroportuario del Centro Norte, S.A.B. de C.V."
+  },
+  {
+   "symbol": "NYSE:SXT",
+   "name": "Sensient Technologies Corporation"
+  },
+  {
+   "symbol": "NYSE:KLAR",
+   "name": "Klarna Group plc"
+  },
+  {
+   "symbol": "NYSE:BCO",
+   "name": "The Brink's Company"
+  },
+  {
+   "symbol": "NYSE:KRG",
+   "name": "Kite Realty Group Trust"
+  },
+  {
+   "symbol": "NASDAQ:ALGM",
+   "name": "Allegro MicroSystems, Inc."
+  },
+  {
+   "symbol": "NYSE:ALH",
+   "name": "Alliance Laundry Holdings Inc."
+  },
+  {
+   "symbol": "NASDAQ:PAGP",
+   "name": "Plains GP Holdings, L.P."
+  },
+  {
+   "symbol": "NYSE:SNDR",
+   "name": "Schneider National, Inc."
+  },
+  {
+   "symbol": "NYSE:SITE",
+   "name": "SiteOne Landscape Supply, Inc."
+  },
+  {
+   "symbol": "NASDAQ:CAR",
+   "name": "Avis Budget Group, Inc."
+  },
+  {
+   "symbol": "NYSE:LEA",
+   "name": "Lear Corporation"
+  }
+ ]
+}

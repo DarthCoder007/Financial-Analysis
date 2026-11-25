@@ -6,6 +6,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Vie
 import type { NewsItem } from '@/api/client';
 import { type NewsKind, useNewsFeed } from '@/api/hooks';
 import { Icon } from '@/components/Icon';
+import { MenuButton } from '@/components/MarketDrawer';
 import { DisclaimerLine, LargeHeader, Screen } from '@/components/Screen';
 import { NewsSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, Chip, Dot, IconButton, QueryNotice } from '@/components/ui';
@@ -128,7 +129,7 @@ export default function NewsScreen() {
 
   return (
     <Screen>
-      <LargeHeader title="Haberler" subtitle="Piyasa haberleri ve KAP bildirimleri" right={<IconButton icon="settings" label="Ayarlar" onPress={() => router.push('/settings')} />} />
+      <LargeHeader left={<MenuButton />} title="Haberler" subtitle="Piyasa haberleri ve KAP bildirimleri" right={<IconButton icon="settings" label="Ayarlar" onPress={() => router.push('/settings')} />} />
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', paddingHorizontal: space.xl, paddingBottom: space.md }}>
         {KINDS.map((k) => (
           <Chip key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />

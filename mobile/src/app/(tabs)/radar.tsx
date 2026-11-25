@@ -4,6 +4,7 @@ import { FlatList, RefreshControl, View } from 'react-native';
 
 import type { RadarSetup } from '@/api/client';
 import { useRadar } from '@/api/hooks';
+import { MenuButton } from '@/components/MarketDrawer';
 import { RadarCard } from '@/components/RadarCard';
 import { DisclaimerLine, LargeHeader, Screen } from '@/components/Screen';
 import { Scorecard } from '@/components/Scorecard';
@@ -31,6 +32,7 @@ export default function RadarScreen() {
   return (
     <Screen>
       <LargeHeader
+        left={<MenuButton />}
         title="Radar"
         subtitle={data?.scanned_at ? `${data.universe_size} varlık tarandı · ${relativeTime(data.scanned_at)}` : undefined}
         right={<IconButton icon="settings" label="Ayarlar" onPress={() => router.push('/settings')} />}

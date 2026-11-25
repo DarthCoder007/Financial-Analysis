@@ -571,6 +571,241 @@
         }
       }
     },
+    "/api/v1/assets/directory": {
+      "get": {
+        "tags": [
+          "directory"
+        ],
+        "summary": "Paged market directory with prices, direction and one plain sentence",
+        "description": "Categories: stocks (BIST and US), funds (TEFAS), leveraged (US products), fx (rates and metals). `market` only applies to stocks and leveraged. `trend` filters by the direction of past prices; right after a start it only finds what was already loaded, see `coverage`. Prices come from batches and caches; no language model is called.",
+        "operationId": "list_directory_api_v1_assets_directory_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stocks",
+                "funds",
+                "leveraged",
+                "fx"
+              ],
+              "type": "string",
+              "title": "Category"
+            }
+          },
+          {
+            "name": "market",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "bist",
+                    "us"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Market"
+            }
+          },
+          {
+            "name": "trend",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "bullish",
+                "sideways",
+                "bearish"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Trend"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "examples": [
+                "türk hava"
+              ],
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 25,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED (invalid bearer token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED | TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fx/rates": {
+      "get": {
+        "tags": [
+          "directory"
+        ],
+        "summary": "Exchange rates and precious metals with their daily change",
+        "description": "Yahoo Finance, with the central bank's daily rates as a fallback for currencies. Gram prices are computed from the ounce and USD/TRY.",
+        "operationId": "list_rates_api_v1_fx_rates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FxRates"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED (invalid bearer token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "SYMBOL_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED | TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PROVIDER_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/{symbol}/prices": {
       "get": {
         "tags": [
@@ -4077,6 +4312,7 @@
         "enum": [
           "stock",
           "fund",
+          "etf",
           "index",
           "fx"
         ],
@@ -4956,6 +5192,277 @@
         ],
         "title": "DigestPage"
       },
+      "DirectoryCoverage": {
+        "properties": {
+          "known": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Known"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "known",
+          "total"
+        ],
+        "title": "DirectoryCoverage",
+        "description": "How many of the listed assets have been looked at: a trend filter only finds those."
+      },
+      "DirectoryItem": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol",
+            "examples": [
+              "BIST:THYAO"
+            ]
+          },
+          "market": {
+            "type": "string",
+            "enum": [
+              "BIST",
+              "NASDAQ",
+              "NYSE",
+              "TEFAS",
+              "FX"
+            ],
+            "title": "Market"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "examples": [
+              "THYAO"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "asset_type": {
+            "$ref": "#/components/schemas/AssetType"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "change_1d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change 1D",
+            "description": "Ratio since the previous close."
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of",
+            "description": "Time of the price; null for funds (one price per working day)."
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trend"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Direction of past prices, not a forecast; null without enough history."
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "One plain sentence, written by code from the numbers."
+          },
+          "leverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeverageInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail_available": {
+            "type": "boolean",
+            "title": "Detail Available",
+            "description": "False: there is no asset screen (rates, metals)."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "pending",
+              "unavailable"
+            ],
+            "title": "State",
+            "description": "pending: the price is being loaded, ask again in a few seconds."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "market",
+          "code",
+          "name",
+          "asset_type",
+          "price",
+          "currency",
+          "change_1d",
+          "volume",
+          "data_as_of",
+          "trend",
+          "summary",
+          "leverage",
+          "detail_available",
+          "state"
+        ],
+        "title": "DirectoryItem"
+      },
+      "DirectoryNotice": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "risk",
+              "info"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "title",
+          "text"
+        ],
+        "title": "DirectoryNotice"
+      },
+      "DirectoryPage": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "stocks",
+              "funds",
+              "leveraged",
+              "fx"
+            ],
+            "title": "Category"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total_items": {
+            "type": "integer",
+            "title": "Total Items",
+            "description": "Matches so far; assets that turn out not to be traded are dropped."
+          },
+          "has_next": {
+            "type": "boolean",
+            "title": "Has Next"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/DirectoryCoverage"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryNotice"
+            },
+            "type": "array",
+            "title": "Notices"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "category",
+          "items",
+          "page",
+          "page_size",
+          "total_items",
+          "has_next",
+          "coverage",
+          "notices",
+          "disclaimer"
+        ],
+        "title": "DirectoryPage"
+      },
       "Disclaimer": {
         "properties": {
           "lang": {
@@ -5421,6 +5928,184 @@
         ],
         "title": "FxRate",
         "description": "Indicative central bank rate (forex buying), one per working day."
+      },
+      "FxRateItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "USDTRY",
+              "EURTRY",
+              "GBPTRY",
+              "CHFTRY",
+              "XAUUSD",
+              "GRAMTRY",
+              "SILVERTRY"
+            ],
+            "title": "Code"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "examples": [
+              "USD/TRY"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "ABD Doları"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "currency",
+              "metal"
+            ],
+            "title": "Kind"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "description": "What one price buys.",
+            "examples": [
+              "1 USD",
+              "1 gram"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Value"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "TRY",
+              "USD"
+            ],
+            "title": "Currency"
+          },
+          "decimals": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Decimals",
+            "description": "Decimals to show."
+          },
+          "change_1d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change 1D",
+            "description": "Ratio since the close before it; null when that close is unknown."
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trend"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Direction of past prices, not a forecast; null without enough history."
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "One plain sentence about past prices."
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "examples": [
+              "Yahoo Finance"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "label",
+          "name",
+          "kind",
+          "unit",
+          "value",
+          "currency",
+          "decimals",
+          "change_1d",
+          "trend",
+          "summary",
+          "as_of",
+          "source"
+        ],
+        "title": "FxRateItem"
+      },
+      "FxRates": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FxRateItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "unavailable": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "USDTRY",
+                "EURTRY",
+                "GBPTRY",
+                "CHFTRY",
+                "XAUUSD",
+                "GRAMTRY",
+                "SILVERTRY"
+              ]
+            },
+            "type": "array",
+            "title": "Unavailable",
+            "description": "Rates no source could deliver."
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "Where the metal prices come from."
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "unavailable",
+          "fetched_at",
+          "note",
+          "disclaimer"
+        ],
+        "title": "FxRates"
       },
       "GuestClaimResult": {
         "properties": {
@@ -6129,6 +6814,47 @@
           "distance"
         ],
         "title": "LevelDistance"
+      },
+      "LeverageInfo": {
+        "properties": {
+          "factor": {
+            "type": "number",
+            "exclusiveMinimum": 1.0,
+            "title": "Factor",
+            "examples": [
+              3
+            ]
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Side"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "examples": [
+              "3x Long"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "What the product aims at, in plain words."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "factor",
+          "side",
+          "label",
+          "description"
+        ],
+        "title": "LeverageInfo"
       },
       "LineSeries": {
         "properties": {
@@ -9444,6 +10170,16 @@
           "dividends"
         ],
         "title": "TransactionTotal"
+      },
+      "Trend": {
+        "type": "string",
+        "enum": [
+          "bullish",
+          "sideways",
+          "bearish"
+        ],
+        "title": "Trend",
+        "description": "Direction of past prices (moving averages or fund returns); it is not a forecast."
       },
       "UserProfile": {
         "properties": {

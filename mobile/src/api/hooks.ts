@@ -452,3 +452,41 @@ export function useNewsFeed(kind: NewsKind) {
     staleTime: 2 * 60_000,
   });
 }
+
+/** Exchange rates and metals; the server asks its sources at most once a minute. */
+export function useFxRates() {
+  return $api.useQuery('get', '/api/v1/fx/rates', {}, { staleTime: 30_000, refetchInterval: LIVE_MS });
+}
+
+export type DirectoryCategory = 'stocks' | 'funds' | 'leveraged' | 'fx';
+export type DirectoryMarket = 'bist' | 'us';
+export type TrendFilter = 'all' | 'bullish' | 'sideways' | 'bearish';
+const DIRECTORY_PAGE = 25;
+/** Right after a start the server is still loading prices: the list asks again a few times. */
+const DIRECTORY_POLL_MS = 4_000;
+const DIRECTORY_POLLS = 8;
+
+export function useDirectory({ category, market, trend, q }: { category: DirectoryCategory; market?: DirectoryMarket; trend: TrendFilter; q: string }) {
+  return useInfiniteQuery({
+    queryKey: ['directory', category, market ?? 'all', trend, q],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data, error } = await fetchClient.GET('/api/v1/assets/directory', {
+        params: { query: { category, market, trend, q: q || undefined, page: pageParam, page_size: DIRECTORY_PAGE } },
+        signal,
+      });
+      if (error || !data) throw error ?? new Error('empty response');
+      return data;
+    },
+    getNextPageParam: (page) => (page.has_next ? page.page + 1 : undefined),
+    staleTime: 2 * 60_000,
+    refetchInterval: ({ state }) => {
+      const pages = state.data?.pages;
+      if (!pages || state.dataUpdateCount > pages.length + DIRECTORY_POLLS) return false;
+      const last = pages[pages.length - 1];
+      const loading = pages.some((p) => p.items.some((i) => i.state === 'pending'));
+      const scanning = trend !== 'all' && !!last && last.coverage.known < last.coverage.total;
+      return loading || scanning ? DIRECTORY_POLL_MS : false;
+    },
+  });
+}

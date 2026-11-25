@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { usePortfolio, useWatchlist } from '@/api/hooks';
 import { ClaimNotice } from '@/components/ClaimNotice';
+import { MenuButton } from '@/components/MarketDrawer';
 import { PortfolioView } from '@/components/PortfolioView';
 import { LargeHeader, Screen } from '@/components/Screen';
 import { AppText, IconButton, Segmented } from '@/components/ui';
@@ -28,6 +29,7 @@ export default function HomeScreen() {
   return (
     <Screen>
       <LargeHeader
+        left={<MenuButton />}
         title={onPortfolio ? 'Portföyüm' : 'Takip'}
         subtitle={count ? `${count} varlık` : undefined}
         right={

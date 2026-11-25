@@ -85,6 +85,15 @@ class Settings(BaseSettings):
     fx_cache_ttl_seconds: int = Field(
         default=3600, ge=60, description="TCMB publishes one rate per working day (15:30)."
     )
+    fx_rates_cache_ttl_seconds: int = Field(
+        default=60, ge=15, description="Live rates and metals of /fx/rates."
+    )
+    directory_price_ttl_seconds: int = Field(
+        default=900, ge=60, description="Directory prices while a market trades."
+    )
+    directory_refresh_minutes: int = Field(
+        default=30, ge=0, description="Background refresh of the directory; 0: on demand only."
+    )
     fundamentals_cache_ttl_seconds: int = Field(
         default=6 * 3600, ge=600, description="Key figures of BIST companies (previous close)."
     )

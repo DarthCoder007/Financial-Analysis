@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from functools import cache
 from pathlib import Path
+from typing import Protocol
 
 import structlog
 
@@ -62,7 +63,16 @@ def _market_ok(market: Market, wanted: SearchMarket) -> bool:
     return market.value == wanted
 
 
-def score(entry: _Entry, q: str, q_code: str) -> tuple[int, MatchKind] | None:
+class Searchable(Protocol):
+    @property
+    def code(self) -> str: ...
+    @property
+    def name(self) -> str: ...
+    @property
+    def aliases(self) -> tuple[str, ...]: ...
+
+
+def score(entry: Searchable, q: str, q_code: str) -> tuple[int, MatchKind] | None:
     """Higher is better; None = no match. `q` is folded, `q_code` is upper-case."""
     code = entry.code.upper()
     if code == q_code:

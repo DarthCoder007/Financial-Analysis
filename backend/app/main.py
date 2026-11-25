@@ -33,6 +33,7 @@ from app.core.security_headers import security_headers_middleware
 from app.db.session import build_engine, build_sessionmaker, init_schema
 from app.digest.repository import DigestRepository
 from app.digest.service import DigestService
+from app.directory.service import DirectoryService
 from app.domain.symbols import Symbol, parse_symbol
 from app.domain.us_names import US_NAMES
 from app.llm.budget import BudgetedLLM, LLMBudget
@@ -51,11 +52,13 @@ from app.portfolio.repository import PortfolioRepository
 from app.portfolio.service import PortfolioService
 from app.portfolio.transactions import TransactionRepository, TransactionService
 from app.price_alerts import PriceAlertRepository, PriceAlertService
+from app.providers.bulk import BulkQuotes
 from app.providers.http import build_http_client
 from app.providers.isyatirim import IsYatirimClient
 from app.providers.registry import ProviderRegistry, build_eodhd_client, build_registry
 from app.providers.tcmb import TcmbClient
-from app.providers.tefas_provider import TefasFundPages
+from app.providers.tefas_provider import TefasFundList, TefasFundPages
+from app.providers.yahoo_spark import YahooSpark
 from app.providers.yfinance_fundamentals import YFinanceFundamentals
 from app.radar.repository import RadarRepository
 from app.radar.rules import HIGH
@@ -71,6 +74,7 @@ from app.services.fundamentals_service import FundamentalsService
 from app.services.fx_service import FxService
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import Clock, PriceService, utc_now
+from app.services.rates_service import RatesService
 from app.watchlist import WatchlistRepository, WatchlistService
 from app.watchlist_refresh import WatchlistRefresher
 
@@ -84,6 +88,7 @@ def create_app(
     http_client: httpx.AsyncClient | None = None,
     llm: StructuredLLM | Literal["auto"] | None = "auto",
     clock: Clock = utc_now,
+    bulk: BulkQuotes | None = None,
 ) -> FastAPI:
     """`llm="auto"` builds the Anthropic client from ANTHROPIC_API_KEY (None if unset)."""
     settings = settings or get_settings()
@@ -202,6 +207,26 @@ def create_app(
     )
     tcmb = TcmbClient(
         http, attempts=settings.http_retry_attempts, backoff_seconds=settings.http_backoff_seconds
+    )
+    bulk = bulk or YahooSpark(timeout_seconds=settings.provider_timeout_seconds)
+    fund_pages = TefasFundPages(
+        http, attempts=settings.http_retry_attempts, backoff_seconds=settings.http_backoff_seconds
+    )
+    rates_service = RatesService(
+        bulk, tcmb, ttl_seconds=settings.fx_rates_cache_ttl_seconds, clock=clock
+    )
+    directory_service = DirectoryService(
+        news=news_service,
+        bulk=bulk,
+        rates=rates_service,
+        fund_list=TefasFundList(
+            http,
+            attempts=settings.http_retry_attempts,
+            backoff_seconds=settings.http_backoff_seconds,
+        ),
+        fund_pages=fund_pages,
+        ttl_seconds=settings.directory_price_ttl_seconds,
+        clock=clock,
     )
     macro_service = MacroService(
         MacroRepository(sessionmaker),
@@ -332,6 +357,7 @@ def create_app(
                 audit_service,
                 macro_service,
                 auth_service,
+                directory_service,
             )
             scheduler.start()
             app.state.scheduler = scheduler
@@ -341,6 +367,7 @@ def create_app(
         finally:
             if scheduler:
                 scheduler.shutdown(wait=False)
+            await directory_service.aclose()
             await news_service.aclose()
             if llm_client is not None:
                 await llm_client.aclose()
@@ -362,11 +389,7 @@ def create_app(
     app.state.indicator_service = IndicatorService(price_service)
     app.state.fundamentals_service = fundamentals_service
     app.state.fund_profile_service = FundProfileService(
-        TefasFundPages(
-            http,
-            attempts=settings.http_retry_attempts,
-            backoff_seconds=settings.http_backoff_seconds,
-        ),
+        fund_pages,
         ttl_seconds=settings.fund_profile_cache_ttl_seconds,
         clock=clock,
     )
@@ -406,6 +429,8 @@ def create_app(
         lock=ledger_lock,
     )
     app.state.auth_service = auth_service
+    app.state.rates_service = rates_service
+    app.state.directory_service = directory_service
     app.state.search_service = AssetSearchService(news_service, price_service)
     app.state.scheduler = None
     app.state.analysis_limiter = RateLimiter(settings.rate_limit_analysis_per_minute)

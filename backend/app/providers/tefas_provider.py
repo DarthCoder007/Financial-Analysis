@@ -17,6 +17,13 @@ carries its data as JSON inside the Next.js stream (`self.__next_f.push([1, "...
     "bilgiData":{"fonKodu","fonUnvan","portBuyukluk","fonKategori","yatirimciSayi",...}
     "varlikData":[{"fonKodu","kiymetTip":"Ters-Repo","portfoyOrani":0.03}, ...]
 robots.txt allows the page (unlike the JSON services below /api/, which are not used for it).
+`bilgiData` also has the last unit price ("sonFiyat") and its daily change in percent
+("gunlukGetiri").
+
+All funds (`TefasFundList`, verified 2026-11-25), one public page:
+    GET https://www.tefas.gov.tr/tr/fon-getirileri
+    "initialFundListingData":[{"fonKodu","fonUnvan","fonTurAciklama","tefasDurum":true,
+        "getiri1a":-4.8488,"getiri3a","getiri1y",...,"riskDegeri":"6"}, ...]   (percent)
 """
 
 import json
@@ -40,13 +47,14 @@ from app.core.errors import (
 from app.domain.periods import INTRADAY_INTERVALS
 from app.domain.symbols import Symbol
 from app.providers.base import PriceFrame
-from app.providers.http import request_with_retry
+from app.providers.http import fetch_document, request_with_retry
 from app.schemas.common import Interval, Market
 
 log = structlog.get_logger(__name__)
 
 PRICE_URL = "https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir"
 FUND_PAGE_URL = "https://www.tefas.gov.tr/tr/fon-detayli-analiz/"
+FUND_LIST_URL = "https://www.tefas.gov.tr/tr/fon-getirileri"
 VALID_PERIODS_MONTHS = (1, 3, 6, 12, 36, 60)
 MAX_LOOKBACK_MONTHS = VALID_PERIODS_MONTHS[-1]
 _TZ = ZoneInfo("Europe/Istanbul")
@@ -214,6 +222,9 @@ def _first_str(rows: list[dict[str, Any]], key: str) -> str | None:
 # ── Profile page ────────────────────────────────────────────────────────
 
 _CHUNK = re.compile(r"<script>self\.__next_f\.push\((\[.*?\])\)</script>", re.DOTALL)
+_FUND_CODE = re.compile(r"[A-Z0-9]{3}")
+MIN_FUNDS = 300  # about a thousand in 2026
+_SPLIT_PERCENT = -70.0
 _FOUNDER = re.compile(r".{2,60}?(?:\bPORTFÖY(?=\s)(?: YÖNETİMİ(?=\s))?|\bA\.Ş\.)")
 _decoder = json.JSONDecoder()
 
@@ -229,6 +240,8 @@ class FundPage:
     investors: int | None
     size: float | None  # TRY
     allocation: list[tuple[str, float]] | None  # published type, share of the fund
+    price: float | None = None  # TRY for one unit
+    change_1d: float | None = None  # since the price before it
 
 
 def parse_fund_page(html: str, code: str) -> FundPage:
@@ -242,6 +255,8 @@ def parse_fund_page(html: str, code: str) -> FundPage:
     risk = _number(profile.get("riskDegeri"))
     investors = _number(info.get("yatirimciSayi"))
     size = _number(info.get("portBuyukluk"))
+    price = _number(info.get("sonFiyat"))
+    change = _number(info.get("gunlukGetiri"))
     return FundPage(
         name=name,
         founder=founder_of(name) if name else None,
@@ -250,6 +265,8 @@ def parse_fund_page(html: str, code: str) -> FundPage:
         investors=int(investors) if investors is not None and investors >= 0 else None,
         size=size if size is not None and size > 0 else None,
         allocation=_allocation(_value(stream, "varlikData", "["), code),
+        price=price if price is not None and price > 0 else None,
+        change_1d=change / 100 if change is not None and change > -100 else None,
     )
 
 
@@ -312,6 +329,73 @@ def _number(value: Any) -> float | None:
     except ValueError:
         return None
     return number if math.isfinite(number) else None
+
+
+@dataclass(frozen=True, slots=True)
+class FundListing:
+    code: str
+    name: str
+    kind: str | None
+    return_1m: float | None  # ratios
+    return_3m: float | None
+    return_1y: float | None
+
+
+def parse_fund_list(html: str) -> list[FundListing]:
+    """The funds that can be bought on TEFAS, by code. Raises ValueError without a plausible list.
+
+    Returns are published unadjusted: a fund that split its units shows -95 % in a few months.
+    Such values are dropped.
+    """
+    rows = _value("".join(_texts(html)), "initialFundListingData", "[")
+    found: dict[str, FundListing] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or row.get("tefasDurum") is not True:
+            continue
+        code, name = _text(row.get("fonKodu")), _text(row.get("fonUnvan"))
+        if code is None or name is None or not _FUND_CODE.fullmatch(code):
+            continue
+        found[code] = FundListing(
+            code=code,
+            name=name,
+            kind=_text(row.get("fonTurAciklama")),
+            return_1m=_return(row.get("getiri1a")),
+            return_3m=_return(row.get("getiri3a")),
+            return_1y=_return(row.get("getiri1y")),
+        )
+    if len(found) < MIN_FUNDS:
+        raise ValueError(f"only {len(found)} funds")
+    return [found[code] for code in sorted(found)]
+
+
+def _return(value: Any) -> float | None:
+    percent = _number(value)
+    return percent / 100 if percent is not None and percent > _SPLIT_PERCENT else None
+
+
+class TefasFundList:
+    def __init__(
+        self, client: httpx.AsyncClient, *, attempts: int = 3, backoff_seconds: float = 0.5
+    ) -> None:
+        self._client = client
+        self._attempts = attempts
+        self._backoff = backoff_seconds
+
+    async def fetch(self) -> list[FundListing]:
+        response = await fetch_document(
+            self._client,
+            FUND_LIST_URL,
+            provider="tefas",
+            attempts=self._attempts,
+            backoff_seconds=self._backoff,
+        )
+        try:
+            return parse_fund_list(response.content.decode("utf-8", "replace"))
+        except ValueError as exc:
+            log.warning("tefas_list_unreadable", error=str(exc))
+            raise ProviderUnavailableError(
+                "TEFAS sent an unreadable page", details={"provider": "tefas"}
+            ) from None
 
 
 class TefasFundPages:

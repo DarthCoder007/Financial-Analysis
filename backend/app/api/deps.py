@@ -15,6 +15,7 @@ from app.core.errors import UnauthorizedError
 from app.core.rate_limit import client_of, enforce
 from app.db.models import UserRow
 from app.digest.service import DigestService
+from app.directory.service import DirectoryService
 from app.domain.owners import user_owner
 from app.domain.symbols import Symbol, parse_symbol
 from app.news.repository import NewsRepository
@@ -29,6 +30,7 @@ from app.services.fund_service import FundBenchmarkService, FundProfileService
 from app.services.fundamentals_service import FundamentalsService
 from app.services.indicator_service import IndicatorService
 from app.services.price_service import PriceService
+from app.services.rates_service import RatesService
 from app.watchlist import WatchlistService
 
 
@@ -132,6 +134,16 @@ def get_auth_service(request: Request) -> AuthService:
     return service
 
 
+def get_directory_service(request: Request) -> DirectoryService:
+    service: DirectoryService = request.app.state.directory_service
+    return service
+
+
+def get_rates_service(request: Request) -> RatesService:
+    service: RatesService = request.app.state.rates_service
+    return service
+
+
 def get_search_service(request: Request) -> AssetSearchService:
     service: AssetSearchService = request.app.state.search_service
     return service
@@ -232,4 +244,6 @@ AlertServiceDep = Annotated[AlertService, Depends(get_alert_service)]
 PriceAlertServiceDep = Annotated[PriceAlertService, Depends(get_price_alert_service)]
 DigestServiceDep = Annotated[DigestService, Depends(get_digest_service)]
 BackupServiceDep = Annotated[BackupService, Depends(get_backup_service)]
+DirectoryServiceDep = Annotated[DirectoryService, Depends(get_directory_service)]
+RatesServiceDep = Annotated[RatesService, Depends(get_rates_service)]
 SearchServiceDep = Annotated[AssetSearchService, Depends(get_search_service)]
