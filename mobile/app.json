@@ -73,7 +73,7 @@
     },
     "backgroundColor": "#0F1115",
     "extra": {
-      "defaultApiUrl": "http://192.168.1.103:8000",
+      "defaultApiUrl": "https://api.shevodesign.com",
       "router": {
         "asyncRoutes": {
           "web": true

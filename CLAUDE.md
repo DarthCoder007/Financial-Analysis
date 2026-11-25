@@ -900,7 +900,7 @@ API adresi: cihazda kayıtlı adres (`src/api/server.ts`, Sunucu Bağlantısı e
 (`src/api/baseUrl.ts` saf kural, `config.ts` bağlama): `EXPO_PUBLIC_API_URL` varsa o; yoksa web'de `<sayfa host'u>:8000`,
 telefonda Metro'nun LAN IP'si (`hostUri`) `:8000`, bağımsız APK'da `app.json` → `extra.defaultApiUrl`. R8 kapalıdır
 (`enableMinifyInReleaseBuilds: false`): açıkken WorkManager açılışta çöker (ADR 0006). İçe aktarma anında çalışan kod hata
-fırlatmaz; native çağrılar `useEffect` içinde yapılır. Düz HTTP (`usesCleartextTraffic`) yalnızca LAN içindir; genel yayından önce HTTPS'e geçilir ve kapatılır. Telefonda env değeri `localhost`/`127.0.0.1` ise
+fırlatmaz; native çağrılar `useEffect` içinde yapılır. Varsayılan `https://api.shevodesign.com`'dur; düz HTTP (`usesCleartextTraffic`) yalnızca elle girilen LAN adresleri içindir, genel yayından önce kapatılır. Telefonda env değeri `localhost`/`127.0.0.1` ise
 host otomatik olarak LAN IP'siyle değiştirilir. `--tunnel` modunda LAN IP'si yoktur: env değeri zorunludur. Telefondan erişim için backend `--host 0.0.0.0` ile çalışır; web için `CORS_ORIGINS` `http://localhost:8081` içerir.
 
 ---
@@ -983,7 +983,7 @@ Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0017) altın
 - **Veri & analiz:** Twelve Data (ABD anlık), yfinance (BIST/yedek), İş Yatırım (F/K, PD/DD), TCMB kuru + tek bakiye, TEFAS künye ve
   Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v5.1`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği
   (backtest'te v2'den iyi değildir, bağlamdır — ADR 0011); haber skoru olay başına bir gözlem sayar (ADR 0015, ölçülmedi).
-- **Grafik okuma (ADR 0016):** haftalık/günlük uyum, RSI/MACD uyumsuzluğu, Bollinger sıkışması, seviye davranışı; `analysis.v4`,
+- **Grafik okuma (ADR 0016):** haftalık/günlük uyum, RSI/MACD uyumsuzluğu, Bollinger sıkışması, seviye davranışı; `analysis.v5`,
   `radar.v3`, grafik yapısı guard'ı, mobilde rozet + "Skorlar / teknik detay". v5.1 (`bear_volatile` ×0,75 kaldırıldı,
   `counter_trend_bounce` ×0,5 kaldı) v4'ten iyi değildir (test log-loss kısa vade 1,08900 → 1,08898, orta vade 1,07597 → 1,07598).
   Hisse kıyası ve makro bölümü kapanış tarihlerini yazar.
@@ -997,10 +997,12 @@ Güncelleme: 2026-11-25. Kararların gerekçesi `docs/adr/` (0001–0017) altın
   01:15; ilk sonuçlar 2026-11-27 kapanışından sonra); portföy işlem günlüğü (alış, satış, gerçekleşen kâr/zarar, temettü); günlüğü de
   kapsayan JSON yedek (ADR 0012–0014).
 - **Yedek & güvenlik:** `backups/dev.before-0008.db` ve `dev.before-0010.db` yerelde (git ve EAS dışında). `.env` ve `*.db` izlenmez; Git geçmişi temiz.
-- **Ağ & mobil:** backend `192.168.1.101:8000` (DHCP, değişebilir; APK varsayılanı `.103`, uygulamada Sunucu Bağlantısı'ndan değişir).
+- **Canlı sunucu (2026-11-25):** `https://api.shevodesign.com` (Ubuntu 24.04 VDS, Caddy + Let's Encrypt, `systemd` `esvex`, tek worker,
+  gece 03:30 yedek, ufw 22/80/443). Ayarlar `/etc/esvex/esvex.env`. Veritabanı sıfırdan başladı, `dev.db` taşınmadı. Kod `git bundle`
+  ile kondu: `update.sh` için GitHub'a salt okunur deploy key eklenmeli. Yerel backend de açıksa LLM bütçesi iki ayrı sayaçtır.
+- **Ağ & mobil:** APK varsayılanı `https://api.shevodesign.com`; telefonda kayıtlı adres varsa o geçerlidir (Sunucu Bağlantısı'ndan değişir).
   Telefondaki APK (`b195cbd`) `1G`, Sinyal Karnesi, İşlem Günlüğü, haber derinliği ve grafik rozetini içermez.
-- **Sıradaki 1 — 7/24 Türkiye VDS + alan adı + Caddy HTTPS:** `deploy/` depoda (gerçek sunucuda henüz denenmedi); EAS `.apk` derlemesi
-  HTTPS adresi netleşene kadar bilinçli olarak başlatılmadı. Ubuntu 24.04, backend `systemd` servisi (tek worker), otomatik SSL, günlük SQLite yedeği.
-- **Sıradaki 2 — final APK:** sabit HTTPS adresi varsayılan olacak, sonra `eas build -p android --profile preview`; fiziksel telefonda test.
+- **Sıradaki 1 — sunucu tamamlama:** deploy key + `update.sh` denemesi, (istenirse) `dev.db` taşıma, yedeklerin sunucu dışına kopyalanması.
+- **Sıradaki 2 — final APK:** `eas build -p android --profile preview` çıktısının fiziksel telefonda testi.
 - **Sıradaki 3 — genel yayın öncesi:** kullanıcı girişi (Auth), lisanslı piyasa verisi.
 - **Küçük borçlar:** `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.

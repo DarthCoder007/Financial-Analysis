@@ -1,6 +1,6 @@
 # Esvex sunucu kurulumu (Ubuntu 24.04)
 
-> Betikler henüz gerçek bir Ubuntu sunucuda denenmedi.
+> İlk gerçek kurulum: 2026-11-25, Ubuntu 24.04.3, `api.shevodesign.com`. Henüz denenmedi: `update.sh`, veri taşıma, yedekten dönüş.
 
 Gerekenler: root erişimli VDS, alan adı (A kaydı sunucunun IPv4 adresine bakmalı; AAAA yalnızca IPv6 çalışıyorsa).
 
@@ -8,7 +8,8 @@ Gerekenler: root erişimli VDS, alan adı (A kaydı sunucunun IPv4 adresine bakm
 1. Bilgisayardan: `scp deploy/setup.sh root@SUNUCU:/root/`
 2. Sunucuda: `bash /root/setup.sh api.ornek.com`
    İlk çalıştırma bir anahtar yazıp durur. Anahtarı GitHub'da depo > Settings > Deploy keys altına **salt okunur** ekleyin,
-   aynı komutu yeniden çalıştırın.
+   aynı komutu yeniden çalıştırın. (Anahtar eklenmeden kod `git bundle` ile SSH üzerinden `/opt/esvex`'e konabilir; `setup.sh`
+   devam eder, `update.sh` için anahtar yine gerekir.)
 3. API anahtarları: `nano /etc/esvex/esvex.env`, sonra `systemctl restart esvex`.
 
 ## Mevcut verinin taşınması
