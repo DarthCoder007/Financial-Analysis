@@ -15,7 +15,7 @@
       "package": "com.shevodesign.esvex",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#0F1115",
+        "backgroundColor": "#0A0F18",
         "foregroundImage": "./assets/adaptive-icon.png",
         "monochromeImage": "./assets/monochrome-icon.png"
       },
@@ -39,11 +39,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0F1115",
+          "backgroundColor": "#0A0F18",
           "image": "./assets/splash-icon.png",
           "imageWidth": 192,
           "dark": {
-            "backgroundColor": "#0F1115",
+            "backgroundColor": "#0A0F18",
             "image": "./assets/splash-icon.png"
           }
         }

@@ -11,7 +11,7 @@ import { checkPassword, looksLikeEmail, PASSWORD_MAX } from '@/lib/password';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
-import logo from '../../assets/icon.png';
+import logo from '../../assets/splash-icon.png';
 import { PasswordField, TextField } from './Field';
 import { PasswordRules } from './PasswordRules';
 import { FormScreen } from './Screen';
@@ -65,9 +65,7 @@ export function AuthPortal({ onClose }: { onClose?: () => void }) {
         contentContainerStyle={[styles.body, { paddingBottom: space.xxl + insets.bottom }]}>
         <View style={styles.column}>
           <View style={styles.brand}>
-            <View style={styles.logo}>
-              <Image source={logo} style={styles.logoImage} accessibilityLabel={tx('Esvex logosu', 'Esvex logo')} />
-            </View>
+            <Image source={logo} style={styles.logo} accessibilityLabel={tx('Esvex logosu', 'Esvex logo')} />
             <AppText variant="largeTitle" accessibilityRole="header">
               Esvex
             </AppText>
@@ -170,9 +168,8 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, paddingHorizontal: space.lg, paddingTop: space.xxl },
   column: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: space.xl },
   brand: { alignItems: 'center', gap: space.sm },
-  // The picture is a round mark on a dark square: only the mark is shown, so that it fits every theme.
-  logo: { width: 88, height: 88, borderRadius: 44, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  logoImage: { width: 108, height: 108 },
+  // The logo has its own metal frame and transparent corners: shown whole, with no clipping or extra border.
+  logo: { width: 96, height: 96 },
   centered: { textAlign: 'center' },
   card: { gap: space.lg, padding: space.lg },
   or: { flexDirection: 'row', alignItems: 'center', gap: space.md },
