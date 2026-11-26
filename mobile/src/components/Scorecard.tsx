@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -145,8 +146,65 @@ export function Scorecard() {
   );
 }
 
+const SHORT_HORIZONS = [
+  { sessions: 5, label: 'Haftalık', span: '5 işlem günü' },
+  { sessions: 10, label: '2 haftalık', span: '10 işlem günü' },
+] as const;
+
+/**
+ * "Sinyal Doğruluk Karnesi": the compact form of the scorecard for the home screen. Closed, one line with both horizons;
+ * open, one row per horizon and a link to the full scorecard on the radar tab. It reuses the radar's own request.
+ */
+export function SignalScorecard() {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const { data } = useRadarPerformance();
+  if (!data) return null;
+  const rows = SHORT_HORIZONS.map((h) => ({ ...h, stats: data.horizons.find((x) => x.sessions === h.sessions)?.overall }));
+  const line = rows.map((r) => `${r.label} ${r.stats?.sufficient ? share(r.stats.hit_rate) : '—'}`).join(' · ');
+  return (
+    <View style={[styles.compact, { backgroundColor: t.surface, borderColor: t.border, borderRadius: t.cardRadius }]}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Sinyal Doğruluk Karnesi. İsabet: ${line.replace(/—/g, 'yetersiz veri')}`}
+        style={({ pressed }) => [styles.header, pressed && { opacity: 0.6 }]}>
+        <Icon name="check" size={16} color={t.accent} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="callout" style={{ fontWeight: '600' }} numberOfLines={1}>
+            Sinyal Doğruluk Karnesi
+          </AppText>
+          <AppText variant="caption" tone="muted" numeric numberOfLines={1}>
+            {`İsabet · ${line}`}
+          </AppText>
+        </View>
+        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+          <Icon name="chevronDown" size={18} color={t.textMuted} />
+        </View>
+      </Pressable>
+      {open ? (
+        <View style={{ gap: space.xs, paddingBottom: space.sm }}>
+          {rows.map((r) => (r.stats ? <StatRow key={r.sessions} label={`${r.label} · ${r.span}`} stats={r.stats} /> : null))}
+          <AppText variant="caption" tone="muted">
+            {`Radar sinyallerinden kaçında fiyatın, süre sonunda sinyal yönünde kapandığı. Oran en az ${data.min_samples} sonuçta gösterilir; geçmiş sonuçlar geleceği göstermez.`}
+          </AppText>
+          <Pressable onPress={() => router.navigate('/radar')} accessibilityRole="link" style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
+            <AppText variant="footnote" color={t.accent} style={{ fontWeight: '600' }}>
+              Ayrıntılı karne Radar’da
+            </AppText>
+            <Icon name="chevronRight" size={14} color={t.accent} />
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingVertical: space.md, overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
+  compact: { borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingVertical: space.xs, overflow: 'hidden' },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, alignSelf: 'flex-start' },
 });

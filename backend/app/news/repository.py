@@ -42,6 +42,7 @@ class SaveStats:
 @dataclass(frozen=True, slots=True)
 class NewsQuery:
     symbol: str | None = None
+    symbols: tuple[str, ...] | None = None  # any of these; empty matches nothing
     region: str | None = None
     kinds: tuple[str, ...] = ()
     since: datetime | None = None
@@ -149,7 +150,16 @@ class NewsRepository:
         return found
 
     async def query(self, q: NewsQuery) -> tuple[list[NewsItemRow], str | None]:
+        if q.symbols is not None and not q.symbols:
+            return [], None
         stmt = select(NewsItemRow)
+        if q.symbols:
+            stmt = stmt.where(
+                exists().where(
+                    NewsItemSymbolRow.news_id == NewsItemRow.id,
+                    NewsItemSymbolRow.symbol.in_(q.symbols),
+                )
+            )
         if q.symbol:
             stmt = stmt.where(
                 exists().where(

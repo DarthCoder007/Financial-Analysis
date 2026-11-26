@@ -2,12 +2,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query
 
-from app.api.deps import OwnerKey, PortfolioServiceDep, SymbolDep, TransactionServiceDep
+from app.api.deps import (
+    OwnerKey,
+    PerformanceServiceDep,
+    PortfolioServiceDep,
+    SymbolDep,
+    TransactionServiceDep,
+)
 from app.api.v1.responses import DATA_ERRORS
 from app.domain.symbols import parse_symbol
 from app.schemas.portfolio import (
     AlertsSeen,
     Portfolio,
+    PortfolioPerformance,
     PositionInput,
     TransactionInput,
     TransactionLog,
@@ -23,6 +30,16 @@ router = APIRouter(prefix="/portfolio", tags=["portfolio"])
     responses=DATA_ERRORS,
 )
 async def get_portfolio(owner: OwnerKey, service: PortfolioServiceDep) -> Portfolio:
+    return await service.get(owner)
+
+
+@router.get(
+    "/performance",
+    response_model=PortfolioPerformance,
+    summary="Profit/loss of the open positions over a day, a week, a month and in total",
+    responses=DATA_ERRORS,
+)
+async def get_performance(owner: OwnerKey, service: PerformanceServiceDep) -> PortfolioPerformance:
     return await service.get(owner)
 
 

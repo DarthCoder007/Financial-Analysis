@@ -1,17 +1,19 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
-import type { FxRate, Portfolio, PortfolioPosition, PortfolioTotal } from '@/api/client';
-import { usePortfolio, useTransactions } from '@/api/hooks';
+import type { FxRate, PerformanceBook, PnlPeriod, Portfolio, PortfolioPosition, PortfolioTotal } from '@/api/client';
+import { usePortfolio, usePortfolioPerformance, useTransactions } from '@/api/hooks';
 import { amount, calendarDay, codeOf, displayName, nf, pct, quantity, signedAmount, unitCost } from '@/lib/format';
 import { directionColors, RADAR_ICON, RADAR_WORD, signDirection } from '@/lib/labels';
+import { bookFor } from '@/lib/pnl';
 import { type BalanceCurrency, useSettings, useTheme } from '@/theme/settings';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 
 import { DaisyBouquet } from './Botanical';
 import { DisclaimerLine } from './Screen';
 import { PortfolioSkeleton } from './Skeleton';
-import { AppText, Badge, Notice, PrimaryButton, QueryNotice, Segmented } from './ui';
+import { AppText, Badge, Card, Notice, PrimaryButton, QueryNotice, Segmented } from './ui';
 
 const addPosition = () => router.push('/position');
 
@@ -90,13 +92,65 @@ function Gain({ total, small }: { total: PortfolioTotal; small?: boolean }) {
   );
 }
 
-function MainTotal({ total }: { total: PortfolioTotal }) {
+const PERIODS: { value: PnlPeriod; label: string }[] = [
+  { value: 'day', label: 'Günlük' },
+  { value: 'week', label: 'Haftalık' },
+  { value: 'month', label: 'Aylık' },
+  { value: 'total', label: 'Toplam' },
+];
+const PERIOD_SPAN: Record<PnlPeriod, string> = {
+  day: 'Son kapanışın bir önceki kapanışa göre farkı',
+  week: 'Son 7 günde',
+  month: 'Son 30 günde',
+  total: 'Ortalama maliyete göre',
+};
+
+/** What the period line covers, in words; numbers only from the server. */
+function periodNote(period: PnlPeriod, book: PerformanceBook | undefined): string {
+  const p = book?.periods.find((x) => x.period === period);
+  if (period === 'total' || !p) return PERIOD_SPAN[period];
+  if (!p.positions) return 'Bu dönem için fiyat geçmişi yok.';
+  const since = p.since && period !== 'day' ? ` (${calendarDay(p.since)} kapanışından beri)` : '';
+  const entered = p.entered ? ` · ${p.entered} varlık dönem içinde alındı; alış fiyatından itibaren sayılır` : '';
+  return `${PERIOD_SPAN[period]}${since}; alım, satım ve temettüler ayrıştırıldı${entered}.`;
+}
+
+/** Value now and the profit/loss of the chosen period. "Toplam" is the same number as the rows below. */
+function MainTotal({ total, book }: { total: PortfolioTotal; book?: PerformanceBook }) {
+  const t = useTheme();
+  const [period, setPeriod] = useState<PnlPeriod>('day');
+  const shown = period === 'total' || !book ? total : book.periods.find((p) => p.period === period);
+  const pnl = shown?.pnl ?? null;
+  const ratio = shown?.pnl_ratio ?? null;
+  const [, color, soft] = directionColors(t, signDirection(pnl));
+  const label = book ? (PERIODS.find((p) => p.value === period)?.label ?? '') : 'Toplam';
   return (
-    <View style={{ gap: 2 }}>
+    <View style={{ gap: space.sm }}>
       <AppText variant="price" numeric numberOfLines={1} adjustsFontSizeToFit>
         {amount(total.value, total.currency)}
       </AppText>
-      <Gain total={total} />
+      {book ? <Segmented label="Kâr zarar dönemi" options={PERIODS} value={period} onChange={setPeriod} fill /> : null}
+      <View
+        accessible
+        accessibilityLabel={`${label} net kâr zarar ${signedAmount(pnl, total.currency)}, ${pct(ratio)}`}
+        style={[styles.gain, { backgroundColor: soft }]}>
+        <AppText variant="caption" tone="secondary">
+          {`${label} net kâr/zarar`}
+        </AppText>
+        <View style={styles.partValues}>
+          <AppText variant="title" numeric color={color}>
+            {signedAmount(pnl, total.currency)}
+          </AppText>
+          <AppText variant="callout" numeric color={color} style={{ fontWeight: '600' }}>
+            {pct(ratio)}
+          </AppText>
+        </View>
+      </View>
+      {book ? (
+        <AppText variant="caption" tone="muted">
+          {periodNote(period, book)}
+        </AppText>
+      ) : null}
     </View>
   );
 }
@@ -135,6 +189,7 @@ function RateNote({ fx, unconverted }: { fx: FxRate; unconverted: number }) {
 
 function Totals({ data }: { data: Portfolio }) {
   const { balance, setBalance } = useSettings();
+  const { data: perf } = usePortfolioPerformance();
   const { totals, fx } = data;
   const combined = data.combined.find((c) => c.currency === balance);
   // One currency, shown in that currency: nothing is converted.
@@ -151,7 +206,7 @@ function Totals({ data }: { data: Portfolio }) {
       </View>
       {combined && fx ? (
         <>
-          <MainTotal total={combined} />
+          <MainTotal total={combined} book={bookFor(perf, combined.currency)} />
           {converted ? (
             <>
               {totals.map((total) => (
@@ -163,7 +218,7 @@ function Totals({ data }: { data: Portfolio }) {
         </>
       ) : (
         <>
-          <MainTotal total={first} />
+          <MainTotal total={first} book={bookFor(perf, first.currency)} />
           {others.map((total) => (
             <PartTotal key={total.currency} total={total} />
           ))}
@@ -181,7 +236,9 @@ function Totals({ data }: { data: Portfolio }) {
 function Summary({ data }: { data: Portfolio }) {
   return (
     <View style={{ gap: space.md, paddingTop: space.sm, paddingBottom: space.md }}>
-      <Totals data={data} />
+      <Card style={{ gap: space.md }}>
+        <Totals data={data} />
+      </Card>
       <DisclaimerLine text={data.disclaimer} />
       {data.unpriced ? (
         <Notice
@@ -290,6 +347,7 @@ const styles = StyleSheet.create({
   row: { borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 76, paddingVertical: space.lg, gap: space.sm, justifyContent: 'center' },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  gain: { borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm, gap: 2 },
   totalHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
   closed: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth },
   part: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.md },

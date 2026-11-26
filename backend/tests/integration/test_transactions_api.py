@@ -218,3 +218,19 @@ def test_newest_date_first(client: TestClient) -> None:
 def test_device_id_is_required(client: TestClient) -> None:
     assert client.get(LOG).status_code == 422
     assert client.delete(f"{LOG}/1").status_code == 422
+
+
+def test_performance_periods(client: TestClient) -> None:
+    empty = client.get(f"{URL}/performance", headers=DEV).json()
+    assert (empty["books"], empty["unpriced"]) == ([], 0)
+    assert empty["disclaimer"] == get_disclaimer()
+
+    buy(client, 10, 80, executed_on="2026-11-02")  # every close is 100
+    body = client.get(f"{URL}/performance", headers=DEV).json()
+    try_book = next(b for b in body["books"] if b["currency"] == "TRY")
+    by = {p["period"]: p for p in try_book["periods"]}
+    assert (by["total"]["value"], by["total"]["pnl"]) == (1000, 200)
+    assert by["total"]["pnl_ratio"] == pytest.approx(0.25)
+    assert (by["day"]["pnl"], by["week"]["pnl"]) == (0, 0)  # flat prices, bought earlier
+    assert (by["month"]["base"], by["month"]["pnl"], by["month"]["entered"]) == (800, 200, 1)
+    assert client.get(f"{URL}/performance", headers=OTHER).json()["books"] == []

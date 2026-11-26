@@ -175,3 +175,48 @@ class TransactionLog(StrictModel):
     count: int = Field(ge=0, description="Entries in the log; `transactions` is cut at `limit`.")
     totals: list[TransactionTotal] = Field(description="Per currency, over the whole log.")
     disclaimer: str = Field(min_length=1)
+
+
+class PnlPeriod(StrEnum):
+    DAY = "day"
+    WEEK = "week"
+    MONTH = "month"
+    TOTAL = "total"
+
+
+class PeriodPnl(StrictModel):
+    """Profit/loss of the open positions over one period, computed from prices and the log only."""
+
+    period: PnlPeriod
+    since: dt.date | None = Field(
+        description="Close used as the start (previous close, 7 or 30 days back); null for total."
+    )
+    value: float = Field(description="Value now.")
+    base: float = Field(
+        description="Value at `since` plus buys in the period (total: cost); the ratio's base."
+    )
+    pnl: float = Field(
+        description="value - value at `since` - buys + sells + dividends in the period."
+    )
+    pnl_ratio: float | None = Field(description="pnl / base; null when the base is 0.")
+    positions: int = Field(ge=0, description="Positions measured.")
+    entered: int = Field(
+        ge=0, description="Positions bought during the period (measured from their entry)."
+    )
+
+
+class PerformanceBook(StrictModel):
+    currency: str
+    converted: bool = Field(description="True when other currencies were converted at `fx`.")
+    periods: list[PeriodPnl] = Field(min_length=4, max_length=4)
+
+
+class PortfolioPerformance(StrictModel):
+    books: list[PerformanceBook] = Field(
+        description="TRY and USD at `fx` (no currency gains); one book per currency without a rate."
+    )
+    fx: FxRate | None
+    unpriced: int = Field(ge=0, description="Positions without a daily close, left out.")
+    unconverted: int = Field(ge=0, description="Positions in other currencies, left out.")
+    as_of: datetime
+    disclaimer: str = Field(min_length=1)

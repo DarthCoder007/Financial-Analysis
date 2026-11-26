@@ -101,6 +101,7 @@ export function useInvalidateWatchlist() {
 }
 
 const PORTFOLIO_KEY = ['get', '/api/v1/portfolio'] as const;
+const PERFORMANCE_KEY = ['get', '/api/v1/portfolio/performance'] as const;
 const RADAR_KEY = ['get', '/api/v1/radar'] as const;
 const PORTFOLIO_WRITES = { id: 'portfolio' };
 
@@ -114,6 +115,17 @@ export function usePortfolio() {
   );
 }
 
+/** Profit/loss of the open positions over a day, a week, a month and in total (daily closes). */
+export function usePortfolioPerformance(enabled = true) {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/portfolio/performance',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' } } },
+    { enabled: enabled && !!deviceId, staleTime: 5 * 60_000, refetchInterval: 10 * 60_000, refetchOnWindowFocus: true },
+  );
+}
+
 function useStorePortfolio() {
   const qc = useQueryClient();
   return async (data: Portfolio) => {
@@ -121,6 +133,8 @@ function useStorePortfolio() {
     qc.setQueriesData({ queryKey: PORTFOLIO_KEY }, data);
     void qc.invalidateQueries({ queryKey: RADAR_KEY }); // "in your portfolio" marks and the banner
     void qc.invalidateQueries({ queryKey: TRANSACTIONS_KEY }); // an edit decides what can be undone
+    void qc.invalidateQueries({ queryKey: PERFORMANCE_KEY });
+    void qc.invalidateQueries({ queryKey: ['news-feed'] }); // the "Portföyüm" filter
   };
 }
 
@@ -200,6 +214,7 @@ function useStoreTransactions() {
       predicate: (q) => (q.state.data as TransactionLog | undefined)?.symbol === null, // the log of all assets
     });
     void qc.invalidateQueries({ queryKey: RADAR_KEY });
+    void qc.invalidateQueries({ queryKey: PERFORMANCE_KEY });
     await qc.invalidateQueries({ queryKey: PORTFOLIO_KEY });
   };
 }
@@ -321,7 +336,7 @@ export function useRestoreBackup() {
   const qc = useQueryClient();
   const m = $api.useMutation('post', '/api/v1/backup/restore', {
     onSuccess: () =>
-      Promise.all([WATCHLIST_KEY, PORTFOLIO_KEY, TRANSACTIONS_KEY, RADAR_KEY].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+      Promise.all([WATCHLIST_KEY, PORTFOLIO_KEY, PERFORMANCE_KEY, TRANSACTIONS_KEY, RADAR_KEY].map((queryKey) => qc.invalidateQueries({ queryKey }))),
   });
   return {
     ...m,
@@ -452,21 +467,18 @@ export function useAnalysis(symbol: string, enabled: boolean) {
 
 export type NewsKind = 'all' | 'news' | 'kap_disclosure';
 
-export function useNewsFeed(kind: NewsKind) {
+/** Market news, or with `mine` only the news and disclosures of the open positions. */
+export function useNewsFeed(kind: NewsKind, mine = false) {
+  const deviceId = useDeviceId();
   return useInfiniteQuery({
-    queryKey: ['news-feed', kind],
+    queryKey: ['news-feed', kind, mine ? deviceId : null],
     initialPageParam: null as string | null,
+    enabled: !mine || !!deviceId,
     queryFn: async ({ pageParam, signal }) => {
-      const { data, error } = await fetchClient.GET('/api/v1/news/feed', {
-        params: {
-          query: {
-            limit: 30,
-            cursor: pageParam,
-            kind: kind === 'all' ? undefined : [kind],
-          },
-        },
-        signal,
-      });
+      const query = { limit: 30, cursor: pageParam, kind: kind === 'all' ? undefined : [kind] };
+      const { data, error } = mine
+        ? await fetchClient.GET('/api/v1/news/portfolio', { params: { query, header: { 'X-Device-Id': deviceId ?? '' } }, signal })
+        : await fetchClient.GET('/api/v1/news/feed', { params: { query }, signal });
       if (error || !data) throw error ?? new Error('empty response');
       return data;
     },

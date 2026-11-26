@@ -50,6 +50,7 @@ from app.news.kap_detail import KapDetailService
 from app.news.repository import NewsRepository
 from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
+from app.portfolio.performance import PerformanceService
 from app.portfolio.repository import PortfolioRepository
 from app.portfolio.service import PortfolioService
 from app.portfolio.transactions import TransactionRepository, TransactionService
@@ -297,23 +298,28 @@ def create_app(
         clock=clock,
     )
     audit_service = AuditService(AuditRepository(sessionmaker), prices=price_service, clock=clock)
+    fx_service = FxService(tcmb, ttl_seconds=settings.fx_cache_ttl_seconds, clock=clock)
     portfolio_service = PortfolioService(
         portfolio_repo,
         prices=price_service,
         radar=radar_service,
         news=news_service,
         news_repo=news_repo,
-        fx=FxService(tcmb, ttl_seconds=settings.fx_cache_ttl_seconds, clock=clock),
+        fx=fx_service,
         max_items=settings.portfolio_max_items,
         clock=clock,
     )
     ledger_lock = asyncio.Lock()
+    ledger_repo = TransactionRepository(sessionmaker)
     transaction_service = TransactionService(
-        TransactionRepository(sessionmaker),
+        ledger_repo,
         portfolio=portfolio_service,
         max_positions=settings.portfolio_max_items,
         clock=clock,
         lock=ledger_lock,
+    )
+    performance_service = PerformanceService(
+        portfolio_repo, ledger_repo, prices=price_service, fx=fx_service, clock=clock
     )
     auth_service = AuthService(
         AuthRepository(sessionmaker),
@@ -408,6 +414,7 @@ def create_app(
     app.state.watchlist_refresher = watchlist_refresher
     app.state.portfolio_service = portfolio_service
     app.state.transaction_service = transaction_service
+    app.state.performance_service = performance_service
     app.state.radar_scanner = radar_scanner
     app.state.radar_service = radar_service
     app.state.audit_service = audit_service

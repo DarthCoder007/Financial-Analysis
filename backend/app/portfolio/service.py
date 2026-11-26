@@ -56,6 +56,11 @@ class PortfolioService:
         self._max_items = max_items
         self._clock = clock
 
+    async def symbols(self, device_id: str) -> tuple[str, ...]:
+        """Canonical symbols of the open positions, sorted."""
+        rows = await self._repo.list_positions(device_id)
+        return tuple(sorted({r.symbol for r in rows}))
+
     async def get(self, device_id: str) -> Portfolio:
         rows = await self._repo.list_positions(device_id)
         symbols = [r.symbol for r in rows]

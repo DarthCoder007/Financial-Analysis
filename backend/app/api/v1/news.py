@@ -6,6 +6,7 @@ from app.api.deps import (
     BreakingServiceDep,
     NewsServiceDep,
     OwnerKey,
+    PortfolioServiceDep,
     SymbolDep,
     WatchlistSummaryServiceDep,
 )
@@ -60,6 +61,26 @@ async def news_feed(
 ) -> NewsPage:
     kinds = tuple(k.value for k in kind or ())
     return await service.feed(market=market, kinds=kinds, limit=limit, cursor=cursor, since=since)
+
+
+@router.get(
+    "/news/portfolio",
+    response_model=NewsPage,
+    summary="News and disclosures of the owner's open positions (newest first)",
+    responses=DATA_ERRORS,
+)
+async def portfolio_news(
+    owner: OwnerKey,
+    service: NewsServiceDep,
+    portfolio: PortfolioServiceDep,
+    kind: Annotated[list[NewsKindFilter] | None, Query()] = None,
+    limit: Limit = 30,
+    cursor: Cursor = None,
+    since: Since = None,
+) -> NewsPage:
+    kinds = tuple(k.value for k in kind or ())
+    symbols = await portfolio.symbols(owner)
+    return await service.symbols_feed(symbols, kinds=kinds, limit=limit, cursor=cursor, since=since)
 
 
 @router.get(

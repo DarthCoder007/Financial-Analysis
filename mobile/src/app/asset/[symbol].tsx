@@ -172,14 +172,7 @@ function AnalysisBody({
           ))}
         </View>
         <NearTermRow series={intraday} />
-        <InvalidationBox report={report} />
       </View>
-      <AppText variant="body">{report.summary}</AppText>
-      {report.mode === 'fallback' ? (
-        <AppText variant="caption" tone="muted">
-          Şablon metin ({FALLBACK_REASON[report.fallback_reason ?? ''] ?? 'yedek mod'}); sayılar aynı.
-        </AppText>
-      ) : null}
 
       <View>
         <Collapsible title="Senaryolar" hint="Üç senaryonun gerekçeleri" open={open === 'scenarios'} onToggle={() => toggle('scenarios')}>
@@ -366,6 +359,68 @@ function PositionCard({ position }: { position: PortfolioPosition }) {
   );
 }
 
+/** The model's plain-language summary, under the chart and its invalidation level; the numbers in it come from code. */
+function AiSummaryBox({ report }: { report: AnalysisReport }) {
+  const t = useTheme();
+  const note =
+    report.mode === 'fallback'
+      ? `Şablon metin (${FALLBACK_REASON[report.fallback_reason ?? ''] ?? 'yedek mod'}); sayılar aynı.`
+      : 'Yapay zeka tarafından yazıldı; sayılar koddan hesaplanır. Yatırım tavsiyesi değildir.';
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Esvex AI Özeti. ${report.summary} ${note}`}
+      style={[styles.aiBox, { borderColor: t.accent, backgroundColor: t.accentSoft, borderRadius: t.cardRadius }]}>
+      <View style={styles.aiTitle}>
+        <Icon name="sparkle" size={16} color={t.accent} />
+        <AppText variant="headline">Esvex AI Özeti</AppText>
+      </View>
+      <AppText variant="body">{report.summary}</AppText>
+      <AppText variant="caption" tone="muted">
+        {note}
+      </AppText>
+    </View>
+  );
+}
+
+const TICK_WIDTH = 44;
+const TICK_GAP = 60;
+
+/** Hour marks under a one-day chart (10:00, 13:00 …), at bars that start an hour, spaced so that they never touch. */
+function IntradayAxis({ bars }: { bars: readonly { t: string }[] }) {
+  const [width, setWidth] = useState(0);
+  const ticks: { x: number; label: string }[] = [];
+  if (width > 0 && bars.length > 1) {
+    const slot = width / bars.length;
+    for (let i = 0; i < bars.length; i++) {
+      const time = sessionTime(bars[i]!.t);
+      if (!time.endsWith(':00')) continue; // only a bar that starts the hour is labelled: no "17:00" on a 17:30 open
+      // left edge of the label, kept inside the chart; spacing is measured on what is drawn
+      const x = Math.max(0, Math.min(width - TICK_WIDTH, (i + 0.5) * slot - TICK_WIDTH / 2));
+      const last = ticks.at(-1);
+      if (last && x - last.x < TICK_GAP) continue;
+      ticks.push({ x, label: time });
+    }
+  }
+  return (
+    <View
+      style={styles.ticks}
+      onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
+      accessibilityLabel={ticks.length ? `Saatler ${ticks.map((k) => k.label).join(', ')}` : undefined}>
+      {ticks.map((k) => (
+        <AppText
+          key={k.label}
+          variant="caption"
+          tone="muted"
+          numeric
+          style={[styles.tick, { left: k.x }]}>
+          {k.label}
+        </AppText>
+      ))}
+    </View>
+  );
+}
+
 function NoIntraday() {
   return (
     <AppText variant="footnote" tone="muted">
@@ -506,8 +561,7 @@ export default function AssetScreen() {
   const rangeLabel = RANGES.find((r) => r.value === shownRange)?.label ?? '';
   const hasVolume = view.bars.some((b) => b.v !== null && b.v > 0);
   const barTime = (t: string) =>
-    shownRange === '1d' ? sessionTime(t)
-    : shownInterval === '1h' ? sessionDayTime(t)
+    shownRange === '1d' || shownInterval === '1h' ? sessionDayTime(t)
     : `${shortDate(t)}${shownInterval === '1wk' ? ' haftası' : ''}`;
   const currency = prices.data?.currency ?? null;
   const name = displayName(prices.data?.name ?? entry?.name, code);
@@ -687,9 +741,10 @@ export default function AssetScreen() {
             />
           ) : null}
           <View>
+            {shownRange === '1d' && view.bars.length ? <IntradayAxis bars={view.bars} /> : null}
             <View style={styles.axis}>
               <AppText variant="caption" tone="muted" numeric>
-                {axisLabel(view.bars[0])}
+                {shownRange === '1d' ? '' : axisLabel(view.bars[0])}
               </AppText>
               {view.zoomed ? (
                 <Pressable onPress={view.reset} accessibilityRole="button" accessibilityLabel="Yakınlaştırmayı sıfırla" hitSlop={14}>
@@ -703,7 +758,7 @@ export default function AssetScreen() {
                 </AppText>
               ) : null}
               <AppText variant="caption" tone="muted" numeric>
-                {axisLabel(view.bars[view.bars.length - 1])}
+                {shownRange === '1d' ? '' : axisLabel(view.bars[view.bars.length - 1])}
               </AppText>
             </View>
             <View style={styles.caption}>{sessionLines ? <SessionLegend session={sessionLines} format={price} /> : null}</View>
@@ -716,6 +771,12 @@ export default function AssetScreen() {
             fill
             busy={series.isFetching && (series.isPlaceholderData || !shown)}
           />
+          {report ? (
+            <View style={{ gap: space.md }}>
+              <InvalidationBox report={report} />
+              <AiSummaryBox report={report} />
+            </View>
+          ) : null}
           {isFund ? <FundSizeCard symbol={symbol} /> : null}
           <View>
             <Collapsible
@@ -864,4 +925,8 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: space.xl, paddingRight: space.md, paddingTop: space.md, gap: space.sm },
   caption: { minHeight: 16, marginTop: space.xs, justifyContent: 'center' },
+  aiBox: { borderWidth: 1.5, padding: space.lg, gap: space.sm },
+  aiTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  ticks: { height: 18, marginBottom: 2 },
+  tick: { position: 'absolute', top: 0, width: TICK_WIDTH, textAlign: 'center' },
 });

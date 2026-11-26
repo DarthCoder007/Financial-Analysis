@@ -4,7 +4,7 @@ import { memo, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import type { NewsItem } from '@/api/client';
-import { type NewsKind, useNewsFeed } from '@/api/hooks';
+import { type NewsKind, useNewsFeed, usePortfolio } from '@/api/hooks';
 import { Icon } from '@/components/Icon';
 import { MenuButton } from '@/components/MarketDrawer';
 import { DisclaimerLine, LargeHeader, Screen } from '@/components/Screen';
@@ -119,8 +119,10 @@ export default function NewsScreen() {
   const t = useTheme();
   const [kind, setKind] = useState<NewsKind>('all');
   const [onlyMaterial, setOnlyMaterial] = useState(false);
+  const [mine, setMine] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const feed = useNewsFeed(kind);
+  const feed = useNewsFeed(kind, mine);
+  const held = usePortfolio().data?.positions.length;
 
   const items = useMemo(() => {
     const all = feed.data?.pages.flatMap((p) => p.items) ?? [];
@@ -135,6 +137,7 @@ export default function NewsScreen() {
           <Chip key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />
         ))}
         <Chip label="Önemli" selected={onlyMaterial} onPress={() => setOnlyMaterial((v) => !v)} />
+        <Chip label="Portföyüm" selected={mine} onPress={() => setMine((v) => !v)} />
       </View>
       <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md }}>
         <DisclaimerLine text={feed.data?.pages[0]?.disclaimer} />
@@ -156,7 +159,17 @@ export default function NewsScreen() {
           feed.isPending ? (
             <NewsSkeleton />
           ) : feed.error ? undefined : (
-            <CenterState message={onlyMaterial ? 'Yüklenen kayıtlarda finansal önemi olan haber yok.' : 'Henüz haber yok.'} />
+            <CenterState
+              message={
+                mine && held === 0
+                  ? 'Portföyünüze varlık eklediğinizde haberleri ve KAP bildirimleri burada görünür.'
+                  : onlyMaterial
+                    ? 'Yüklenen kayıtlarda finansal önemi olan haber yok.'
+                    : mine
+                      ? 'Portföyünüzdeki varlıklarla ilgili haber yok.'
+                      : 'Henüz haber yok.'
+              }
+            />
           )
         }
         ListFooterComponent={

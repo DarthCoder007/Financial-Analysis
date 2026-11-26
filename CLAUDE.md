@@ -723,6 +723,11 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **İşlem günlüğü** (`transactions.py`, ADR 0014): alış ortalamayı değiştirir, satış `(fiyat − ortalama) × adet` gerçekleştirir, temettü
   alınan tutardır (kâr/zarara girmez). Pozisyon aynı işlemde güncellenir; `PUT` uyumludur ve günlüğe yazmaz. Alış/satış tarih
   sırasıyla girilir. Düzenleme yok, geri alma var; pozisyon elle değiştiyse reddedilir. Komisyon ve vergi yok.
+- **Dönem kâr/zararı** (`performance.py`, `GET /portfolio/performance`, ADR 0022): günlük (önceki seans kapanışından), haftalık (7 gün),
+  aylık (30 gün) ve toplam; günlük kapanışlardan, yalnızca kodla. `pnl = değer − dönem başı değer − alışlar + satışlar + temettüler`
+  (dönem içi işlemler); oran tabanı dönem başı değer + alışlar. Dönem içinde günlüğe yazılmış alışı olmayan adet dönem başında
+  elde sayılır (elle girilen pozisyonun giriş günü alış günü değildir). TL/USD `combined` ile aynı kurla; kur yoksa para birimi başına.
+- **Portföy haberleri:** `GET /news/portfolio` açık pozisyonların haber + KAP kayıtları (`NewsQuery.symbols`); portföy boşsa boş sayfa.
 
 ### 5.5 Bildirimler (uygulandı, `app/alerts.py`, mobil `lib/notifications.ts`, ADR 0006)
 
@@ -874,7 +879,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Tema:** Tüm renkler `src/theme/tokens.ts` içinde; bileşenlerde sabit renk kodu (`#xxxxxx`) **yasak**.
   Varsayılan koyu (`bg #0F1115`, `surface #171A21`, ince `border`); Açık, Toz Pembe · Papatya (`daisy`), Cyberpunk
   (`cyberpunk`, `#090A14` + `#00F5D4`/`#FF2A85`, kart köşesi 6), Midnight Gold (`midnight`, `#0B111E` + `#E5B84B`), Nordic Slate
-  (`nordic`, `#0F172A` + `#38BDF8`) ve Sistem (yalnızca Koyu/Açık) ayarlardan; tema listesi `THEME_NAMES`. Vurgu rengi
+  (`nordic`, `#0F172A` + `#38BDF8`), Saf Siyah (`amoled`, `#000000` zemin, `#0B0D10` kart) ve Sistem (yalnızca Koyu/Açık) ayarlardan; tema listesi `THEME_NAMES`. Vurgu rengi
   `accent`/`onAccent` (ana düğmeler, seçili filtre hapı, seçili bölme yazısı, aktif sekme hapı, yükleme çizgisi/çarkı, yenileme,
   yüzen düğmeler), yumuşak hali `accentSoft`; ikinci vurgu `accentAlt` yalnızca küçük işaretlerde (asla fiyat yönü değil).
   Kart köşesi `cardRadius`. Yeni temada metin tokenları zeminlerde ≥ 4,5:1 olmalı. `daisy` dışındaki temalarda süs (`botanical`) yoktur.
@@ -900,12 +905,20 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Aralık geçişi:** `1G 1H 1A 3A 6A 1Y` (fonda 1G yok). Yeni veri gelene kadar eski grafik kalır, sonra çapraz geçiş yapılır; yükseklik
   sabittir, yükleme seçicinin altındaki ince çizgidir (hareket azaltmada anında). 1G: kesikli önceki kapanış, ince VWAP ve tek satır
   yakın dönem özeti (`NearTerm`); RSI/MACD hesaplanmaz. Başlıktaki fiyat aralıkla değişmez.
+- **Varlık detayı:** grafik ve aralık seçicinin hemen altında geçersizlik kutusu ve vurgu kenarlı "Esvex AI Özeti" (model metni,
+  sayılar koddan; şablon modda belirtilir). 1G'de X ekseninde saat işaretleri (10:00, 13:00 …), scrub etiketi tarih + saat.
+- **Takip sıralaması:** satıra basılı tutup (320 ms) sürükleme; basılı tutma bitmeden liste kayar, satır kalkınca kaydırma durur.
+  Sıra yalnızca cihazda (`finance.watchlist.order.v1`); yalnızca "Tümü" filtresinde ve düzenleme kapalıyken. Ekran okuyucuda
+  "Yukarı/Aşağı taşı" eylemleri. Liste kenarına gelince kendiliğinden kaymaz.
+- **Haber filtresi:** "Önemli"nin yanında "Portföyüm" (yalnızca açık pozisyonların haber ve KAP'ları, sunucuda süzülür).
 - **Sayı formatı:** `tr-TR` (`1.234,56 ₺`, `%5,23`). Tüm formatlama `src/lib/format.ts` üzerinden.
-- **Portföy:** üstte toplam değer + kâr/zarar, satırda adet · maliyet, değer, %, tutar; rozetler ikon + kelime. Sayı alanları
+- **Portföy:** üstte kartta toplam değer, `Günlük | Haftalık | Aylık | Toplam` bölmesi ve dönemin net kâr/zararı (tutar + %, yön
+  renginde yumuşak zemin); "Toplam" satırlarla aynı sayıdır. Radar başlığındaki kâr/zarar rozeti (`PnlBadge`) portföyü açar
+  (`lib/homeSection.ts`). Satırda adet · maliyet, değer, %, tutar; rozetler ikon + kelime. Sayı alanları
   `parseDecimal` (Türkçe virgül; tek nokta + 3 hane = binlik) ile okunur ve yorumlanan toplam gösterilir. Satıra dokununca işlem
   çekmecesi (`holding.tsx`) açılır; gerçekleşen toplamlar ve kapanan pozisyonlar listenin altındadır.
 - **Radar:** kartta yön (ikon + kelime), `RSI Dönüşü + KAP` etiketi, iki cümle, varsa KAP etki cümlesi ve `Son 72s: N ilgili haber` etiketi (N ≥ 2); "Yapay zeka özeti" / "Kural özeti" belirtilir.
-  Listenin üstünde katlanır "Sinyal Karnesi"; sonuç yokken neyin ne zamana kadar beklendiği yazılır, isabet oranı yeşil/kırmızı değildir.
+  Listenin üstünde katlanır "Sinyal Karnesi"; takip listesinin altında kısa hali "Sinyal Doğruluk Karnesi" (5 ve 10 işlem günü). Sonuç yokken neyin ne zamana kadar beklendiği yazılır, isabet oranı yeşil/kırmızı değildir.
 - **Uyarı bandı:** takip/portföydeki yeni yüksek öncelikli sinyal sekme çubuğunun üstünde gösterilir (`RadarBanner`); son görülen
   `alert_at` cihazda saklanır. Bant yüksekliğini `lib/overlay.ts`'e yazar: AI Haber Özeti düğmesi bandın üstüne kayar, liste alt
   boşluğu büyür (ikisi birlikte görünür). Uygulama kapalıyken yerel bildirim kullanılır (§5.5).
@@ -1084,16 +1097,16 @@ Bir iş "bitti" sayılmadan önce:
 2. Şema değiştiyse `docs/openapi.json` ve `mobile/src/api/schema.d.ts` güncellenmiştir.
 3. Analiz çıktısı üreten her yol disclaimer içerir (test ile doğrulanmış).
 4. Yeni ortam değişkeni varsa `.env.example` güncellenmiştir.
-5. Mobilde değişen ekran altı temada (Koyu, Açık, Papatya, Cyberpunk, Midnight Gold, Nordic Slate) kontrol edilmiştir.
+5. Mobilde değişen ekran yedi temada (Koyu, Açık, Papatya, Cyberpunk, Midnight Gold, Nordic Slate, Saf Siyah) kontrol edilmiştir.
 6. Mimari bir karar alındıysa `docs/adr/` altına kısa bir kayıt eklenmiştir.
 
 ---
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0021) altındadır.
+Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0022) altındadır.
 
-- **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya / Cyberpunk / Midnight Gold / Nordic Slate temaları. Özel GitHub deposu:
+- **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya / Cyberpunk / Midnight Gold / Nordic Slate / Saf Siyah temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
 - **Durum:** çekirdek yazılım tamam. Son kod commit'i `feat(llm): add daily LLM budget guard, …`: 1199 test, ruff, mypy --strict ve tsc
   temiz; migration başı `0011` (`main`).
@@ -1102,6 +1115,9 @@ Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0021) altın
   yeni APK derlemesi gerekir.
 - **v2 Faz 2 (`v2-gelistirme` dalı, canlıda değil):** `≡` çekmece, Canlı Kur, sayfalı piyasa dizini, döviz çevirici (ADR 0019, §5.13); 1361 test,
   migration yok. Web'de üç temada 320/390 px denendi; fiziksel telefonda denenmedi. `/assets/search` değişmedi (şirket başına tek kod, 62 fon).
+- **v2 Faz 5 (`v2-gelistirme` dalı, canlıda değil):** dönem kâr/zararı (`/portfolio/performance`) + Radar rozeti, varlık detayında
+  "Esvex AI Özeti" kutusu ve 1G saat ekseni, "Portföyüm" haber filtresi (`/news/portfolio`), takip listesinde sürükle-bırak sıralama,
+  "Sinyal Doğruluk Karnesi", Saf Siyah (AMOLED) teması (ADR 0022); migration yok, LLM çağrısı yok.
 - **v2 Faz 4 (`v2-gelistirme` dalı, canlıda değil):** Eğitim (finansal okuryazarlık) ekranı, yüzen hap alt menü, `PressScale`/çekmece/
   tema geçiş animasyonları, Cyberpunk / Midnight Gold / Nordic Slate temaları, Radar bandı ile AI Haber Özeti düğmesinin üst üste
   binmemesi (ADR 0021); 1415 test (backend değişmedi), expo-doctor 20/20. Web'de altı temada 320/390 px denendi; fiziksel telefonda denenmedi.

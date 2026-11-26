@@ -322,6 +322,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** News and disclosures of the owner's open positions (newest first) */
+        get: operations["portfolio_news_api_v1_news_portfolio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/news/breaking": {
         parameters: {
             query?: never;
@@ -437,6 +454,23 @@ export interface paths {
         };
         /** Positions with profit/loss, totals per currency and alert badges */
         get: operations["get_portfolio_api_v1_portfolio_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profit/loss of the open positions over a day, a week, a month and in total */
+        get: operations["get_performance_api_v1_portfolio_performance_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2547,6 +2581,65 @@ export interface components {
              */
             updated_at: string;
         };
+        /** PerformanceBook */
+        PerformanceBook: {
+            /** Currency */
+            currency: string;
+            /**
+             * Converted
+             * @description True when other currencies were converted at `fx`.
+             */
+            converted: boolean;
+            /** Periods */
+            periods: components["schemas"]["PeriodPnl"][];
+        };
+        /**
+         * PeriodPnl
+         * @description Profit/loss of the open positions over one period, computed from prices and the log only.
+         */
+        PeriodPnl: {
+            period: components["schemas"]["PnlPeriod"];
+            /**
+             * Since
+             * @description Close used as the start (previous close, 7 or 30 days back); null for total.
+             */
+            since: string | null;
+            /**
+             * Value
+             * @description Value now.
+             */
+            value: number;
+            /**
+             * Base
+             * @description Value at `since` plus buys in the period (total: cost); the ratio's base.
+             */
+            base: number;
+            /**
+             * Pnl
+             * @description value - value at `since` - buys + sells + dividends in the period.
+             */
+            pnl: number;
+            /**
+             * Pnl Ratio
+             * @description pnl / base; null when the base is 0.
+             */
+            pnl_ratio: number | null;
+            /**
+             * Positions
+             * @description Positions measured.
+             */
+            positions: number;
+            /**
+             * Entered
+             * @description Positions bought during the period (measured from their entry).
+             */
+            entered: number;
+        };
+        /**
+         * PnlPeriod
+         * @enum {string}
+         */
+        PnlPeriod: "day" | "week" | "month" | "total";
         /** Portfolio */
         Portfolio: {
             /**
@@ -2578,6 +2671,32 @@ export interface components {
             unpriced: number;
             /** Max Items */
             max_items: number;
+            /** Disclaimer */
+            disclaimer: string;
+        };
+        /** PortfolioPerformance */
+        PortfolioPerformance: {
+            /**
+             * Books
+             * @description TRY and USD at `fx` (no currency gains); one book per currency without a rate.
+             */
+            books: components["schemas"]["PerformanceBook"][];
+            fx: components["schemas"]["FxRate"] | null;
+            /**
+             * Unpriced
+             * @description Positions without a daily close, left out.
+             */
+            unpriced: number;
+            /**
+             * Unconverted
+             * @description Positions in other currencies, left out.
+             */
+            unconverted: number;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
             /** Disclaimer */
             disclaimer: string;
         };
@@ -4921,6 +5040,81 @@ export interface operations {
             };
         };
     };
+    portfolio_news_api_v1_news_portfolio_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["NewsKindFilter"][] | null;
+                limit?: number;
+                /** @description next_cursor of the previous page */
+                cursor?: string | null;
+                /** @description Only items published at/after (ISO-8601) */
+                since?: string | null;
+            };
+            header: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPage"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     breaking_news_api_v1_news_breaking_get: {
         parameters: {
             query?: never;
@@ -5430,6 +5624,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_performance_api_v1_portfolio_performance_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioPerformance"];
                 };
             };
             /** @description UNAUTHORIZED (invalid bearer token) */

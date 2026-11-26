@@ -136,3 +136,19 @@ def test_openapi_includes_news_contract(api: TestClient) -> None:
 
 def test_regex_helper_sanity() -> None:
     assert re.match(r"https://feeds\.finance\.yahoo\.com/.*", "https://feeds.finance.yahoo.com/rss")
+
+
+def test_portfolio_news_shows_only_open_positions(api: TestClient) -> None:
+    service = api.app.state.news_service  # type: ignore[attr-defined]
+    api.portal.call(service.refresh_directory)  # type: ignore[union-attr]
+    api.portal.call(service.collect_general)  # type: ignore[union-attr]
+    dev = {"X-Device-Id": "device-news-portfolio"}
+    assert api.get("/api/v1/news/portfolio", headers=dev).json()["items"] == []
+
+    repo = api.app.state.portfolio_service._repo  # type: ignore[attr-defined]
+    api.portal.call(  # type: ignore[union-attr]
+        lambda: repo.put(dev["X-Device-Id"], "BIST:THYAO", quantity=1, average_cost=1, at=NOW)
+    )
+    items = api.get("/api/v1/news/portfolio?kind=news", headers=dev).json()["items"]
+    assert items
+    assert all("BIST:THYAO" in i["symbols"] for i in items)

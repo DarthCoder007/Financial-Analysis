@@ -77,6 +77,8 @@ def test_every_analytical_response_has_a_required_disclaimer(client: TestClient)
         "/api/v1/radar",
         "/api/v1/radar/performance",
         "/api/v1/portfolio/transactions",
+        "/api/v1/portfolio/performance",
+        "/api/v1/news/portfolio",
         "/api/v1/assets/BIST:THYAO/prices?range=1mo",
         "/api/v1/alerts",
         "/api/v1/price-alerts",

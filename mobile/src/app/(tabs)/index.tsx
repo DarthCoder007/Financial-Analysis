@@ -11,12 +11,12 @@ import { Icon } from '@/components/Icon';
 import { PressScale } from '@/components/PressScale';
 import { AppText, IconButton, Segmented } from '@/components/ui';
 import { WatchlistView } from '@/components/WatchlistView';
+import { type HomeSection, setHomeSection, useHomeSection } from '@/lib/homeSection';
 import { useReducedMotion } from '@/lib/motion';
 import { useRadarBannerHeight } from '@/lib/overlay';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
-type Section = 'watchlist' | 'portfolio';
 
 /** Floating button for the AI news summary of the watchlist; the list leaves room below its last row. */
 function SummaryButton() {
@@ -50,13 +50,13 @@ function SummaryButton() {
     </Animated.View>
   );
 }
-const SECTIONS: { value: Section; label: string }[] = [
+const SECTIONS: { value: HomeSection; label: string }[] = [
   { value: 'watchlist', label: 'Takip Listesi' },
   { value: 'portfolio', label: 'Portföyüm' },
 ];
 
 export default function HomeScreen() {
-  const [section, setSection] = useState<Section>('watchlist');
+  const section = useHomeSection();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(false);
   const watched = useWatchlist().data?.items.length ?? 0;
@@ -92,7 +92,7 @@ export default function HomeScreen() {
           options={SECTIONS}
           value={section}
           onChange={(v) => {
-            setSection(v);
+            setHomeSection(v);
             setEditing(false);
           }}
           fill

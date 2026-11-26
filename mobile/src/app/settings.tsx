@@ -193,6 +193,7 @@ const THEMES: { value: ThemePreference; label: string; hint?: string }[] = [
   { value: 'cyberpunk', label: 'Cyberpunk', hint: 'Neon camgöbeği ve magenta, keskin köşeler' },
   { value: 'midnight', label: 'Midnight Gold', hint: 'Lacivert zemin, şampanya altını vurgular' },
   { value: 'nordic', label: 'Nordic Slate', hint: 'Antrasit zemin, buz mavisi vurgular' },
+  { value: 'amoled', label: 'Saf Siyah (AMOLED)', hint: 'Tam siyah zemin; OLED ekranda pil dostu' },
   { value: 'system', label: 'Sistem', hint: 'Cihaz ayarını izler (Koyu / Açık)' },
 ];
 

@@ -239,6 +239,21 @@ class NewsService:
         )
         return _page(rows, next_cursor)
 
+    async def symbols_feed(
+        self,
+        symbols: tuple[str, ...],
+        *,
+        kinds: tuple[str, ...],
+        limit: int,
+        cursor: str | None,
+        since: datetime | None,
+    ) -> NewsPage:
+        """News and disclosures tagged with any of `symbols` (all regions), newest first."""
+        rows, next_cursor = await self._repo.query(
+            NewsQuery(symbols=symbols, kinds=kinds, since=since, cursor=cursor, limit=limit)
+        )
+        return _page(rows, next_cursor)
+
     async def ensure_fresh(self, symbol: Symbol) -> None:
         """Refreshes the symbol's sources if stale, waiting at most the on-demand timeout."""
         await self._refresh_with_timeout(symbol)

@@ -22,6 +22,7 @@ from app.news.breaking import BreakingService
 from app.news.daily_summary import WatchlistSummaryService
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
+from app.portfolio.performance import PerformanceService
 from app.portfolio.service import PortfolioService
 from app.portfolio.transactions import TransactionService
 from app.price_alerts import PriceAlertService
@@ -93,6 +94,11 @@ def get_watchlist_service(request: Request) -> WatchlistService:
 
 def get_portfolio_service(request: Request) -> PortfolioService:
     service: PortfolioService = request.app.state.portfolio_service
+    return service
+
+
+def get_performance_service(request: Request) -> PerformanceService:
+    service: PerformanceService = request.app.state.performance_service
     return service
 
 
@@ -250,6 +256,7 @@ AnalysisServiceDep = Annotated[AnalysisService, Depends(get_analysis_service)]
 WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)]
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 TransactionServiceDep = Annotated[TransactionService, Depends(get_transaction_service)]
+PerformanceServiceDep = Annotated[PerformanceService, Depends(get_performance_service)]
 RadarServiceDep = Annotated[RadarService, Depends(get_radar_service)]
 AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
 AlertServiceDep = Annotated[AlertService, Depends(get_alert_service)]

@@ -9,10 +9,11 @@
 export type ColorMode = 'dark' | 'light';
 /**
  * `daisy`: "Toz Pembe · Papatya", a light theme. `cyberpunk`, `midnight` (Midnight Gold) and `nordic` (Nordic Slate) are dark
- * themes with a coloured accent. Every theme but `dark` and `light` is only ever chosen by hand.
+ * themes with a coloured accent; `amoled` ("Saf Siyah") is pure black for OLED screens. Every theme but `dark` and `light` is only
+ * ever chosen by hand.
  */
-export type ThemeName = ColorMode | 'daisy' | 'cyberpunk' | 'midnight' | 'nordic';
-export const THEME_NAMES: readonly ThemeName[] = ['dark', 'light', 'daisy', 'cyberpunk', 'midnight', 'nordic'];
+export type ThemeName = ColorMode | 'daisy' | 'cyberpunk' | 'midnight' | 'nordic' | 'amoled';
+export const THEME_NAMES: readonly ThemeName[] = ['dark', 'light', 'daisy', 'cyberpunk', 'midnight', 'nordic', 'amoled'];
 export type ThemePreference = 'system' | ThemeName;
 export type PaletteName = 'greenRed' | 'blueOrange';
 
@@ -217,6 +218,32 @@ const SURFACES: Record<ThemeName, Surface> = {
     botanical: null,
     cardRadius: 14,
   },
+  amoled: {
+    bg: '#000000',
+    surface: '#0B0D10',
+    surfaceAlt: '#13161B',
+    border: '#22262E',
+    text: '#F2F4F7',
+    textSecondary: '#AEB5C1',
+    textMuted: '#8A93A1',
+    inverse: '#000000',
+    grid: '#171A20',
+    accent: '#F2F4F7',
+    onAccent: '#000000',
+    accentAlt: '#AEB5C1',
+    selected: '#20242C',
+    neutral: '#6F7887',
+    warn: '#E8B04B',
+    warnText: '#F0C274',
+    success: '#4CC38A',
+    onSuccess: '#000000',
+    skeleton: '#1A1D23',
+    shadow: 'rgba(0,0,0,0.6)',
+    scrim: 'rgba(0,0,0,0.72)',
+    shares: ['#D5DEED', '#AFBFD9', '#889CC0', '#6880A8', '#50678D'],
+    botanical: null,
+    cardRadius: 20,
+  },
 };
 
 const PALETTES: Record<PaletteName, Record<ThemeName, Direction>> = {
@@ -227,6 +254,7 @@ const PALETTES: Record<PaletteName, Record<ThemeName, Direction>> = {
     cyberpunk: { up: '#3DDC97', down: '#FF5C7A', upText: '#5BE6A8', downText: '#FF8098' },
     midnight: { up: '#4CC38A', down: '#EF6B6B', upText: '#62D29C', downText: '#F48C8C' },
     nordic: { up: '#34D399', down: '#F87171', upText: '#4ADEA8', downText: '#FA9090' },
+    amoled: { up: '#4CC38A', down: '#EF6B6B', upText: '#62D29C', downText: '#F48C8C' },
   },
   blueOrange: {
     dark: { up: '#5598E7', down: '#E9784A', upText: '#86B6EF', downText: '#F0956E' },
@@ -235,6 +263,7 @@ const PALETTES: Record<PaletteName, Record<ThemeName, Direction>> = {
     cyberpunk: { up: '#5598E7', down: '#F08A4B', upText: '#86B6EF', downText: '#F5A374' },
     midnight: { up: '#5598E7', down: '#E9784A', upText: '#86B6EF', downText: '#F0956E' },
     nordic: { up: '#6AA8F0', down: '#F0884A', upText: '#93C1F4', downText: '#F4A274' },
+    amoled: { up: '#5598E7', down: '#E9784A', upText: '#86B6EF', downText: '#F0956E' },
   },
 };
 
@@ -251,7 +280,7 @@ export type Theme = Surface &
     accentSoft: string;
   };
 
-const DARK_THEMES: ReadonlySet<ThemeName> = new Set(['dark', 'cyberpunk', 'midnight', 'nordic']);
+const DARK_THEMES: ReadonlySet<ThemeName> = new Set(['dark', 'cyberpunk', 'midnight', 'nordic', 'amoled']);
 
 export function alpha(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);

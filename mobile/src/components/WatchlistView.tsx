@@ -1,6 +1,20 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, TextInput, View } from 'react-native';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  FlatList,
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  RefreshControl,
+  type StyleProp,
+  StyleSheet,
+  TextInput,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 
 import type { AssetSearchItem, WatchlistEntry } from '@/api/client';
 import { describeError } from '@/api/errors';
@@ -9,13 +23,16 @@ import { Sparkline } from '@/components/charts';
 import { DaisyBouquet } from './Botanical';
 import { BreakingBanner } from '@/components/BreakingBanner';
 import { DigestCard } from '@/components/DigestCard';
+import { SignalScorecard } from '@/components/Scorecard';
 import { Icon } from '@/components/Icon';
 import { DisclaimerLine } from '@/components/Screen';
 import { SearchSkeleton, WatchlistSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, Chip, IconButton, Notice, Pill, QueryNotice, StatusPill } from '@/components/ui';
 import { codeOf, displayName, money, pct } from '@/lib/format';
 import { watchlistNotice } from '@/lib/freshness';
+import { useReducedMotion } from '@/lib/motion';
 import { useRadarBannerHeight } from '@/lib/overlay';
+import { applyOrder, move, saveWatchlistOrder, useWatchlistOrder } from '@/lib/watchlistOrder';
 import { directionColors, signDirection, STATUS_WORD } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -46,7 +63,9 @@ function openAsset(symbol: string) {
   router.push({ pathname: '/asset/[symbol]', params: { symbol } });
 }
 
-function WatchRow({ entry, editing, onRemove }: { entry: WatchlistEntry; editing: boolean; onRemove: () => void }) {
+type Step = (by: -1 | 1) => void;
+
+function WatchRow({ entry, editing, onRemove, onStep }: { entry: WatchlistEntry; editing: boolean; onRemove: () => void; onStep?: Step }) {
   const t = useTheme();
   const prices = usePrices(entry.symbol, '1mo');
   const closes = useMemo(() => prices.data?.bars.map((b) => b.c) ?? [], [prices.data]);
@@ -64,7 +83,12 @@ function WatchRow({ entry, editing, onRemove }: { entry: WatchlistEntry; editing
       ) : null}
       <Pressable
         onPress={() => openAsset(entry.symbol)}
+        // a hold starts a drag: it must not open the asset when the finger lifts
+        onLongPress={onStep ? () => undefined : undefined}
+        delayLongPress={HOLD_MS}
         disabled={editing}
+        accessibilityActions={onStep ? SORT_ACTIONS : undefined}
+        onAccessibilityAction={onStep ? (e) => onStep(e.nativeEvent.actionName === 'moveUp' ? -1 : 1) : undefined}
         accessibilityRole="button"
         accessibilityLabel={`${code}, ${name}, ${money(q?.last_price, q?.currency ?? null, entry.market)}, günlük ${pct(change)}${status ? `, ${STATUS_WORD[status]}` : ''}${entry.new_kap ? ', yeni KAP bildirimi' : ''}`}
         style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.6 }]}>
@@ -99,6 +123,107 @@ function WatchRow({ entry, editing, onRemove }: { entry: WatchlistEntry; editing
         </View>
       </Pressable>
     </View>
+  );
+}
+
+const HOLD_MS = 320;
+const SORT_ACTIONS = [
+  { name: 'moveUp', label: 'Yukarı taşı' },
+  { name: 'moveDown', label: 'Aşağı taşı' },
+];
+
+type Drag = { from: number; to: number; height: number };
+const DragContext = createContext<Drag | null>(null);
+
+/** How far a row steps aside while another one is dragged over it. */
+function shiftOf(index: number, drag: Drag | null): number {
+  if (!drag || index === drag.from) return 0;
+  if (drag.from < drag.to && index > drag.from && index <= drag.to) return -drag.height;
+  if (drag.to < drag.from && index >= drag.to && index < drag.from) return drag.height;
+  return 0;
+}
+
+type CellProps = { index: number; style: StyleProp<ViewStyle> | undefined; children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void };
+
+/** List cell that lifts the dragged row above its neighbours (zIndex only works between sibling cells). */
+function SortCell({ index, style, children, onLayout }: CellProps) {
+  const drag = useContext(DragContext);
+  return (
+    <View style={[style, drag?.from === index && styles.lifted]} onLayout={onLayout}>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Press and hold a row, then drag it up or down. Before the hold ends the list scrolls as usual, so a quick swipe never
+ * moves a row; once the row is lifted the list stops scrolling until it is dropped.
+ */
+function SortableRow({
+  index,
+  count,
+  enabled,
+  onLift,
+  onOver,
+  onDrop,
+  children,
+}: {
+  index: number;
+  count: number;
+  enabled: boolean;
+  onLift: (index: number, height: number) => void;
+  onOver: (to: number) => void;
+  onDrop: () => void;
+  children: ReactNode;
+}) {
+  const t = useTheme();
+  const reduced = useReducedMotion();
+  const drag = useContext(DragContext);
+  const height = useRef(76);
+  const [dy] = useState(() => new Animated.Value(0));
+  const [offset] = useState(() => new Animated.Value(0));
+  const lifted = drag?.from === index;
+  const shift = shiftOf(index, drag);
+  const dragging = drag !== null;
+
+  useEffect(() => {
+    if (!dragging || reduced) offset.setValue(shift); // dropped: the new order takes the place at once
+    else Animated.spring(offset, { toValue: shift, useNativeDriver: Platform.OS !== 'web', speed: 24, bounciness: 0 }).start();
+  }, [shift, dragging, reduced, offset]);
+  useEffect(() => {
+    if (!lifted) dy.setValue(0);
+  }, [lifted, dy]);
+
+  const pan = usePanGesture({
+    disableReanimated: true,
+    enabled,
+    maxPointers: 1,
+    activateAfterLongPress: HOLD_MS,
+    onActivate: () => {
+      dy.setValue(0);
+      onLift(index, height.current);
+    },
+    onUpdate: (e) => {
+      dy.setValue(e.translationY);
+      onOver(Math.max(0, Math.min(count - 1, index + Math.round(e.translationY / height.current))));
+    },
+    onDeactivate: onDrop,
+  });
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        onLayout={(e) => {
+          height.current = Math.max(44, e.nativeEvent.layout.height);
+        }}
+        style={
+          lifted
+            ? { backgroundColor: t.surface, borderRadius: radius.md, boxShadow: `0 8px 20px ${t.shadow}`, transform: [{ translateY: dy }, { scale: 1.02 }] }
+            : { transform: [{ translateY: offset }] }
+        }>
+        {children}
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
@@ -197,7 +322,9 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
   const adder = useAddToWatchlist();
   const remover = useRemoveFromWatchlist();
 
-  const items = useMemo(() => watchlist.data?.items ?? [], [watchlist.data]);
+  const saved = useWatchlistOrder();
+  const items = useMemo(() => applyOrder(watchlist.data?.items ?? [], saved), [watchlist.data, saved]);
+  const [drag, setDrag] = useState<Drag | null>(null);
   const watched = useMemo(() => new Set(items.map((i) => i.symbol)), [items]);
   const visible = items.filter((i) => inMarket(i.market, filter));
   const searching = query.trim().length > 0;
@@ -218,6 +345,23 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
     />
   );
   const moreSamples = welcome && !editing && otherSamples.length > 0;
+
+  // Sorting a filtered part would be ambiguous: only the whole list is sorted.
+  const sortable = filter === 'ALL' && !editing && items.length > 1;
+  const reorder = (from: number, to: number) => {
+    if (from !== to) saveWatchlistOrder(move(items, from, to).map((i) => i.symbol));
+  };
+  // The gesture callbacks read the latest drag from a ref: a drop may come before the next render.
+  const dragRef = useRef<Drag | null>(null);
+  const putDrag = (next: Drag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  };
+  const drop = () => {
+    const d = dragRef.current;
+    putDrag(null);
+    if (d) reorder(d.from, d.to);
+  };
 
   const toggle = (symbol: string) => (watched.has(symbol) ? remover.remove(symbol) : adder.add(symbol));
 
@@ -275,16 +419,38 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
           }
         />
       ) : (
+        <DragContext.Provider value={drag}>
         <FlatList
           data={visible}
           keyExtractor={(i) => i.symbol}
+          extraData={drag}
+          scrollEnabled={!drag}
+          CellRendererComponent={SortCell}
           ListHeaderComponent={items.length && !editing ? <DigestCard /> : undefined}
           // room for the floating summary button of the home screen
           contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: items.length ? FLOAT_CLEARANCE + banner : space.xxxl, flexGrow: 1 }}
           refreshControl={
             <RefreshControl refreshing={watchlist.isRefetching} onRefresh={() => void watchlist.refetch()} tintColor={t.accent} colors={[t.accent]} />
           }
-          renderItem={({ item }) => <WatchRow entry={item} editing={editing} onRemove={() => remover.remove(item.symbol)} />}
+          renderItem={({ item, index }) => (
+            <SortableRow
+              index={index}
+              count={visible.length}
+              enabled={sortable}
+              onLift={(from, height) => putDrag({ from, to: from, height })}
+              onOver={(to) => {
+                const d = dragRef.current;
+                if (d && d.to !== to) putDrag({ ...d, to });
+              }}
+              onDrop={drop}>
+              <WatchRow
+                entry={item}
+                editing={editing}
+                onRemove={() => remover.remove(item.symbol)}
+                onStep={sortable ? (by) => reorder(index, Math.max(0, Math.min(items.length - 1, index + by))) : undefined}
+              />
+            </SortableRow>
+          )}
           ListEmptyComponent={
             watchlist.isPending ? (
               <WatchlistSkeleton />
@@ -314,13 +480,15 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
                     {samples}
                   </View>
                 ) : null}
+                {!editing ? <SignalScorecard /> : null}
                 <AppText variant="caption" tone="muted">
-                  BIST 15 dk gecikmeli · ABD anlık · TEFAS günlük
+                  {`BIST 15 dk gecikmeli · ABD anlık · TEFAS günlük${sortable ? ' · Sıralamak için bir satıra basılı tutup sürükleyin' : ''}`}
                 </AppText>
               </View>
             ) : undefined
           }
         />
+        </DragContext.Provider>
       )}
     </>
   );
@@ -328,6 +496,7 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 76 },
+  lifted: { zIndex: 10, elevation: 10 },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.lg },
   search: {
     height: 46,
