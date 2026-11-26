@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.language import turkish
 from app.db.models import RadarSignalRow
 from app.domain.symbols import Symbol
 from app.news.stories import NewsFlow
@@ -47,6 +48,7 @@ class RadarRepository:
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         self._sessionmaker = sessionmaker
 
+    @turkish
     async def reconcile(self, evaluations: Sequence[Evaluation], now: datetime) -> ReconcileStats:
         """Makes the open rows match the evaluations. Symbols that were not evaluated have left
         the universe: their rows are closed."""

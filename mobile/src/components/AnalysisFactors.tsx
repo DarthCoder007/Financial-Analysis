@@ -2,7 +2,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AnalysisReport, MacroInfo, MarketRegime, NewsFlowInfo, ReportCatalyst } from '@/api/client';
-import { calendarDay, money, nf, period, relativeTime, shortDate, signed } from '@/lib/format';
+import { tx } from '@/i18n';
+import { calendarDay, money, nf, percent, period, relativeTime, shortDate, signed } from '@/lib/format';
 import {
   ALIGNMENT_WORD,
   CATALYST_WORD,
@@ -28,10 +29,13 @@ export function RegimeBadge({ regime }: { regime: MarketRegime }) {
   const bear = regime.kind === 'bear_volatile';
   return (
     <Pill
-      label={`Piyasa: ${REGIME_WORD[regime.kind]}`}
+      label={`${tx('Piyasa', 'Market')}: ${REGIME_WORD[regime.kind]}`}
       color={bear ? t.warnText : t.textSecondary}
       background={bear ? t.warnSoft : t.surfaceAlt}
-      accessibilityLabel={`Piyasa rejimi: ${REGIME_WORD[regime.kind]}, ${regime.benchmark_name}, ${shortDate(regime.as_of)} kapanışı`}
+      accessibilityLabel={tx(
+        `Piyasa rejimi: ${REGIME_WORD[regime.kind]}, ${regime.benchmark_name}, ${shortDate(regime.as_of)} kapanışı`,
+        `Market regime: ${REGIME_WORD[regime.kind]}, ${regime.benchmark_name}, ${shortDate(regime.as_of)} close`,
+      )}
     />
   );
 }
@@ -52,7 +56,14 @@ export function ChartBadge({ report }: { report: AnalysisReport }) {
       label={label}
       color={bounce ? t.warnText : t.textSecondary}
       background={bounce ? t.warnSoft : t.surfaceAlt}
-      accessibilityLabel={`Grafik: ${!bounce && structure ? structure.text : `${label}, haftalık trend ${TREND_WORD[alignment!.weekly.direction]}, günlük görünüm ${TREND_WORD[alignment!.daily]}`}`}
+      accessibilityLabel={`${tx('Grafik', 'Chart')}: ${
+        !bounce && structure
+          ? structure.text
+          : tx(
+              `${label}, haftalık trend ${TREND_WORD[alignment!.weekly.direction]}, günlük görünüm ${TREND_WORD[alignment!.daily]}`,
+              `${label}, weekly trend ${TREND_WORD[alignment!.weekly.direction]}, daily view ${TREND_WORD[alignment!.daily]}`,
+            )
+      }`}
     />
   );
 }
@@ -71,12 +82,12 @@ export function InvalidationBox({ report }: { report: AnalysisReport }) {
     <View
       style={[styles.box, { backgroundColor: t.surfaceAlt }]}
       accessible
-      accessibilityLabel={`Geçersiz kılma eşiği: ${condition}`}>
+      accessibilityLabel={`${tx('Geçersiz kılma eşiği', 'Invalidation level')}: ${condition}`}>
       <AppText variant="footnote" tone="secondary">
-        {narrow ? 'Geçersiz' : 'Geçersiz kılma'} · {above ? SCENARIO_WORD.bearish : SCENARIO_WORD.bullish}
+        {narrow ? tx('Geçersiz', 'Invalid') : tx('Geçersiz kılma', 'Invalidation')} · {above ? SCENARIO_WORD.bearish : SCENARIO_WORD.bullish}
       </AppText>
       <AppText variant="footnote" numeric style={{ fontWeight: '600' }}>
-        {money(level, report.currency, report.market)} {above ? 'üstü' : 'altı'}
+        {money(level, report.currency, report.market)} {above ? tx('üstü', 'or above') : tx('altı', 'or below')}
       </AppText>
     </View>
   );
@@ -105,41 +116,48 @@ const points = (ratio: number) => signed(ratio * 100, 1);
 /** Layers of the score: relative strength, volume, key figures and market regime. */
 export function FactorRows({ report }: { report: AnalysisReport }) {
   const { relative_strength: rs, volume, valuation, regime_effect: regimeEffect } = report.factors;
-  const figure = (key: 'pe' | 'pb') => (valuation?.not_meaningful.includes(key) ? 'anlamsız' : nf(valuation?.[key], 2));
+  const figure = (key: 'pe' | 'pb') => (valuation?.not_meaningful.includes(key) ? tx('anlamsız', 'n/m') : nf(valuation?.[key], 2));
   return (
     <>
       {rs ? (
         <FactorRow
-          label="Göreceli güç (5 / 20 gün)"
-          value={`${points(rs.alpha_5d)} / ${points(rs.alpha_20d)} puan`}
-          note={`${rs.benchmark_name} karşısında · ${calendarDay(rs.as_of.slice(0, 10))} kapanışı · teknik skora etkisi ${signed(rs.effect, 2)}`}
+          label={tx('Göreceli güç (5 / 20 gün)', 'Relative strength (5 / 20 days)')}
+          value={`${points(rs.alpha_5d)} / ${points(rs.alpha_20d)} ${tx('puan', 'pts')}`}
+          note={tx(
+            `${rs.benchmark_name} karşısında · ${calendarDay(rs.as_of.slice(0, 10))} kapanışı · teknik skora etkisi ${signed(rs.effect, 2)}`,
+            `against ${rs.benchmark_name} · ${calendarDay(rs.as_of.slice(0, 10))} close · effect on technical score ${signed(rs.effect, 2)}`,
+          )}
         />
       ) : null}
       {volume ? (
         <FactorRow
-          label="Hacim / 20 günlük ortalama"
-          value={`${nf(volume.ratio, 2)} kat`}
-          note={`${VOLUME_WORD[volume.confirmation]} · teknik skora etkisi ${signed(volume.effect, 2)}`}
+          label={tx('Hacim / 20 günlük ortalama', 'Volume / 20-day average')}
+          value={tx(`${nf(volume.ratio, 2)} kat`, `${nf(volume.ratio, 2)}×`)}
+          note={`${VOLUME_WORD[volume.confirmation]} · ${tx('teknik skora etkisi', 'effect on technical score')} ${signed(volume.effect, 2)}`}
         />
       ) : null}
       {valuation ? (
         <FactorRow
-          label="F/K · PD/DD"
+          label={tx('F/K · PD/DD', 'P/E · P/B')}
           value={`${figure('pe')} · ${figure('pb')}`}
-          note={[valuation.source, valuation.period ? period(valuation.period) : null, `birleşik skora etkisi ${signed(valuation.effect, 2)}`]
+          note={[valuation.source, valuation.period ? period(valuation.period) : null, `${tx('birleşik skora etkisi', 'effect on combined score')} ${signed(valuation.effect, 2)}`]
             .filter(Boolean)
             .join(' · ')}
         />
       ) : null}
       {regimeEffect ? (
-        <FactorRow label="Piyasa rejimi" value={signed(regimeEffect, 2)} note="Aşırı satım sinyali zayıf piyasada yarım sayılır" />
+        <FactorRow
+          label={tx('Piyasa rejimi', 'Market regime')}
+          value={signed(regimeEffect, 2)}
+          note={tx('Aşırı satım sinyali zayıf piyasada yarım sayılır', 'An oversold signal counts half in a weak market')}
+        />
       ) : null}
     </>
   );
 }
 
-const share = (ratio: number) => `%${nf(Math.abs(ratio) * 100, 1)}`;
-const side = (ratio: number) => `${share(ratio)} ${ratio < 0 ? 'altında' : 'üzerinde'}`;
+const share = (ratio: number) => percent(Math.abs(ratio) * 100, 1);
+const side = (ratio: number) => `${share(ratio)} ${ratio < 0 ? tx('altında', 'below') : tx('üzerinde', 'above')}`;
 
 /** Weekly main trend, the daily view and the verified structures of the daily chart. */
 export function ChartRows({ report }: { report: AnalysisReport }) {
@@ -151,13 +169,17 @@ export function ChartRows({ report }: { report: AnalysisReport }) {
     <>
       {alignment && weekly ? (
         <FactorRow
-          label="Trend (haftalık / günlük)"
+          label={tx('Trend (haftalık / günlük)', 'Trend (weekly / daily)')}
           value={`${TREND_WORD[weekly.direction]} / ${TREND_WORD[alignment.daily]}`}
           note={[
             ALIGNMENT_WORD[alignment.kind],
-            weekly.price_vs_sma50 === null ? `haftalık EMA20'nin ${side(weekly.price_vs_ema20)}` : `haftalık SMA50'nin ${side(weekly.price_vs_sma50)}`,
-            `EMA20 8 haftada ${share(weekly.ema20_slope_8w)} ${weekly.ema20_slope_8w < 0 ? 'geriledi' : 'yükseldi'}`,
-            alignment.effect ? `birleşik skora etkisi ${signed(alignment.effect, 2)}` : null,
+            weekly.price_vs_sma50 === null
+              ? tx(`haftalık EMA20'nin ${side(weekly.price_vs_ema20)}`, `${side(weekly.price_vs_ema20)} the weekly EMA20`)
+              : tx(`haftalık SMA50'nin ${side(weekly.price_vs_sma50)}`, `${side(weekly.price_vs_sma50)} the weekly SMA50`),
+            weekly.ema20_slope_8w < 0
+              ? tx(`EMA20 8 haftada ${share(weekly.ema20_slope_8w)} geriledi`, `EMA20 fell ${share(weekly.ema20_slope_8w)} in 8 weeks`)
+              : tx(`EMA20 8 haftada ${share(weekly.ema20_slope_8w)} yükseldi`, `EMA20 rose ${share(weekly.ema20_slope_8w)} in 8 weeks`),
+            alignment.effect ? `${tx('birleşik skora etkisi', 'effect on combined score')} ${signed(alignment.effect, 2)}` : null,
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -170,8 +192,11 @@ export function ChartRows({ report }: { report: AnalysisReport }) {
       ))}
       {session ? (
         <AppText variant="caption" tone="muted">
-          Devam eden seans: {session.vwap_distance === null ? '' : `VWAP'ın ${side(session.vwap_distance)} · `}momentum{' '}
-          {MOMENTUM_WORD[session.momentum].toLowerCase()} (skora girmez)
+          {tx('Devam eden seans', 'Current session')}:{' '}
+          {session.vwap_distance === null
+            ? ''
+            : tx(`VWAP'ın ${side(session.vwap_distance)} · `, `${side(session.vwap_distance)} VWAP · `)}
+          momentum {MOMENTUM_WORD[session.momentum].toLowerCase()} {tx('(skora girmez)', '(not in the score)')}
         </AppText>
       ) : null}
     </>
@@ -185,7 +210,7 @@ export function CatalystRow({ catalyst }: { catalyst: ReportCatalyst }) {
     <Pressable
       onPress={() => void WebBrowser.openBrowserAsync(catalyst.url)}
       accessibilityRole="link"
-      accessibilityLabel={`${CATALYST_WORD[catalyst.catalyst_type]}: ${text}. Kaynağı aç`}
+      accessibilityLabel={`${CATALYST_WORD[catalyst.catalyst_type]}: ${text}. ${tx('Kaynağı aç', 'Open source')}`}
       style={({ pressed }) => [styles.catalyst, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="caption" tone="muted">
@@ -200,7 +225,10 @@ export function CatalystRow({ catalyst }: { catalyst: ReportCatalyst }) {
 
 /** "Son 72 saat: 5 haber, 2 olay · ağırlıklı olumlu" */
 export function flowHint(flow: NewsFlowInfo): string {
-  return `Son ${flow.window_hours} saat: ${flow.item_count} haber, ${flow.story_count} olay · ${FLOW_WORD[flow.direction]}`;
+  return tx(
+    `Son ${flow.window_hours} saat: ${flow.item_count} haber, ${flow.story_count} olay · ${FLOW_WORD[flow.direction]}`,
+    `Last ${flow.window_hours} hours: ${flow.item_count} news, ${flow.story_count} stories · ${FLOW_WORD[flow.direction]}`,
+  );
 }
 
 /** The stories behind the hint, weightiest first. */
@@ -215,7 +243,7 @@ export function StoryRows({ flow }: { flow: NewsFlowInfo }) {
         <AppText variant="footnote">{s.title}</AppText>
         <AppText variant="caption" tone="muted">
           {relativeTime(s.updated_at)}
-          {s.item_count > 1 ? ` · ${s.item_count} haber` : ''}
+          {s.item_count > 1 ? ` · ${s.item_count} ${tx('haber', 'news')}` : ''}
         </AppText>
       </View>
     </View>
@@ -237,7 +265,7 @@ export function MacroRows({ macro }: { macro: MacroInfo }) {
         </View>
       ))}
       <AppText variant="caption" tone="muted">
-        {macro.mode === 'llm' ? 'Yapay zeka özeti' : 'Kural özeti'} · {relativeTime(macro.as_of)}
+        {macro.mode === 'llm' ? tx('Yapay zeka özeti', 'AI summary') : tx('Kural özeti', 'Rule-based summary')} · {relativeTime(macro.as_of)}
       </AppText>
     </>
   );

@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.language import turkish
 from app.db.models import MacroDigestRow
 from app.digest.facts import TZ_TR
 from app.llm.client import LLMError, StructuredLLM
@@ -98,6 +99,7 @@ class MacroService:
         return _info(row, sections)
 
     # ── job ──────────────────────────────────────────────
+    @turkish
     async def refresh(self) -> bool:
         """Whether new text was written."""
         if not self._settings.macro_enabled:

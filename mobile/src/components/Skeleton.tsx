@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, type DimensionValue, Easing, Platform, StyleSheet, View } from 'react-native';
 
+import { tx } from '@/i18n';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
@@ -47,7 +48,7 @@ export function Bone({ width = '100%', height = 14, round = radius.sm }: { width
 export function WatchlistSkeleton() {
   const t = useTheme();
   return (
-    <SkeletonGroup label="Takip listesi yükleniyor">
+    <SkeletonGroup label={tx('Takip listesi yükleniyor', 'Loading watchlist')}>
       {Array.from({ length: 5 }, (_, i) => (
         <View key={i} style={[styles.row, { borderBottomColor: t.border }]}>
           <View style={{ flex: 1, gap: space.sm }}>
@@ -68,7 +69,7 @@ export function WatchlistSkeleton() {
 export function PortfolioSkeleton() {
   const t = useTheme();
   return (
-    <SkeletonGroup label="Portföy yükleniyor">
+    <SkeletonGroup label={tx('Portföy yükleniyor', 'Loading portfolio')}>
       <View style={{ gap: space.sm, paddingBottom: space.xl }}>
         <Bone width={90} height={12} />
         <Bone width={200} height={34} />
@@ -93,7 +94,7 @@ export function PortfolioSkeleton() {
 export function RadarSkeleton() {
   const t = useTheme();
   return (
-    <SkeletonGroup label="Radar yükleniyor">
+    <SkeletonGroup label={tx('Radar yükleniyor', 'Loading radar')}>
       <View style={{ gap: space.md }}>
         {Array.from({ length: 3 }, (_, i) => (
           <View key={i} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
@@ -115,7 +116,7 @@ export function RadarSkeleton() {
 export function SearchSkeleton() {
   const t = useTheme();
   return (
-    <SkeletonGroup label="Aranıyor">
+    <SkeletonGroup label={tx('Aranıyor', 'Searching')}>
       {Array.from({ length: 4 }, (_, i) => (
         <View key={i} style={[styles.row, { borderBottomColor: t.border }]}>
           <View style={{ flex: 1, gap: space.sm }}>
@@ -132,7 +133,7 @@ export function SearchSkeleton() {
 export function DirectorySkeleton() {
   const t = useTheme();
   return (
-    <SkeletonGroup label="Liste yükleniyor">
+    <SkeletonGroup label={tx('Liste yükleniyor', 'Loading list')}>
       {Array.from({ length: 5 }, (_, i) => (
         <View key={i} style={{ paddingVertical: space.lg, gap: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
           <View style={styles.between}>
@@ -150,7 +151,7 @@ export function DirectorySkeleton() {
 export function NewsSkeleton() {
   const t = useTheme();
   return (
-    <SkeletonGroup label="Haberler yükleniyor">
+    <SkeletonGroup label={tx('Haberler yükleniyor', 'Loading news')}>
       <View style={{ gap: space.md }}>
         {Array.from({ length: 4 }, (_, i) => (
           <View key={i} style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]}>
@@ -170,7 +171,7 @@ export function NewsSkeleton() {
 
 export function PriceSkeleton() {
   return (
-    <SkeletonGroup label="Fiyat yükleniyor">
+    <SkeletonGroup label={tx('Fiyat yükleniyor', 'Loading price')}>
       <View style={{ gap: space.sm, paddingVertical: space.xs }}>
         <Bone width={180} height={34} />
         <Bone width={150} height={14} />
@@ -184,7 +185,7 @@ const CHART_BARS = [0.35, 0.5, 0.42, 0.6, 0.55, 0.72, 0.64, 0.8, 0.7, 0.88, 0.78
 
 export function ChartSkeleton({ height }: { height: number }) {
   return (
-    <SkeletonGroup label="Grafik yükleniyor">
+    <SkeletonGroup label={tx('Grafik yükleniyor', 'Loading chart')}>
       <View style={[styles.chart, { height }]}>
         {CHART_BARS.map((share, i) => (
           <View key={i} style={{ flex: 1 }}>

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { BreakingItem } from '@/api/client';
 import { useBreakingNews } from '@/api/hooks';
+import { localized, tx } from '@/i18n';
 import { codeOf, relativeTime } from '@/lib/format';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -16,10 +17,10 @@ const KEY = 'finance.breaking.dismissed.v1';
 /** Ids older than the server's 24-hour window can never come back; keep the list short. */
 const KEEP = 60;
 
-const REASON: Record<BreakingItem['reason'], string> = {
-  critical_kap: 'Önemli KAP bildirimi',
-  strong_news: 'Güçlü haber akışı',
-};
+const REASON = localized<Record<BreakingItem['reason'], string>>({
+  tr: { critical_kap: 'Önemli KAP bildirimi', strong_news: 'Güçlü haber akışı' },
+  en: { critical_kap: 'Major KAP disclosure', strong_news: 'Strong news flow' },
+});
 
 function useDismissed() {
   const [ids, setIds] = useState<string[] | null>(null);
@@ -54,7 +55,7 @@ export function BreakingBanner() {
   if (!item) return null;
   const code = codeOf(item.symbol);
   const more = open.length - 1;
-  const owner = item.in_portfolio ? 'Portföyünüzde' : 'Takip listenizde';
+  const owner = item.in_portfolio ? tx('Portföyünüzde', 'In your portfolio') : tx('Takip listenizde', 'On your watchlist');
 
   return (
     <View
@@ -63,24 +64,27 @@ export function BreakingBanner() {
       <Pressable
         onPress={() => router.push({ pathname: '/asset/[symbol]', params: { symbol: item.symbol } })}
         accessibilityRole="button"
-        accessibilityLabel={`Acil gelişme. ${code}, ${REASON[item.reason]}: ${item.title}. ${owner}. Ayrıntı için dokunun.`}
+        accessibilityLabel={tx(
+          `Acil gelişme. ${code}, ${REASON[item.reason]}: ${item.title}. ${owner}. Ayrıntı için dokunun.`,
+          `Breaking. ${code}, ${REASON[item.reason]}: ${item.title}. ${owner}. Tap for details.`,
+        )}
         style={({ pressed }) => [styles.body, { opacity: pressed ? 0.6 : 1 }]}>
         <View style={styles.icon}>
           <Icon name="alert" size={18} color={t.warnText} />
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <AppText variant="caption" numberOfLines={1} color={t.warnText} style={{ fontWeight: '700' }}>
-            {`Acil gelişme · ${code}`}
+            {`${tx('Acil gelişme', 'Breaking')} · ${code}`}
           </AppText>
           <AppText variant="footnote" numberOfLines={2}>
             {item.title}
           </AppText>
           <AppText variant="caption" tone="muted" numeric numberOfLines={1}>
-            {`${REASON[item.reason]} · ${item.source_name} · ${relativeTime(item.published_at)}${more > 0 ? ` · +${more} gelişme` : ''}`}
+            {`${REASON[item.reason]} · ${item.source_name} · ${relativeTime(item.published_at)}${more > 0 ? ` · +${more} ${tx('gelişme', 'more')}` : ''}`}
           </AppText>
         </View>
       </Pressable>
-      <IconButton icon="close" size={16} label={`${code} uyarısını kapat`} color={t.textSecondary} onPress={() => dismiss(item.id)} />
+      <IconButton icon="close" size={16} label={tx(`${code} uyarısını kapat`, `Dismiss ${code} alert`)} color={t.textSecondary} onPress={() => dismiss(item.id)} />
     </View>
   );
 }

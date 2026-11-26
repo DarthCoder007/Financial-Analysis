@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { RadarSignal } from '@/api/client';
+import { tx } from '@/i18n';
 import { codeOf, displayName, relativeTime } from '@/lib/format';
 import { CATALYST_WORD, directionColors, flowLabel, RADAR_ICON, RADAR_WORD, triggerText } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
@@ -19,8 +20,8 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
   const [, text] = directionColors(t, signal.direction);
   const code = codeOf(signal.symbol);
   const triggers = triggerText(signal.triggers, signal.direction);
-  const mine = signal.in_portfolio ? 'Portföyünüzde' : signal.in_watchlist ? 'Takibinizde' : null;
-  const footer = [onAsset ? null : mine, signal.mode === 'llm' ? 'Yapay zeka özeti' : 'Kural özeti'].filter(Boolean).join(' · ');
+  const mine = signal.in_portfolio ? tx('Portföyünüzde', 'In your portfolio') : signal.in_watchlist ? tx('Takibinizde', 'On your watchlist') : null;
+  const footer = [onAsset ? null : mine, signal.mode === 'llm' ? tx('Yapay zeka özeti', 'AI summary') : tx('Kural özeti', 'Rule-based summary')].filter(Boolean).join(' · ');
   const news = signal.catalysts[0];
   const kap = signal.kap_impact;
   const flow = flowLabel(signal.news_flow);
@@ -51,7 +52,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
       )}
       <View style={styles.tags}>
         <Pill label={triggers} color={t.textSecondary} background={t.surfaceAlt} />
-        {signal.priority === 'high' ? <Pill label="Yüksek öncelik" color={t.warnText} background={t.warnSoft} /> : null}
+        {signal.priority === 'high' ? <Pill label={tx('Yüksek öncelik', 'High priority')} color={t.warnText} background={t.warnSoft} /> : null}
         {flow ? <Pill label={flow} color={t.textSecondary} background={t.surfaceAlt} /> : null}
       </View>
       <AppText variant="body" tone="secondary">
@@ -77,7 +78,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
         <Pressable
           onPress={() => router.push({ pathname: '/asset/[symbol]', params: { symbol: signal.symbol } })}
           accessibilityRole="button"
-          accessibilityLabel={`${code}, ${RADAR_WORD[signal.direction]}, ${triggers}${signal.priority === 'high' ? ', yüksek öncelik' : ''}${flow ? `, ${flow}` : ''}. ${signal.summary}${kap ? ` ${kapLabel}: ${kap.impact_summary}` : ''}`}
+          accessibilityLabel={`${code}, ${RADAR_WORD[signal.direction]}, ${triggers}${signal.priority === 'high' ? tx(', yüksek öncelik', ', high priority') : ''}${flow ? `, ${flow}` : ''}. ${signal.summary}${kap ? ` ${kapLabel}: ${kap.impact_summary}` : ''}`}
           style={({ pressed }) => ({ gap: space.md, opacity: pressed ? 0.6 : 1 })}>
           {body}
         </Pressable>
@@ -86,7 +87,7 @@ export const RadarCard = memo(function RadarCard({ signal, onAsset }: { signal: 
         <Pressable
           onPress={() => void WebBrowser.openBrowserAsync(news.url)}
           accessibilityRole="link"
-          accessibilityLabel={`${news.source_name}: ${news.title}. Kaynağı aç`}
+          accessibilityLabel={`${news.source_name}: ${news.title}. ${tx('Kaynağı aç', 'Open source')}`}
           style={({ pressed }) => [styles.news, { borderTopColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
           <View style={{ flex: 1, gap: 2 }}>
             <AppText variant="caption" tone="muted">

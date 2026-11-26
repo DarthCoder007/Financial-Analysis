@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 import structlog
 
 from app.core.errors import AppError, RateLimitedError
+from app.core.language import Localized, both
 from app.directory import text
 from app.domain.market_hours import price_refresh_due
 from app.domain.symbols import Symbol
@@ -45,7 +46,7 @@ class Snapshot:
     at: datetime
     volume: int | None
     trend: Trend | None
-    summary: str
+    summary: Localized  # both languages: one load serves every reader
     loaded_at: datetime
 
 
@@ -65,7 +66,7 @@ def snapshot(symbol: Symbol, series: BulkSeries, now: datetime) -> Snapshot:
         at=series.at,
         volume=series.volume,
         trend=facts.trend if facts else None,
-        summary=text.for_prices(facts) if facts else missing,
+        summary=both(lambda: text.for_prices(facts)) if facts else missing,
         loaded_at=now,
     )
 

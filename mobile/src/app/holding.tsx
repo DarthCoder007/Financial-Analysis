@@ -10,6 +10,7 @@ import { Icon } from '@/components/Icon';
 import { DisclaimerLine, FormScreen } from '@/components/Screen';
 import { SearchSkeleton } from '@/components/Skeleton';
 import { AppText, Card, IconButton, Notice, PrimaryButton, QueryNotice, Segmented } from '@/components/ui';
+import { localized, tx } from '@/i18n';
 import {
   amount,
   calendarDay,
@@ -18,6 +19,7 @@ import {
   editable,
   marketOf,
   money,
+  editableDay,
   parseDay,
   parseDecimal,
   pct,
@@ -34,11 +36,14 @@ const MAX_QUANTITY = 1e12;
 const MAX_PRICE = 1e9;
 const FIRST_SHOWN = 20;
 
-const KIND_WORD: Record<TransactionKind, string> = { buy: 'Alış', sell: 'Satış', dividend: 'Temettü' };
-const KINDS: { value: TransactionKind; label: string }[] = [
-  { value: 'buy', label: 'Alış' },
-  { value: 'sell', label: 'Satış' },
-  { value: 'dividend', label: 'Temettü' },
+const KIND_WORD = localized<Record<TransactionKind, string>>({
+  tr: { buy: 'Alış', sell: 'Satış', dividend: 'Temettü' },
+  en: { buy: 'Buy', sell: 'Sell', dividend: 'Dividend' },
+});
+const KINDS = (): { value: TransactionKind; label: string }[] => [
+  { value: 'buy', label: KIND_WORD.buy },
+  { value: 'sell', label: KIND_WORD.sell },
+  { value: 'dividend', label: KIND_WORD.dividend },
 ];
 const symbolOf = (currency: string) => (currency === 'TRY' ? '₺' : currency === 'USD' ? '$' : currency);
 
@@ -69,7 +74,7 @@ function Overview({ position, log, currency }: { position: PortfolioPosition | u
         <View style={styles.between}>
           <View style={{ flexShrink: 1, gap: 2 }}>
             <AppText variant="title" numeric>
-              {position.value === null ? 'Fiyat alınamadı' : amount(position.value, currency)}
+              {position.value === null ? tx('Fiyat alınamadı', 'No price') : amount(position.value, currency)}
             </AppText>
             <AppText variant="footnote" tone="muted" numeric>
               {`${quantityText(position.quantity)} adet · ort. ${unitCost(position.average_cost, currency)}`}
@@ -88,17 +93,17 @@ function Overview({ position, log, currency }: { position: PortfolioPosition | u
         </View>
       ) : (
         <AppText variant="footnote" tone="secondary">
-          Bu varlıkta açık pozisyonunuz yok.
+          {tx('Bu varlıkta açık pozisyonunuz yok.', 'You have no open position in this asset.')}
         </AppText>
       )}
       {(log.totals.length ? log.totals : [{ currency, realized_pnl: 0, dividends: 0 }]).map((total) => (
         <View key={total.currency} style={[styles.figures, { borderTopColor: t.border }]}>
           <Figure
-            label="Gerçekleşen kâr/zarar"
+            label={tx('Gerçekleşen kâr/zarar', 'Realised P/L')}
             value={signedAmount(total.realized_pnl, total.currency)}
             color={directionColors(t, signDirection(total.realized_pnl))[1]}
           />
-          <Figure label="Alınan temettü" value={amount(total.dividends, total.currency)} />
+          <Figure label={tx('Alınan temettü', 'Dividends received')} value={amount(total.dividends, total.currency)} />
         </View>
       ))}
     </Card>
@@ -112,13 +117,13 @@ function Entry({ entry, busy, onUndo }: { entry: Transaction; busy: boolean; onU
   const [, color] = directionColors(t, signDirection(entry.realized_pnl));
   const detail =
     entry.quantity !== null && entry.price !== null
-      ? `${quantityText(entry.quantity)} adet × ${unitCost(entry.price, currency)}`
-      : 'Alınan tutar';
+      ? `${quantityText(entry.quantity)} ${tx('adet', 'units')} × ${unitCost(entry.price, currency)}`
+      : tx('Alınan tutar', 'Amount received');
   const label = `${KIND_WORD[entry.kind]}, ${calendarDay(entry.executed_on)}, ${detail}, ${amount(entry.amount, currency)}`;
   const gain = entry.realized_pnl === null ? null : `${signedAmount(entry.realized_pnl, currency)} · ${pct(entry.realized_pnl_ratio)}`;
   return (
     <View style={[styles.entry, entry.removable && { paddingBottom: 0 }, { borderBottomColor: t.border, opacity: busy ? 0.5 : 1 }]}>
-      <View style={styles.between} accessible accessibilityLabel={gain ? `${label}, gerçekleşen kâr zarar ${gain}` : label}>
+      <View style={styles.between} accessible accessibilityLabel={gain ? `${label}, ${tx('gerçekleşen kâr zarar', 'realised profit and loss')} ${gain}` : label}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={styles.entryTitle}>
             <AppText variant="callout" style={{ fontWeight: '600' }}>
@@ -148,10 +153,10 @@ function Entry({ entry, busy, onUndo }: { entry: Transaction; busy: boolean; onU
           disabled={busy}
           onPress={() => (confirming ? onUndo() : setConfirming(true))}
           accessibilityRole="button"
-          accessibilityLabel={confirming ? `Geri almayı onayla: ${label}` : `Geri al: ${label}`}
+          accessibilityLabel={confirming ? `${tx('Geri almayı onayla', 'Confirm undo')}: ${label}` : `${tx('Geri al', 'Undo')}: ${label}`}
           style={({ pressed }) => [styles.undo, pressed && { opacity: 0.6 }]}>
           <AppText variant="footnote" color={confirming ? t.downText : t.textSecondary} style={{ fontWeight: '600' }}>
-            {confirming ? 'Geri almak için tekrar dokunun' : 'Geri al'}
+            {confirming ? tx('Geri almak için tekrar dokunun', 'Tap again to undo') : tx('Geri al', 'Undo')}
           </AppText>
         </Pressable>
       ) : null}
@@ -171,7 +176,7 @@ function AddForm({
   currency: string;
   held: number;
   last: number | undefined;
-  kinds: typeof KINDS;
+  kinds: ReturnType<typeof KINDS>;
   onDone: () => void;
 }) {
   const t = useTheme();
@@ -180,7 +185,7 @@ function AddForm({
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState(last === undefined ? '' : editable(last));
   const [received, setReceived] = useState('');
-  const [day, setDay] = useState(calendarDay(today));
+  const [day, setDay] = useState(editableDay(today));
   const adder = useAddTransaction();
 
   const q = parseDecimal(quantity);
@@ -192,12 +197,16 @@ function AddForm({
   const numbers = dividend
     ? a !== null && a >= 0.01
     : q !== null && p !== null && q > 0 && p > 0 && q <= MAX_QUANTITY && p <= MAX_PRICE && !tooMany;
-  const dateProblem = !date ? 'Tarihi gün.ay.yıl olarak girin, örneğin 24.11.2026.' : date > today ? 'Tarih gelecekte olamaz.' : null;
+  const dateProblem = !date
+    ? tx('Tarihi gün.ay.yıl olarak girin, örneğin 24.11.2026.', 'Enter the date as day.month.year, for example 24.11.2026.')
+    : date > today
+      ? tx('Tarih gelecekte olamaz.', 'The date cannot be in the future.')
+      : null;
   const badNumber = (text: string, v: number | null) => !!text && (v === null || v <= 0);
   const problem = tooMany
-    ? `En fazla ${quantityText(held)} adet satılabilir.`
+    ? tx(`En fazla ${quantityText(held)} adet satılabilir.`, `At most ${quantityText(held)} units can be sold.`)
     : (dividend ? badNumber(received, a) : badNumber(quantity, q) || badNumber(price, p))
-      ? 'Sıfırdan büyük bir sayı girin, örneğin 12,5.'
+      ? tx('Sıfırdan büyük bir sayı girin, örneğin 12,5.', 'Enter a number above zero, for example 12.5.')
       : dateProblem;
 
   const submit = () => {
@@ -210,16 +219,16 @@ function AddForm({
 
   return (
     <View style={{ gap: space.lg }}>
-      <Segmented label="İşlem türü" options={kinds} value={kind} onChange={setKind} fill />
+      <Segmented label={tx('İşlem türü', 'Transaction type')} options={kinds} value={kind} onChange={setKind} fill />
       {dividend ? (
-        <Field label="Alınan toplam temettü" value={received} onChange={setReceived} placeholder="0,00" suffix={symbolOf(currency)} />
+        <Field label={tx('Alınan toplam temettü', 'Total dividend received')} value={received} onChange={setReceived} placeholder={tx('0,00', '0.00')} suffix={symbolOf(currency)} />
       ) : (
         <>
-          <Field label="Adet" value={quantity} onChange={setQuantity} placeholder="0" suffix="adet" />
-          <Field label="Fiyat (adet başına)" value={price} onChange={setPrice} placeholder="0,00" suffix={symbolOf(currency)} />
+          <Field label={tx('Adet', 'Quantity')} value={quantity} onChange={setQuantity} placeholder="0" suffix={tx('adet', 'units')} />
+          <Field label={tx('Fiyat (adet başına)', 'Price (per unit)')} value={price} onChange={setPrice} placeholder={tx('0,00', '0.00')} suffix={symbolOf(currency)} />
         </>
       )}
-      <Field label="Tarih (gün.ay.yıl)" value={day} onChange={setDay} placeholder="24.11.2026" keyboard="numbers-and-punctuation" />
+      <Field label={tx('Tarih (gün.ay.yıl)', 'Date (day.month.year)')} value={day} onChange={setDay} placeholder="24.11.2026" keyboard="numbers-and-punctuation" />
       <View style={{ minHeight: 18 }} accessibilityLiveRegion="polite">
         {problem ? (
           <AppText variant="footnote" color={t.warnText}>
@@ -232,7 +241,7 @@ function AddForm({
         ) : null}
       </View>
       {adder.error ? <Notice {...describeError(adder.error)} /> : null}
-      <PrimaryButton label={`${KIND_WORD[kind]} kaydet`} busy={adder.isPending} disabled={!numbers || !!dateProblem} onPress={submit} />
+      <PrimaryButton label={tx(`${KIND_WORD[kind]} kaydet`, `Record ${KIND_WORD[kind].toLowerCase()}`)} busy={adder.isPending} disabled={!numbers || !!dateProblem} onPress={submit} />
     </View>
   );
 }
@@ -246,7 +255,7 @@ function Holding({ symbol, position, log }: { symbol: string; position: Portfoli
   const prices = usePrices(symbol, '1mo');
   const currency = position?.currency ?? prices.data?.currency ?? (market === 'BIST' || market === 'TEFAS' ? 'TRY' : 'USD');
   const last = prices.data?.bars.at(-1)?.c;
-  const kinds = KINDS.filter((k) => k.value === 'buy' || (k.value === 'sell' ? !!position : !!position || log.count > 0));
+  const kinds = KINDS().filter((k) => k.value === 'buy' || (k.value === 'sell' ? !!position : !!position || log.count > 0));
   const entries = all ? log.transactions : log.transactions.slice(0, FIRST_SHOWN);
 
   return (
@@ -258,7 +267,7 @@ function Holding({ symbol, position, log }: { symbol: string; position: Portfoli
         </AppText>
         {last !== undefined ? (
           <AppText variant="footnote" tone="secondary" numeric>
-            Son fiyat {money(last, currency, market)}
+            {tx('Son fiyat', 'Last price')} {money(last, currency, market)}
           </AppText>
         ) : null}
       </View>
@@ -270,7 +279,7 @@ function Holding({ symbol, position, log }: { symbol: string; position: Portfoli
           style={({ pressed }) => [styles.link, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
           <Icon name="chart" size={16} color={t.text} />
           <AppText variant="callout" style={{ fontWeight: '600' }}>
-            Grafik ve analiz
+            {tx('Grafik ve analiz', 'Chart and analysis')}
           </AppText>
         </Pressable>
         {position ? (
@@ -279,7 +288,7 @@ function Holding({ symbol, position, log }: { symbol: string; position: Portfoli
             accessibilityRole="button"
             style={({ pressed }) => [styles.link, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
             <AppText variant="callout" style={{ fontWeight: '600' }}>
-              Düzenle
+              {tx('Düzenle', 'Edit')}
             </AppText>
           </Pressable>
         ) : null}
@@ -287,10 +296,10 @@ function Holding({ symbol, position, log }: { symbol: string; position: Portfoli
       {adding ? (
         <View style={{ gap: space.md }}>
           <View style={styles.between}>
-            <AppText variant="headline">İşlem ekle</AppText>
+            <AppText variant="headline">{tx('İşlem ekle', 'Add transaction')}</AppText>
             <Pressable onPress={() => setAdding(false)} accessibilityRole="button" style={styles.textButton}>
               <AppText variant="callout" tone="secondary" style={{ fontWeight: '600' }}>
-                Vazgeç
+                {tx('Vazgeç', 'Cancel')}
               </AppText>
             </Pressable>
           </View>
@@ -305,30 +314,33 @@ function Holding({ symbol, position, log }: { symbol: string; position: Portfoli
           />
         </View>
       ) : (
-        <PrimaryButton label="İşlem ekle" onPress={() => setAdding(true)} />
+        <PrimaryButton label={tx('İşlem ekle', 'Add transaction')} onPress={() => setAdding(true)} />
       )}
       <View>
         <AppText variant="headline" style={{ paddingBottom: space.xs }}>
-          İşlem geçmişi
+          {tx('İşlem geçmişi', 'Transaction history')}
         </AppText>
         {undo.error ? <Notice {...describeError(undo.error)} /> : null}
         {entries.length ? (
           entries.map((e) => <Entry key={e.id} entry={e} busy={undo.isPending} onUndo={() => undo.undo(e.id)} />)
         ) : (
           <AppText variant="footnote" tone="secondary">
-            Henüz kayıtlı işlem yok. Eklediğiniz alış, satış ve temettüler burada listelenir.
+            {tx('Henüz kayıtlı işlem yok. Eklediğiniz alış, satış ve temettüler burada listelenir.', 'No transactions yet. The buys, sells and dividends you add are listed here.')}
           </AppText>
         )}
         {!all && log.transactions.length > FIRST_SHOWN ? (
           <Pressable onPress={() => setAll(true)} accessibilityRole="button" style={styles.undo}>
             <AppText variant="callout" style={{ fontWeight: '600' }}>
-              Tümünü göster
+              {tx('Tümünü göster', 'Show all')}
             </AppText>
           </Pressable>
         ) : null}
       </View>
       <AppText variant="caption" tone="muted">
-        Ortalama maliyet yöntemi kullanılır; komisyon ve vergi dahil değildir. Pozisyonu elle düzenlemek işlem olarak kaydedilmez.
+        {tx(
+          'Ortalama maliyet yöntemi kullanılır; komisyon ve vergi dahil değildir. Pozisyonu elle düzenlemek işlem olarak kaydedilmez.',
+          'The average cost method is used; commission and tax are not included. Editing the position by hand is not recorded as a transaction.',
+        )}
       </AppText>
       <DisclaimerLine text={log.disclaimer} />
     </ScrollView>
@@ -347,9 +359,9 @@ export default function HoldingScreen() {
     <FormScreen>
       <View style={styles.header}>
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
-          İşlemler
+          {tx('İşlemler', 'Transactions')}
         </AppText>
-        <IconButton icon="close" label="Kapat" color={t.text} onPress={close} />
+        <IconButton icon="close" label={tx('Kapat', 'Close')} color={t.text} onPress={close} />
       </View>
       {portfolio.data && log.data ? (
         <Holding key={symbol} symbol={symbol} position={position} log={log.data} />

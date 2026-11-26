@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
+import { tx } from '@/i18n';
 import { type Candle, candlePaths, extent, linePath, slotScale } from '@/lib/chartGeometry';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
@@ -46,7 +47,7 @@ export function PriceChart({
 export function SessionLegend({ session, format }: { session: SessionLines; format: (v: number) => string }) {
   const t = useTheme();
   const items = [
-    { key: 'Önceki kapanış', value: session.previousClose, color: t.textMuted, dash: '4 3' },
+    { key: tx('Önceki kapanış', 'Previous close'), value: session.previousClose, color: t.textMuted, dash: '4 3' },
     { key: 'VWAP', value: session.vwap, color: t.neutral, dash: undefined },
   ];
   return (

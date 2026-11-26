@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { type Alert, fetchClient, type MorningDigest } from '@/api/client';
 import { getDeviceId } from '@/api/device';
 import { loadServer } from '@/api/server';
+import { loadLang, localized, tx } from '@/i18n';
 
 import { codeOf } from './format';
 import { RADAR_WORD, triggerText } from './labels';
@@ -25,15 +26,24 @@ const SHOWN_MAX = 300;
 const INTERVAL_MINUTES = 15;
 /** More than this at once becomes one summary notification. */
 const MAX_AT_ONCE = 3;
-const NOTE = 'Bilgi amaçlıdır; yatırım danışmanlığı değildir.';
+const NOTE = () => tx('Bilgi amaçlıdır; yatırım danışmanlığı değildir.', 'For information only; not investment advice.');
 
-const CHANNELS = {
-  radar: 'Radar sinyalleri',
-  negative_kap: 'Olumsuz KAP bildirimleri',
-  price_alert: 'Fiyat ve RSI alarmları',
-  digest: 'Sabah bülteni',
-  test: 'Deneme bildirimi',
-} as const;
+const CHANNELS = localized({
+  tr: {
+    radar: 'Radar sinyalleri',
+    negative_kap: 'Olumsuz KAP bildirimleri',
+    price_alert: 'Fiyat ve RSI alarmları',
+    digest: 'Sabah bülteni',
+    test: 'Deneme bildirimi',
+  },
+  en: {
+    radar: 'Radar signals',
+    negative_kap: 'Negative KAP disclosures',
+    price_alert: 'Price and RSI alerts',
+    digest: 'Morning brief',
+    test: 'Test notification',
+  },
+});
 type Channel = keyof typeof CHANNELS;
 
 export type PermissionState = 'granted' | 'undetermined' | 'denied';
@@ -121,14 +131,17 @@ function alertText(a: Alert): [title: string, body: string] | null {
   const code = codeOf(a.symbol);
   switch (a.kind) {
     case 'radar':
-      return [`${code}: ${RADAR_WORD[a.direction]}`, `${triggerText(a.triggers, a.direction)}. ${NOTE}`];
+      return [`${code}: ${RADAR_WORD[a.direction]}`, `${triggerText(a.triggers, a.direction)}. ${NOTE()}`];
     case 'negative_kap':
-      return [`${code}: Olumsuz KAP bildirimi`, `${a.title ?? ''}\nYapay zeka değerlendirmesi. ${NOTE}`];
+      return [
+        `${code}: ${tx('Olumsuz KAP bildirimi', 'Negative KAP disclosure')}`,
+        `${a.title ?? ''}\n${tx('Yapay zeka değerlendirmesi.', 'AI assessment.')} ${NOTE()}`,
+      ];
     case 'price_alert': {
       const own = a.price_alert;
       if (!own) return null;
-      const value = own.triggered_value === null ? '' : ` Son değer: ${alertValue(own, own.triggered_value)}.`;
-      return [`${code}: Alarm gerçekleşti`, `${conditionText(own)}.${value} ${NOTE}`];
+      const value = own.triggered_value === null ? '' : ` ${tx('Son değer', 'Last value')}: ${alertValue(own, own.triggered_value)}.`;
+      return [`${code}: ${tx('Alarm gerçekleşti', 'Alert triggered')}`, `${conditionText(own)}.${value} ${NOTE()}`];
     }
     default:
       return null; // a kind of a newer server
@@ -142,12 +155,21 @@ async function presentAlert(a: Alert): Promise<void> {
 
 async function presentDigest(d: MorningDigest): Promise<void> {
   const bullets = d.bullets.map((b) => `• ${b}`).join('\n');
-  await present('digest', d.id, 'Sabah bülteni', `${bullets}\n${d.ai_generated ? 'Yapay zeka özeti. ' : ''}${NOTE}`, { kind: 'digest' });
+  const origin = d.ai_generated ? `${tx('Yapay zeka özeti.', 'AI summary.')} ` : '';
+  await present('digest', d.id, tx('Sabah bülteni', 'Morning brief'), `${bullets}\n${origin}${NOTE()}`, { kind: 'digest' });
 }
 
 export async function presentTest(): Promise<void> {
   await setUpChannels();
-  await present('test', 'test', 'Esvex bildirimleri çalışıyor', 'Radar sinyalleri, KAP bildirimleri, alarmlarınız ve sabah bülteni böyle görünecek.', {
+  await present(
+    'test',
+    'test',
+    tx('Esvex bildirimleri çalışıyor', 'Esvex notifications work'),
+    tx(
+      'Radar sinyalleri, KAP bildirimleri, alarmlarınız ve sabah bülteni böyle görünecek.',
+      'Radar signals, KAP disclosures, your alerts and the morning brief will look like this.',
+    ),
+    {
     kind: 'test',
   });
 }
@@ -164,6 +186,7 @@ async function shownIds(): Promise<string[]> {
 async function check(): Promise<number> {
   if ((await enabledChoice()) !== true || (await permission()) !== 'granted') return 0;
   await loadServer();
+  await loadLang(); // a background run starts without the app: texts in the chosen language
   const { data, error } = await fetchClient.GET('/api/v1/alerts', {
     params: { header: { 'X-Device-Id': await getDeviceId() } },
   });
@@ -181,7 +204,7 @@ async function check(): Promise<number> {
     for (const a of found) await presentAlert(a);
   } else {
     const codes = [...new Set(found.map((a) => codeOf(a.symbol)))].join(', ');
-    await present('radar', 'summary', `${found.length} yeni uyarı`, `${codes}. ${NOTE}`, { kind: 'summary' });
+    await present('radar', 'summary', tx(`${found.length} yeni uyarı`, `${found.length} new alerts`), `${codes}. ${NOTE()}`, { kind: 'summary' });
   }
   // After presenting: a failure above is retried, and a repeat only replaces the notification.
   const ids = [...(digest ? [digest.id] : []), ...fresh.map((a) => a.id)];

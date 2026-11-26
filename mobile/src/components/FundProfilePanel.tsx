@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import type { FundProfile } from '@/api/client';
 import { errorCode } from '@/api/errors';
 import { useFundProfile } from '@/api/hooks';
-import { compactAmount, displayName, nf, shortDate } from '@/lib/format';
+import { tx } from '@/i18n';
+import { compactAmount, displayName, nf, percent, shortDate } from '@/lib/format';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
@@ -15,7 +16,7 @@ import { AppText, QueryNotice } from './ui';
 const RISK_STEPS = [1, 2, 3, 4, 5, 6, 7];
 
 function share(weight: number): string {
-  return weight > 0 && weight < 0.001 ? '<%0,1' : `${weight < 0 ? '−' : ''}%${nf(Math.abs(weight) * 100, 1)}`;
+  return weight > 0 && weight < 0.001 ? `<${percent(0.1, 1)}` : `${weight < 0 ? '−' : ''}${percent(Math.abs(weight) * 100, 1)}`;
 }
 
 function Allocation({ shares }: { shares: NonNullable<FundProfile['allocation']> }) {
@@ -76,27 +77,27 @@ function RiskScale({ risk }: { risk: number }) {
 }
 
 function Values({ data }: { data: FundProfile }) {
-  const none = 'Veri yok';
+  const none = tx('Veri yok', 'No data');
   return (
     <>
       {data.allocation ? (
         <Allocation shares={data.allocation} />
       ) : (
         <AppText variant="footnote" tone="secondary">
-          Varlık dağılımı şu an yayımlanmıyor.
+          {tx('Varlık dağılımı şu an yayımlanmıyor.', 'The asset allocation is not published right now.')}
         </AppText>
       )}
       <View>
-        <Row label="Risk değeri" value={data.risk === null ? none : `${data.risk} / 7`}>
+        <Row label={tx('Risk değeri', 'Risk score')} value={data.risk === null ? none : `${data.risk} / 7`}>
           {data.risk === null ? null : <RiskScale risk={data.risk} />}
         </Row>
-        <Row label="Kurucu" value={data.founder === null ? none : displayName(data.founder, none)} />
-        <Row label="Kategori" value={data.category ?? none} />
-        <Row label="Fon büyüklüğü" value={data.size === null ? none : compactAmount(data.size, data.currency)} />
-        <Row label="Yatırımcı sayısı" value={data.investors === null ? none : nf(data.investors, 0)} />
+        <Row label={tx('Kurucu', 'Manager')} value={data.founder === null ? none : displayName(data.founder, none)} />
+        <Row label={tx('Kategori', 'Category')} value={data.category ?? none} />
+        <Row label={tx('Fon büyüklüğü', 'Fund size')} value={data.size === null ? none : compactAmount(data.size, data.currency)} />
+        <Row label={tx('Yatırımcı sayısı', 'Investors')} value={data.investors === null ? none : nf(data.investors, 0)} />
       </View>
       <AppText variant="caption" tone="muted">
-        {data.source} · {shortDate(data.fetched_at)} · Kurucu, fon unvanından alınır.
+        {data.source} · {shortDate(data.fetched_at)} · {tx('Kurucu, fon unvanından alınır.', "The manager is taken from the fund's name.")}
       </AppText>
     </>
   );
@@ -109,13 +110,13 @@ export function FundProfilePanel({ symbol }: { symbol: string }) {
   if (errorCode(query.error) === 'SYMBOL_NOT_FOUND') {
     return (
       <AppText variant="footnote" tone="secondary">
-        Bu fon için künye yayımlanmıyor.
+        {tx('Bu fon için künye yayımlanmıyor.', 'No profile is published for this fund.')}
       </AppText>
     );
   }
   if (query.error) return <QueryNotice query={query} />;
   return (
-    <SkeletonGroup label="Fon künyesi yükleniyor">
+    <SkeletonGroup label={tx('Fon künyesi yükleniyor', 'Loading fund profile')}>
       <View style={{ gap: space.lg }}>
         <Bone width="100%" height={10} />
         {[0, 1, 2, 3].map((i) => (
@@ -138,16 +139,18 @@ export function FundSizeCard({ symbol }: { symbol: string }) {
   const query = useFundProfile(symbol);
   const data = query.data;
   if (errorCode(query.error) === 'SYMBOL_NOT_FOUND') return null;
-  const size = data?.size == null ? 'Veri yok' : compactAmount(data.size, data.currency);
-  const investors = data?.investors == null ? 'Veri yok' : nf(data.investors, 0);
+  const size = data?.size == null ? tx('Veri yok', 'No data') : compactAmount(data.size, data.currency);
+  const investors = data?.investors == null ? tx('Veri yok', 'No data') : nf(data.investors, 0);
   return (
     <View
       accessible
-      accessibilityLabel={data ? `Fon büyüklüğü ${size}, yatırımcı sayısı ${investors}` : 'Fon büyüklüğü yükleniyor'}
+      accessibilityLabel={
+        data ? tx(`Fon büyüklüğü ${size}, yatırımcı sayısı ${investors}`, `Fund size ${size}, investors ${investors}`) : tx('Fon büyüklüğü yükleniyor', 'Loading fund size')
+      }
       style={[styles.sizeCard, { backgroundColor: t.surface, borderColor: t.border }]}>
       <View style={styles.sizeCell}>
         <AppText variant="caption" tone="muted">
-          Fon büyüklüğü
+          {tx('Fon büyüklüğü', 'Fund size')}
         </AppText>
         {data ? (
           <AppText variant="headline" numeric numberOfLines={1}>
@@ -160,7 +163,7 @@ export function FundSizeCard({ symbol }: { symbol: string }) {
       <View style={[styles.sizeDivider, { backgroundColor: t.border }]} />
       <View style={styles.sizeCell}>
         <AppText variant="caption" tone="muted">
-          Yatırımcı sayısı
+          {tx('Yatırımcı sayısı', 'Investors')}
         </AppText>
         {data ? (
           <AppText variant="headline" numeric numberOfLines={1}>
@@ -176,7 +179,8 @@ export function FundSizeCard({ symbol }: { symbol: string }) {
         </View>
       ) : null}
       <AppText variant="caption" tone="muted" style={{ flexBasis: '100%' }}>
-        Fonlarda borsadaki gibi günlük işlem hacmi yayımlanmaz.{data ? ` TEFAS · ${shortDate(data.fetched_at)}` : ''}
+        {tx('Fonlarda borsadaki gibi günlük işlem hacmi yayımlanmaz.', 'Funds publish no daily trading volume as exchanges do.')}
+        {data ? ` TEFAS · ${shortDate(data.fetched_at)}` : ''}
       </AppText>
     </View>
   );

@@ -11,6 +11,7 @@ import { Icon } from '@/components/Icon';
 import { DisclaimerLine, FormScreen } from '@/components/Screen';
 import { SearchSkeleton } from '@/components/Skeleton';
 import { AppText, IconButton, Notice, PrimaryButton, QueryNotice, Segmented } from '@/components/ui';
+import { tx } from '@/i18n';
 import { codeOf, displayName, marketOf, money, parseDecimal, relativeTime } from '@/lib/format';
 import { supported as notificationsSupported } from '@/lib/notifications';
 import { alertValue, conditionText, RSI_MAX, RSI_MIN } from '@/lib/priceAlerts';
@@ -21,13 +22,13 @@ const MAX_PRICE = 1e9;
 
 type Subject = 'price' | 'rsi';
 type Side = 'above' | 'below';
-const SUBJECTS: { value: Subject; label: string }[] = [
-  { value: 'price', label: 'Fiyat' },
+const SUBJECTS = (): { value: Subject; label: string }[] => [
+  { value: 'price', label: tx('Fiyat', 'Price') },
   { value: 'rsi', label: 'RSI' },
 ];
-const SIDES: { value: Side; label: string }[] = [
-  { value: 'above', label: 'Üstüne çıkınca' },
-  { value: 'below', label: 'Altına inince' },
+const SIDES = (): { value: Side; label: string }[] => [
+  { value: 'above', label: tx('Üstüne çıkınca', 'Rises above') },
+  { value: 'below', label: tx('Altına inince', 'Falls below') },
 ];
 
 function close() {
@@ -48,11 +49,11 @@ function AlertRow({ alert, busy, onRemove }: { alert: PriceAlert; busy: boolean;
         </AppText>
         <AppText variant="caption" tone="muted" numeric>
           {done && alert.triggered_value !== null
-            ? `Gerçekleşti: ${alertValue(alert, alert.triggered_value)} · ${relativeTime(alert.triggered_at ?? '')}`
-            : `Bekliyor · ${relativeTime(alert.created_at)} kuruldu`}
+            ? `${tx('Gerçekleşti', 'Triggered')}: ${alertValue(alert, alert.triggered_value)} · ${relativeTime(alert.triggered_at ?? '')}`
+            : tx(`Bekliyor · ${relativeTime(alert.created_at)} kuruldu`, `Waiting · set ${relativeTime(alert.created_at)}`)}
         </AppText>
       </View>
-      <IconButton icon="close" size={16} label={`Alarmı sil: ${condition}`} color={t.textSecondary} onPress={onRemove} />
+      <IconButton icon="close" size={16} label={`${tx('Alarmı sil', 'Delete alert')}: ${condition}`} color={t.textSecondary} onPress={onRemove} />
     </View>
   );
 }
@@ -75,7 +76,9 @@ function AlertForm({ symbol }: { symbol: string }) {
   const kind: PriceAlertKind = `${subject}_${side}`;
   const value = parseDecimal(text);
   const valid = value !== null && (rsi ? value >= RSI_MIN && value <= RSI_MAX : value > 0 && value <= MAX_PRICE);
-  const problem = !text || valid ? null : rsi ? 'RSI eşiği 1 ile 99 arasında olmalı.' : 'Sıfırdan büyük bir fiyat girin, örneğin 12,5.';
+  const problem = !text || valid ? null : rsi
+      ? tx('RSI eşiği 1 ile 99 arasında olmalı.', 'The RSI threshold must be between 1 and 99.')
+      : tx('Sıfırdan büyük bir fiyat girin, örneğin 12,5.', 'Enter a price above zero, for example 12.5.');
   const silent = notificationsSupported && notifications && !(notifications.choice === true && notifications.permission === 'granted');
   const mine = (list.data?.items ?? []).filter((a) => a.symbol === symbol);
   const change = <T,>(set: (v: T) => void) => (v: T) => {
@@ -92,14 +95,14 @@ function AlertForm({ symbol }: { symbol: string }) {
         </AppText>
         {last !== undefined ? (
           <AppText variant="footnote" tone="secondary" numeric>
-            Son fiyat {money(last, currency, market)}
+            {tx('Son fiyat', 'Last price')} {money(last, currency, market)}
           </AppText>
         ) : null}
       </View>
       <View style={{ gap: space.md }}>
         <Segmented
-          label="Alarm türü"
-          options={SUBJECTS}
+          label={tx('Alarm türü', 'Alert type')}
+          options={SUBJECTS()}
           value={subject}
           fill
           onChange={(v) => {
@@ -107,10 +110,10 @@ function AlertForm({ symbol }: { symbol: string }) {
             setText('');
           }}
         />
-        <Segmented label="Koşul" options={SIDES} value={side} onChange={change(setSide)} fill />
+        <Segmented label={tx('Koşul', 'Condition')} options={SIDES()} value={side} onChange={change(setSide)} fill />
       </View>
       <Field
-        label={rsi ? 'RSI eşiği (14 günlük)' : 'Alarm fiyatı'}
+        label={rsi ? tx('RSI eşiği (14 günlük)', 'RSI threshold (14-day)') : tx('Alarm fiyatı', 'Alert price')}
         value={text}
         onChange={change(setText)}
         placeholder={rsi ? (side === 'below' ? '30' : '70') : '0,00'}
@@ -124,24 +127,30 @@ function AlertForm({ symbol }: { symbol: string }) {
           </AppText>
         ) : valid ? (
           <AppText variant="footnote" tone="secondary" numeric>
-            {conditionText({ kind, currency, market: market as PriceAlert['market'], threshold: value })} olduğunda bir kez haber verilir.
+            {tx(
+              `${conditionText({ kind, currency, market: market as PriceAlert['market'], threshold: value })} olduğunda bir kez haber verilir.`,
+              `You are told once when it is ${conditionText({ kind, currency, market: market as PriceAlert['market'], threshold: value })}.`,
+            )}
           </AppText>
         ) : null}
       </View>
       {adder.error || remover.error ? <Notice {...describeError(adder.error ?? remover.error)} /> : null}
       <PrimaryButton
-        label="Alarm Kur"
+        label={tx('Alarm Kur', 'Set Alert')}
         busy={adder.isPending}
         disabled={!valid}
         onPress={() => valid && adder.add({ symbol, kind, threshold: value }, () => setText(''))}
       />
       {silent ? (
-        <Notice title="Bildirimler kapalı" message="Alarm gerçekleştiğinde haber verilmesi için Ayarlar’dan bildirimleri açın." />
+        <Notice
+          title={tx('Bildirimler kapalı', 'Notifications are off')}
+          message={tx('Alarm gerçekleştiğinde haber verilmesi için Ayarlar’dan bildirimleri açın.', 'Turn on notifications in Settings to be told when an alert triggers.')}
+        />
       ) : null}
       {mine.length ? (
         <View>
           <AppText variant="caption" tone="muted">
-            Bu varlığın alarmları
+            {tx('Bu varlığın alarmları', 'Alerts for this asset')}
           </AppText>
           {mine.map((a) => (
             <AlertRow key={a.id} alert={a} busy={remover.isPending && remover.variables?.params.path.alert_id === a.id} onRemove={() => remover.remove(a.id)} />
@@ -151,8 +160,10 @@ function AlertForm({ symbol }: { symbol: string }) {
         <QueryNotice query={list} />
       ) : null}
       <AppText variant="caption" tone="muted">
-        Alarmlar yaklaşık 10 dakikada bir, gecikmeli olabilen son fiyatla sunucuda kontrol edilir; arada oluşup geri dönen hareketler
-        kaçabilir. RSI, günlük mumlardan hesaplanır.
+        {tx(
+          'Alarmlar yaklaşık 10 dakikada bir, gecikmeli olabilen son fiyatla sunucuda kontrol edilir; arada oluşup geri dönen hareketler kaçabilir. RSI, günlük mumlardan hesaplanır.',
+          'Alerts are checked on the server about every 10 minutes against the last price, which may be delayed; a move that comes and goes in between can be missed. RSI is calculated from daily candles.',
+        )}
       </AppText>
       <DisclaimerLine text={list.data?.disclaimer} />
     </ScrollView>
@@ -168,9 +179,9 @@ export default function PriceAlertScreen() {
     <FormScreen>
       <View style={styles.header}>
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
-          Alarm Kur
+          {tx('Alarm Kur', 'Set Alert')}
         </AppText>
-        <IconButton icon="close" label="Kapat" color={t.text} onPress={close} />
+        <IconButton icon="close" label={tx('Kapat', 'Close')} color={t.text} onPress={close} />
       </View>
       {symbol ? (
         <AlertForm key={symbol} symbol={symbol} />

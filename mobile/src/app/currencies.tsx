@@ -9,6 +9,7 @@ import { rateValue, ratesOrigin } from '@/components/LiveRates';
 import { BackHeader, DisclaimerLine, Screen } from '@/components/Screen';
 import { DirectorySkeleton } from '@/components/Skeleton';
 import { AppText, Card, Chip, IconButton, QueryNotice } from '@/components/ui';
+import { tx } from '@/i18n';
 import { convert, type Unit, unitPrices, UNITS } from '@/lib/convert';
 import { nf, parseDecimal, pct } from '@/lib/format';
 import { directionColors, signDirection, TREND_NOTE } from '@/lib/labels';
@@ -48,7 +49,7 @@ function RateRow({ rate, onPress }: { rate: FxRateItem; onPress: (() => void) | 
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={`${rate.label}, ${rate.name}, ${rateValue(rate)}, günlük ${pct(rate.change_1d)}. ${rate.summary}${onPress ? ' Çeviricide seç' : ''}`}
+      accessibilityLabel={`${rate.label}, ${rate.name}, ${rateValue(rate)}, ${tx('günlük', 'daily')} ${pct(rate.change_1d)}. ${rate.summary}${onPress ? tx(' Çeviricide seç', ' Choose in converter') : ''}`}
       style={({ pressed }) => [styles.rate, { borderBottomColor: t.border }, pressed && { opacity: 0.6 }]}>
       <View style={styles.rateTop}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -100,7 +101,7 @@ export default function CurrenciesScreen() {
 
   return (
     <Screen>
-      <BackHeader title="Döviz" subtitle={data ? ratesOrigin(data) : undefined} />
+      <BackHeader title={tx('Döviz', 'FX')} subtitle={data ? ratesOrigin(data) : undefined} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -113,22 +114,22 @@ export default function CurrenciesScreen() {
             <Card style={{ gap: space.lg }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <AppText variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
-                  Kur çevirici
+                  {tx('Kur çevirici', 'Currency converter')}
                 </AppText>
-                <IconButton icon="exchange" label="Birimleri değiştir" onPress={swap} />
+                <IconButton icon="exchange" label={tx('Birimleri değiştir', 'Swap units')} onPress={swap} />
               </View>
-              <Field label="Tutar" value={text} onChange={setText} placeholder="100" suffix={unitLabel(from)} />
-              <UnitChips label="Çevrilecek" value={from} available={available} onChange={chooseFrom} />
-              <UnitChips label="Karşılığı" value={to} available={available} onChange={chooseTo} />
+              <Field label={tx('Tutar', 'Amount')} value={text} onChange={setText} placeholder="100" suffix={unitLabel(from)} />
+              <UnitChips label={tx('Çevrilecek', 'From')} value={from} available={available} onChange={chooseFrom} />
+              <UnitChips label={tx('Karşılığı', 'To')} value={to} available={available} onChange={chooseTo} />
               <View accessible accessibilityLiveRegion="polite" style={[styles.result, { borderTopColor: t.border }]}>
                 <AppText variant="title" numeric>
                   {result === null ? '—' : `${nf(result, result >= 1 || result === 0 ? 2 : 4)} ${unitLabel(to)}`}
                 </AppText>
                 <AppText variant="caption" tone="muted" numeric>
                   {text.trim() && typed === null
-                    ? 'Geçerli bir tutar yazın, örneğin 1.250,50'
+                    ? tx('Geçerli bir tutar yazın, örneğin 1.250,50', 'Enter a valid amount, for example 1,250.50')
                     : one === null
-                      ? 'Bu birimin kuru şu anda alınamıyor.'
+                      ? tx('Bu birimin kuru şu anda alınamıyor.', 'No rate for this unit right now.')
                       : `1 ${unitLabel(from)} = ${nf(one, one >= 1 ? 4 : 6)} ${unitLabel(to)}`}
                 </AppText>
               </View>
@@ -144,12 +145,12 @@ export default function CurrenciesScreen() {
           ) : null}
           {data?.unavailable.length ? (
             <AppText variant="footnote" tone="secondary">
-              Bazı kurlar şu anda alınamıyor; birkaç dakika sonra yeniden denenir.
+              {tx('Bazı kurlar şu anda alınamıyor; birkaç dakika sonra yeniden denenir.', 'Some rates are unavailable right now; they are tried again in a few minutes.')}
             </AppText>
           ) : null}
           {data ? (
             <AppText variant="caption" tone="muted">
-              {TREND_NOTE} {data.note}
+              {TREND_NOTE()} {data.note}
             </AppText>
           ) : null}
         </ScrollView>

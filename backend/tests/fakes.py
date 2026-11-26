@@ -94,6 +94,7 @@ class FakeLLM:
             CatalystsOut: catalysts,
         }
         self.calls: list[tuple[str, str, str]] = []  # (output type, model, user message)
+        self.systems: list[str] = []  # system prompt of every call
         self.usage: tuple[TokenUsage, ...] = ()  # billed for every answer
 
     def count(self, output: type[BaseModel]) -> int:
@@ -116,6 +117,7 @@ class FakeLLM:
         assert system
         assert "<news id=" not in system
         self.calls.append((output.__name__, model, user))
+        self.systems.append(system)
         handler = self.handlers.get(output)
         if handler is None:
             raise LLMError("no fake handler")

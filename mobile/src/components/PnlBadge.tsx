@@ -1,7 +1,9 @@
+
 import { router } from "expo-router";
 import { StyleSheet } from "react-native";
 
 import { usePortfolio } from "@/api/hooks";
+import { tx } from "@/i18n";
 import { setHomeSection } from "@/lib/homeSection";
 import { pct } from "@/lib/format";
 import { directionColors, signDirection } from "@/lib/labels";
@@ -33,7 +35,7 @@ export function PnlBadge() {
         router.navigate("/");
       }}
       accessibilityRole="button"
-      accessibilityLabel={`Portföy kâr zarar ${text}. Portföyü aç`}
+      accessibilityLabel={tx(`Portföy kâr zarar ${text}. Portföyü aç`, `Portfolio profit and loss ${text}. Open portfolio`)}
       hitSlop={6}
       style={({ pressed }) => [
         styles.badge,

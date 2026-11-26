@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { Disclaimer, Screen } from '@/components/Screen';
 import { SearchSkeleton } from '@/components/Skeleton';
 import { AppText, Card, CenterState, Dot, IconButton, QueryNotice } from '@/components/ui';
+import { tx } from '@/i18n';
 import { calendarDay, clockTime, codeOf, displayName, money, pct } from '@/lib/format';
 import { directionColors, signDirection } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
@@ -30,7 +31,7 @@ function CloseRow({ item }: { item: MorningDigest['closes'][number] }) {
     <Pressable
       onPress={() => openAsset(item.symbol)}
       accessibilityRole="button"
-      accessibilityLabel={`${code}, ${item.name}, son kapanış ${money(item.close, 'USD', 'NYSE')}, ${pct(item.change_1d)}`}
+      accessibilityLabel={`${code}, ${item.name}, ${tx('son kapanış', 'last close')} ${money(item.close, 'USD', 'NYSE')}, ${pct(item.change_1d)}`}
       style={({ pressed }) => [styles.row, { borderBottomColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <AppText variant="callout" style={{ fontWeight: '600' }}>
@@ -80,7 +81,7 @@ function Body({ digest, disclaimer }: { digest: MorningDigest; disclaimer: strin
   return (
     <ScrollView contentContainerStyle={styles.body}>
       <AppText variant="footnote" tone="muted" numeric>
-        {`${calendarDay(digest.date)} · ${clockTime(Date.parse(digest.generated_at))}${digest.ai_generated ? ' · Yapay zeka özeti' : ''}`}
+        {`${calendarDay(digest.date)} · ${clockTime(Date.parse(digest.generated_at))}${digest.ai_generated ? ` · ${tx('Yapay zeka özeti', 'AI summary')}` : ''}`}
       </AppText>
       <Card style={{ gap: space.lg }}>
         {digest.bullets.map((bullet) => (
@@ -97,7 +98,7 @@ function Body({ digest, disclaimer }: { digest: MorningDigest; disclaimer: strin
       {digest.disclosures.length ? (
         <View>
           <AppText variant="caption" tone="muted">
-            Yeni KAP bildirimleri
+            {tx('Yeni KAP bildirimleri', 'New KAP disclosures')}
           </AppText>
           {digest.disclosures.map((d) => (
             <DisclosureRow key={d.url} item={d} />
@@ -107,7 +108,7 @@ function Body({ digest, disclaimer }: { digest: MorningDigest; disclaimer: strin
       {digest.closes.length && session ? (
         <View>
           <AppText variant="caption" tone="muted" numeric>
-            {`ABD kapanışları · ${calendarDay(session)}`}
+            {`${tx('ABD kapanışları', 'US closes')} · ${calendarDay(session)}`}
           </AppText>
           {digest.closes.map((c) => (
             <CloseRow key={c.symbol} item={c} />
@@ -127,16 +128,19 @@ export default function DigestScreen() {
     <Screen>
       <View style={styles.header}>
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
-          Sabah bülteni
+          {tx('Sabah bülteni', 'Morning brief')}
         </AppText>
-        <IconButton icon="close" label="Kapat" color={t.text} onPress={close} />
+        <IconButton icon="close" label={tx('Kapat', 'Close')} color={t.text} onPress={close} />
       </View>
       {query.data?.digest ? (
         <Body digest={query.data.digest} disclaimer={query.data.disclaimer} />
       ) : query.data ? (
         <CenterState
-          title="Henüz bülten yok"
-          message="Hafta içi 09.30’da, takip ettiğiniz ve portföyünüzdeki varlıklarla ilgili gece gelişmeleri burada özetlenir."
+          title={tx('Henüz bülten yok', 'No brief yet')}
+          message={tx(
+            'Hafta içi 09.30’da, takip ettiğiniz ve portföyünüzdeki varlıklarla ilgili gece gelişmeleri burada özetlenir.',
+            'On weekdays at 09:30, the overnight news on your watchlist and portfolio is summarised here.',
+          )}
         />
       ) : query.error ? (
         <View style={{ padding: space.xl }}>

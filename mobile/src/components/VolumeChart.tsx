@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
+import { tx } from '@/i18n';
 import { slotScale } from '@/lib/chartGeometry';
 import { shortVolume } from '@/lib/format';
 import { useTheme } from '@/theme/settings';
@@ -61,12 +62,12 @@ export function VolumeChart({
     <View style={{ gap: 2 }}>
       <View style={styles.head}>
         <AppText variant="caption" tone="muted">
-          İşlem hacmi
+          {tx('İşlem hacmi', 'Volume')}
         </AppText>
         <AppText variant="caption" tone={focus ? 'secondary' : 'muted'} numeric numberOfLines={1}>
           {focus && control.scrub !== null
             ? `${shortVolume(focus.v)} · ${label(control.scrub)}`
-            : `Son ${shortVolume(last?.v)} · en yüksek ${shortVolume(max)}`}
+            : tx(`Son ${shortVolume(last?.v)} · en yüksek ${shortVolume(max)}`, `Last ${shortVolume(last?.v)} · high ${shortVolume(max)}`)}
         </AppText>
       </View>
       <ChartSurface count={bars.length} height={HEIGHT} control={control} accessibilityLabel={accessibilityLabel}>
@@ -93,7 +94,7 @@ export function VolumeChart({
                   pointerEvents="none"
                   style={[styles.tip, { left: tipLeft, width: TIP_WIDTH, backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
                   <AppText variant="caption" numeric numberOfLines={1} style={{ fontWeight: '600' }}>
-                    {focus.v === null ? 'veri yok' : shortVolume(focus.v)}
+                    {focus.v === null ? tx('veri yok', 'no data') : shortVolume(focus.v)}
                   </AppText>
                 </View>
               ) : (

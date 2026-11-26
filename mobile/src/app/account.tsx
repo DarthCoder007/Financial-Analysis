@@ -8,6 +8,7 @@ import { ClaimNotice } from '@/components/ClaimNotice';
 import { Icon } from '@/components/Icon';
 import { Screen } from '@/components/Screen';
 import { AppText, Card, IconButton, SecondaryButton } from '@/components/ui';
+import { tx } from '@/i18n';
 import { calendarDay } from '@/lib/format';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
@@ -24,9 +25,9 @@ function Profile({ user }: { user: UserProfile }) {
     <Screen>
       <View style={styles.header}>
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
-          Hesap
+          {tx('Hesap', 'Account')}
         </AppText>
-        <IconButton icon="close" label="Kapat" color={t.text} onPress={close} />
+        <IconButton icon="close" label={tx('Kapat', 'Close')} color={t.text} onPress={close} />
       </View>
       <ScrollView contentContainerStyle={styles.body}>
         <ClaimNotice />
@@ -40,15 +41,17 @@ function Profile({ user }: { user: UserProfile }) {
               {user.email}
             </AppText>
             <AppText variant="caption" tone="muted" numeric>
-              {`${calendarDay(user.created_at.slice(0, 10))} tarihinden beri üye`}
+              {tx(`${calendarDay(user.created_at.slice(0, 10))} tarihinden beri üye`, `Member since ${calendarDay(user.created_at.slice(0, 10))}`)}
             </AppText>
           </View>
         </Card>
         <AppText variant="footnote" tone="secondary">
-          Takip listeniz, portföyünüz, işlemleriniz ve alarmlarınız hesabınızda saklanır. Çıkış yapınca bu cihazda görünmez; yeniden
-          giriş yaptığınızda geri gelir.
+          {tx(
+            'Takip listeniz, portföyünüz, işlemleriniz ve alarmlarınız hesabınızda saklanır. Çıkış yapınca bu cihazda görünmez; yeniden giriş yaptığınızda geri gelir.',
+            'Your watchlist, portfolio, transactions and alerts are kept in your account. After you sign out they are not shown on this device; they come back when you sign in again.',
+          )}
         </AppText>
-        <SecondaryButton label={signOut.isPending ? 'Çıkılıyor…' : 'Çıkış Yap'} disabled={signOut.isPending} onPress={() => signOut.mutate()} />
+        <SecondaryButton label={signOut.isPending ? tx('Çıkılıyor…', 'Signing out…') : tx('Çıkış Yap', 'Sign Out')} disabled={signOut.isPending} onPress={() => signOut.mutate()} />
       </ScrollView>
     </Screen>
   );

@@ -6,6 +6,8 @@ Arca and Cboe listings are filed under NYSE: the app knows two US markets. Popul
 from dataclasses import dataclass
 from typing import Literal
 
+from app.core.language import Lang, Localized, current_lang, pick
+
 Side = Literal["long", "short"]
 
 
@@ -15,31 +17,52 @@ class LeveragedEtf:
     name: str
     factor: float
     side: Side
-    underlying: str
+    underlying: Localized
 
     @property
     def label(self) -> str:
-        return f"{self.factor:g}x {'Long' if self.side == 'long' else 'Short'}".replace(".", ",")
+        return f"{self._factor()}x {'Long' if self.side == 'long' else 'Short'}"
 
     @property
     def description(self) -> str:
-        factor = f"{self.factor:g}".replace(".", ",")
+        """In the language of the request."""
+        factor, underlying = self._factor(), self.underlying.get()
         if self.side == "long":
-            return f"{self.underlying}: günlük hareketin yaklaşık {factor} katını hedefler."
-        return f"{self.underlying}: günlük hareketin tersine, yaklaşık {factor} katını hedefler."
+            return pick(
+                f"{underlying}: günlük hareketin yaklaşık {factor} katını hedefler.",
+                f"{underlying}: aims for about {factor} times the daily move.",
+            )
+        return pick(
+            f"{underlying}: günlük hareketin tersine, yaklaşık {factor} katını hedefler.",
+            f"{underlying}: aims for about {factor} times the opposite of the daily move.",
+        )
+
+    def _factor(self) -> str:
+        factor = f"{self.factor:g}"
+        return factor if current_lang() is Lang.EN else factor.replace(".", ",")
 
 
 def _etf(
-    symbol: str, name: str, factor: float, side: Side, underlying: str
+    symbol: str, name: str, factor: float, side: Side, underlying: Localized
 ) -> tuple[str, LeveragedEtf]:
     return symbol, LeveragedEtf(symbol, name, factor, side, underlying)
 
 
-SEMI, NDX, SPX, R2K = "Yarı iletken hisseleri", "Nasdaq-100", "S&P 500", "Russell 2000"
-TECH, FIN, BIO, DOW = "Teknoloji hisseleri", "Finans hisseleri", "Biyoteknoloji hisseleri", "Dow 30"
-VIX, BOND, CHINA = "VIX vadeli işlemleri", "20+ yıl vadeli ABD tahvili", "Büyük Çin hisseleri"
-GOLD, SILVER, MINERS = "Altın", "Gümüş", "Altın madencileri"
-OIL, GAS, KOREA = "Ham petrol", "Doğal gaz", "Güney Kore hisseleri"
+L = Localized
+SEMI, NDX = L("Yarı iletken hisseleri", "Semiconductor stocks"), L("Nasdaq-100", "Nasdaq-100")
+SPX, R2K = L("S&P 500", "S&P 500"), L("Russell 2000", "Russell 2000")
+TECH, FIN = L("Teknoloji hisseleri", "Technology stocks"), L("Finans hisseleri", "Financial stocks")
+BIO, DOW = L("Biyoteknoloji hisseleri", "Biotech stocks"), L("Dow 30", "Dow 30")
+VIX = L("VIX vadeli işlemleri", "VIX futures")
+BOND = L("20+ yıl vadeli ABD tahvili", "20+ year US Treasuries")
+CHINA = L("Büyük Çin hisseleri", "Large Chinese stocks")
+GOLD, SILVER, MINERS = (
+    L("Altın", "Gold"),
+    L("Gümüş", "Silver"),
+    L("Altın madencileri", "Gold miners"),
+)
+OIL, GAS = L("Ham petrol", "Crude oil"), L("Doğal gaz", "Natural gas")
+KOREA = L("Güney Kore hisseleri", "South Korean stocks")
 
 LEVERAGED: dict[str, LeveragedEtf] = dict(
     (
@@ -69,27 +92,119 @@ LEVERAGED: dict[str, LeveragedEtf] = dict(
         _etf("NYSE:KORU", "Direxion Daily South Korea Bull 3X", 3, "long", KOREA),
         _etf("NYSE:URTY", "ProShares UltraPro Russell2000", 3, "long", R2K),
         _etf("NYSE:SRTY", "ProShares UltraPro Short Russell2000", 3, "short", R2K),
-        _etf("NYSE:NAIL", "Direxion Daily Homebuilders & Supplies Bull 3X", 3, "long", "Konut"),
-        _etf("NYSE:DPST", "Direxion Daily Regional Banks Bull 3X", 3, "long", "Bölge bankaları"),
-        _etf("NYSE:DFEN", "Direxion Daily Aerospace & Defense Bull 3X", 3, "long", "Savunma"),
+        _etf(
+            "NYSE:NAIL",
+            "Direxion Daily Homebuilders & Supplies Bull 3X",
+            3,
+            "long",
+            L("Konut", "Homebuilders"),
+        ),
+        _etf(
+            "NYSE:DPST",
+            "Direxion Daily Regional Banks Bull 3X",
+            3,
+            "long",
+            L("Bölge bankaları", "Regional banks"),
+        ),
+        _etf(
+            "NYSE:DFEN",
+            "Direxion Daily Aerospace & Defense Bull 3X",
+            3,
+            "long",
+            L("Savunma", "Aerospace and defence"),
+        ),
         _etf("NYSE:QLD", "ProShares Ultra QQQ", 2, "long", NDX),
         _etf("NYSE:QID", "ProShares UltraShort QQQ", 2, "short", NDX),
         _etf("NYSE:SSO", "ProShares Ultra S&P500", 2, "long", SPX),
         _etf("NYSE:SDS", "ProShares UltraShort S&P500", 2, "short", SPX),
-        _etf("NASDAQ:NVDL", "GraniteShares 2x Long NVDA Daily", 2, "long", "NVIDIA hissesi"),
-        _etf("NASDAQ:TSLL", "Direxion Daily TSLA Bull 2X", 2, "long", "Tesla hissesi"),
-        _etf("NASDAQ:TSLQ", "Tradr 2X Short TSLA Daily", 2, "short", "Tesla hissesi"),
-        _etf("NASDAQ:AMDL", "GraniteShares 2x Long AMD Daily", 2, "long", "AMD hissesi"),
-        _etf("NASDAQ:AAPU", "Direxion Daily AAPL Bull 2X", 2, "long", "Apple hissesi"),
-        _etf("NASDAQ:AMZU", "Direxion Daily AMZN Bull 2X", 2, "long", "Amazon hissesi"),
-        _etf("NASDAQ:MSFU", "Direxion Daily MSFT Bull 2X", 2, "long", "Microsoft hissesi"),
-        _etf("NASDAQ:GGLL", "Direxion Daily GOOGL Bull 2X", 2, "long", "Alphabet hissesi"),
-        _etf("NASDAQ:METU", "Direxion Daily META Bull 2X", 2, "long", "Meta hissesi"),
-        _etf("NASDAQ:CONL", "GraniteShares 2x Long COIN Daily", 2, "long", "Coinbase hissesi"),
-        _etf("NASDAQ:MSTX", "Defiance Daily Target 2X Long MSTR", 2, "long", "Strategy hissesi"),
-        _etf("NYSE:MSTZ", "T-Rex 2X Inverse MSTR Daily Target", 2, "short", "Strategy hissesi"),
-        _etf("NYSE:BITX", "2x Bitcoin Strategy ETF", 2, "long", "Bitcoin vadeli işlemleri"),
-        _etf("NYSE:ETHU", "2x Ether ETF", 2, "long", "Ether vadeli işlemleri"),
+        _etf(
+            "NASDAQ:NVDL",
+            "GraniteShares 2x Long NVDA Daily",
+            2,
+            "long",
+            L("NVIDIA hissesi", "NVIDIA stock"),
+        ),
+        _etf(
+            "NASDAQ:TSLL",
+            "Direxion Daily TSLA Bull 2X",
+            2,
+            "long",
+            L("Tesla hissesi", "Tesla stock"),
+        ),
+        _etf(
+            "NASDAQ:TSLQ",
+            "Tradr 2X Short TSLA Daily",
+            2,
+            "short",
+            L("Tesla hissesi", "Tesla stock"),
+        ),
+        _etf(
+            "NASDAQ:AMDL",
+            "GraniteShares 2x Long AMD Daily",
+            2,
+            "long",
+            L("AMD hissesi", "AMD stock"),
+        ),
+        _etf(
+            "NASDAQ:AAPU",
+            "Direxion Daily AAPL Bull 2X",
+            2,
+            "long",
+            L("Apple hissesi", "Apple stock"),
+        ),
+        _etf(
+            "NASDAQ:AMZU",
+            "Direxion Daily AMZN Bull 2X",
+            2,
+            "long",
+            L("Amazon hissesi", "Amazon stock"),
+        ),
+        _etf(
+            "NASDAQ:MSFU",
+            "Direxion Daily MSFT Bull 2X",
+            2,
+            "long",
+            L("Microsoft hissesi", "Microsoft stock"),
+        ),
+        _etf(
+            "NASDAQ:GGLL",
+            "Direxion Daily GOOGL Bull 2X",
+            2,
+            "long",
+            L("Alphabet hissesi", "Alphabet stock"),
+        ),
+        _etf(
+            "NASDAQ:METU", "Direxion Daily META Bull 2X", 2, "long", L("Meta hissesi", "Meta stock")
+        ),
+        _etf(
+            "NASDAQ:CONL",
+            "GraniteShares 2x Long COIN Daily",
+            2,
+            "long",
+            L("Coinbase hissesi", "Coinbase stock"),
+        ),
+        _etf(
+            "NASDAQ:MSTX",
+            "Defiance Daily Target 2X Long MSTR",
+            2,
+            "long",
+            L("Strategy hissesi", "Strategy stock"),
+        ),
+        _etf(
+            "NYSE:MSTZ",
+            "T-Rex 2X Inverse MSTR Daily Target",
+            2,
+            "short",
+            L("Strategy hissesi", "Strategy stock"),
+        ),
+        _etf(
+            "NYSE:BITX",
+            "2x Bitcoin Strategy ETF",
+            2,
+            "long",
+            L("Bitcoin vadeli işlemleri", "Bitcoin futures"),
+        ),
+        _etf("NYSE:ETHU", "2x Ether ETF", 2, "long", L("Ether vadeli işlemleri", "Ether futures")),
         _etf("NYSE:UVIX", "2x Long VIX Futures ETF", 2, "long", VIX),
         _etf("NYSE:UGL", "ProShares Ultra Gold", 2, "long", GOLD),
         _etf("NYSE:GLL", "ProShares UltraShort Gold", 2, "short", GOLD),
@@ -104,14 +219,21 @@ LEVERAGED: dict[str, LeveragedEtf] = dict(
     )
 )
 
-RISK_WARNING = (
+RISK_WARNING = Localized(
     "Yüksek risk: Kaldıraç günlük hareketi büyütür; birkaç günde büyük kayıp oluşabilir. Bu "
     "ürünler günlük hedefle kurulur: daha uzun sürede getirileri, endeksin hareketi ile çarpanın "
-    "sonucundan belirgin biçimde sapabilir."
+    "sonucundan belirgin biçimde sapabilir.",
+    "High risk: leverage magnifies the daily move; large losses can build up in a few days. These "
+    "products are built around a daily target: over longer periods their returns can differ "
+    "markedly from the index move times the multiplier.",
 )
-BIST_LEVERAGE_INFO = (
+BIST_LEVERAGE_INFO = Localized(
     "Borsa İstanbul'da kaldıraç VİOP (vadeli işlem ve opsiyon) ile varantlarda bulunur. VİOP'ta "
     "teminatla işlem yapılır ve zarar yatırılan tutarı aşabilir; varantlar vade sonunda değersiz "
     "kalabilir. Uygulamanın fiyat kaynakları bu ürünleri kapsamadığı için burada listelenmezler; "
-    "ayrıntılar için aracı kurumunuza ve Borsa İstanbul'un sayfalarına bakın."
+    "ayrıntılar için aracı kurumunuza ve Borsa İstanbul'un sayfalarına bakın.",
+    "On Borsa İstanbul, leverage comes through VİOP (futures and options) and warrants. VİOP is "
+    "traded on margin and losses can exceed the amount put in; warrants can expire worthless. The "
+    "app's price sources do not cover these products, so they are not listed here; see your "
+    "broker and Borsa İstanbul's pages for details.",
 )

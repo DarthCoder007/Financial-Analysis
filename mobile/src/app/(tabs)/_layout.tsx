@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FloatingTabBar, floatingTabBarHeight } from '@/components/FloatingTabBar';
 import { Icon } from '@/components/Icon';
 import { RadarBanner } from '@/components/RadarBanner';
+import { tx } from '@/i18n';
 import { useReducedMotion } from '@/lib/motion';
 import { useTheme } from '@/theme/settings';
 
@@ -24,7 +25,7 @@ export default function TabLayout() {
         }}>
         <Tabs.Screen
           name="index"
-          options={{ title: 'Takip', tabBarIcon: ({ color }) => <Icon name="chart" color={String(color)} /> }}
+          options={{ title: tx('Takip', 'Watchlist'), tabBarIcon: ({ color }) => <Icon name="chart" color={String(color)} /> }}
         />
         <Tabs.Screen
           name="radar"
@@ -32,7 +33,7 @@ export default function TabLayout() {
         />
         <Tabs.Screen
           name="news"
-          options={{ title: 'Haberler', tabBarIcon: ({ color }) => <Icon name="news" color={String(color)} /> }}
+          options={{ title: tx('Haberler', 'News'), tabBarIcon: ({ color }) => <Icon name="news" color={String(color)} /> }}
         />
       </Tabs>
       <RadarBanner bottom={barHeight} />

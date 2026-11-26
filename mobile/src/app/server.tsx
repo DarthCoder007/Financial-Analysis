@@ -9,15 +9,24 @@ import { checkServer, saveServer, type ServerCheck, useServer } from '@/api/serv
 import { Icon } from '@/components/Icon';
 import { FormScreen } from '@/components/Screen';
 import { AppText, IconButton, PrimaryButton } from '@/components/ui';
+import { localized, tx } from '@/i18n';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
-const FAILURE: Record<Extract<ServerCheck, { ok: false }>['reason'], string> = {
-  unreachable: 'Sunucuya ulaşılamadı. Telefon ve bilgisayar aynı Wi-Fi ağında mı, sunucu açık mı?',
-  timeout: 'Sunucu yanıt vermedi. Bilgisayarın adresi değişmiş, telefon başka bir ağda ya da güvenlik duvarı engelliyor olabilir.',
-  not_backend: 'Bu adreste başka bir hizmet yanıt veriyor. Adresi ve portu kontrol edin.',
-  server_error: 'Sunucu bulundu ama şu an hata veriyor.',
-};
+const FAILURE = localized<Record<Extract<ServerCheck, { ok: false }>['reason'], string>>({
+  tr: {
+    unreachable: 'Sunucuya ulaşılamadı. Telefon ve bilgisayar aynı Wi-Fi ağında mı, sunucu açık mı?',
+    timeout: 'Sunucu yanıt vermedi. Bilgisayarın adresi değişmiş, telefon başka bir ağda ya da güvenlik duvarı engelliyor olabilir.',
+    not_backend: 'Bu adreste başka bir hizmet yanıt veriyor. Adresi ve portu kontrol edin.',
+    server_error: 'Sunucu bulundu ama şu an hata veriyor.',
+  },
+  en: {
+    unreachable: 'Could not reach the server. Are the phone and the computer on the same Wi-Fi, and is the server running?',
+    timeout: "The server did not answer. The computer's address may have changed, the phone may be on another network, or a firewall may block it.",
+    not_backend: 'Another service answers at this address. Check the address and the port.',
+    server_error: 'The server was found but is returning errors right now.',
+  },
+});
 
 function close() {
   if (router.canGoBack()) router.back();
@@ -35,10 +44,10 @@ function Result({ check }: { check: ServerCheck }) {
       <Icon name={check.ok ? 'check' : 'alert'} size={18} strokeWidth={2.4} color={check.ok ? t.text : t.warn} />
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="callout" color={color} style={{ fontWeight: '600' }}>
-          {check.ok ? 'Bağlantı başarılı' : 'Bağlantı kurulamadı'}
+          {check.ok ? tx('Bağlantı başarılı', 'Connected') : tx('Bağlantı kurulamadı', 'Could not connect')}
         </AppText>
         <AppText variant="footnote" tone="secondary" numeric>
-          {check.ok ? `Sürüm ${check.version} · ${check.ms} ms` : FAILURE[check.reason]}
+          {check.ok ? `${tx('Sürüm', 'Version')} ${check.version} · ${check.ms} ms` : FAILURE[check.reason]}
         </AppText>
       </View>
     </View>
@@ -69,18 +78,20 @@ export default function ServerScreen() {
     <FormScreen>
       <View style={styles.header}>
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
-          Sunucu Bağlantısı
+          {tx('Sunucu Bağlantısı', 'Server Connection')}
         </AppText>
-        <IconButton icon="close" label="Kapat" color={t.text} onPress={close} />
+        <IconButton icon="close" label={tx('Kapat', 'Close')} color={t.text} onPress={close} />
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <AppText variant="footnote" tone="secondary">
-          Uygulamanın veri aldığı bilgisayarın adresi; bu cihazda saklanır. Bilgisayarda ipconfig komutu Wi-Fi
-          bölümündeki IPv4 adresini gösterir.
+          {tx(
+            'Uygulamanın veri aldığı bilgisayarın adresi; bu cihazda saklanır. Bilgisayarda ipconfig komutu Wi-Fi bölümündeki IPv4 adresini gösterir.',
+            'The address of the computer the app gets its data from; it is kept on this device. On the computer, ipconfig shows the IPv4 address under Wi-Fi.',
+          )}
         </AppText>
         <View style={{ gap: space.sm }}>
           <AppText variant="footnote" tone="secondary">
-            Sunucu adresi
+            {tx('Sunucu adresi', 'Server address')}
           </AppText>
           <View style={[styles.field, { backgroundColor: t.surface, borderColor: t.border }]}>
             <TextInput
@@ -88,7 +99,7 @@ export default function ServerScreen() {
               onChangeText={setText}
               placeholder={DEFAULT_SERVER_URL}
               placeholderTextColor={t.textMuted}
-              accessibilityLabel="Sunucu adresi"
+              accessibilityLabel={tx('Sunucu adresi', 'Server address')}
               keyboardType="url"
               inputMode="url"
               autoCapitalize="none"
@@ -99,16 +110,16 @@ export default function ServerScreen() {
               onSubmitEditing={() => url && test.mutate(url)}
               style={[styles.input, { color: t.text }]}
             />
-            {text ? <IconButton icon="close" size={16} label="Adresi temizle" onPress={() => setText('')} /> : null}
+            {text ? <IconButton icon="close" size={16} label={tx('Adresi temizle', 'Clear address')} onPress={() => setText('')} /> : null}
           </View>
           <View accessibilityLiveRegion="polite">
             {url === null ? (
               <AppText variant="footnote" color={t.warnText}>
-                Geçerli bir adres girin, örneğin 192.168.1.20:8000
+                {tx('Geçerli bir adres girin, örneğin 192.168.1.20:8000', 'Enter a valid address, for example 192.168.1.20:8000')}
               </AppText>
             ) : localhost ? (
               <AppText variant="footnote" color={t.warnText}>
-                localhost telefonun kendisidir. Bilgisayarın Wi-Fi adresini yazın.
+                {tx('localhost telefonun kendisidir. Bilgisayarın Wi-Fi adresini yazın.', 'localhost is the phone itself. Enter the computer\'s Wi-Fi address.')}
               </AppText>
             ) : url !== text.trim() ? (
               <AppText variant="footnote" tone="muted">
@@ -122,7 +133,7 @@ export default function ServerScreen() {
 
         <View style={{ gap: space.md }}>
           <PrimaryButton
-            label={test.isPending ? 'Test ediliyor…' : 'Bağlantıyı Test Et'}
+            label={test.isPending ? tx('Test ediliyor…', 'Testing…') : tx('Bağlantıyı Test Et', 'Test Connection')}
             busy={test.isPending}
             disabled={url === null}
             onPress={() => {
@@ -140,7 +151,7 @@ export default function ServerScreen() {
               styles.secondary,
               { borderColor: t.border, opacity: url === null || !changed ? 0.4 : pressed ? 0.6 : 1 },
             ]}>
-            <AppText variant="headline">{changed ? 'Kaydet' : 'Kayıtlı adres'}</AppText>
+            <AppText variant="headline">{changed ? tx('Kaydet', 'Save') : tx('Kayıtlı adres', 'Saved address')}</AppText>
           </Pressable>
           {server.custom ? (
             <Pressable
@@ -152,13 +163,13 @@ export default function ServerScreen() {
               accessibilityRole="button"
               style={({ pressed }) => [styles.reset, pressed && { opacity: 0.6 }]}>
               <AppText variant="callout" tone="secondary" style={{ textAlign: 'center' }}>
-                Varsayılana dön ({DEFAULT_SERVER_URL})
+                {tx('Varsayılana dön', 'Back to default')} ({DEFAULT_SERVER_URL})
               </AppText>
             </Pressable>
           ) : null}
           {save.error ? (
             <AppText variant="footnote" color={t.warnText}>
-              Adres kaydedilemedi. Tekrar deneyin.
+              {tx('Adres kaydedilemedi. Tekrar deneyin.', 'The address could not be saved. Try again.')}
             </AppText>
           ) : null}
         </View>

@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.core.language import Localized
+
 MAX_GROUPS = 5  # more are merged into "other"
 # Published shares are rounded to 0.01; a sum further off means that rows are missing.
 SUM_RANGE = (0.95, 1.05)
@@ -27,20 +29,24 @@ class AssetKind(StrEnum):
     OTHER = "other"
 
 
-LABELS: dict[AssetKind, str] = {
-    AssetKind.EQUITY: "Hisse senedi",
-    AssetKind.FOREIGN_EQUITY: "Yabancı hisse",
-    AssetKind.GOVERNMENT_DEBT: "Kamu borçlanma (tahvil, bono)",
-    AssetKind.CORPORATE_DEBT: "Özel sektör borçlanma",
-    AssetKind.FOREIGN_DEBT: "Yabancı borçlanma",
-    AssetKind.LEASE_CERTIFICATE: "Kira sertifikası",
-    AssetKind.MONEY_MARKET: "Repo ve para piyasası",
-    AssetKind.DEPOSIT: "Mevduat ve katılma hesabı",
-    AssetKind.PRECIOUS_METAL: "Kıymetli maden",
-    AssetKind.FUND: "Yatırım fonu payları",
-    AssetKind.REAL_ASSET: "Gayrimenkul ve girişim",
-    AssetKind.DERIVATIVE: "Türev ve teminat",
-    AssetKind.OTHER: "Diğer",
+LABELS: dict[AssetKind, Localized] = {
+    AssetKind.EQUITY: Localized("Hisse senedi", "Equities"),
+    AssetKind.FOREIGN_EQUITY: Localized("Yabancı hisse", "Foreign equities"),
+    AssetKind.GOVERNMENT_DEBT: Localized(
+        "Kamu borçlanma (tahvil, bono)", "Government debt (bonds, bills)"
+    ),
+    AssetKind.CORPORATE_DEBT: Localized("Özel sektör borçlanma", "Corporate debt"),
+    AssetKind.FOREIGN_DEBT: Localized("Yabancı borçlanma", "Foreign debt"),
+    AssetKind.LEASE_CERTIFICATE: Localized("Kira sertifikası", "Lease certificates (sukuk)"),
+    AssetKind.MONEY_MARKET: Localized("Repo ve para piyasası", "Repo and money market"),
+    AssetKind.DEPOSIT: Localized(
+        "Mevduat ve katılma hesabı", "Deposits and participation accounts"
+    ),
+    AssetKind.PRECIOUS_METAL: Localized("Kıymetli maden", "Precious metals"),
+    AssetKind.FUND: Localized("Yatırım fonu payları", "Investment fund units"),
+    AssetKind.REAL_ASSET: Localized("Gayrimenkul ve girişim", "Real estate and venture capital"),
+    AssetKind.DERIVATIVE: Localized("Türev ve teminat", "Derivatives and collateral"),
+    AssetKind.OTHER: Localized("Diğer", "Other"),
 }
 
 # First match wins. Types that can be public or private (Eurobonds) stay in "other".

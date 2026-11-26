@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tx } from '@/i18n';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
@@ -66,7 +67,7 @@ export function BackHeader({ title, subtitle }: { title: string; subtitle?: stri
     <LargeHeader
       title={title}
       subtitle={subtitle}
-      left={<IconButton icon="back" label="Geri" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
+      left={<IconButton icon="back" label={tx('Geri', 'Back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />}
     />
   );
 }
@@ -80,7 +81,7 @@ export function DisclaimerLine({ text }: { text: string | undefined }) {
       onPress={() => setOpen((v) => !v)}
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
-      accessibilityLabel={`Yasal uyarı. ${text}`}
+      accessibilityLabel={`${tx('Yasal uyarı', 'Legal notice')}. ${text}`}
       hitSlop={14}>
       <AppText variant="caption" tone="muted" numberOfLines={open ? undefined : 2}>
         {text}
@@ -96,7 +97,7 @@ export function Disclaimer({ text }: { text: string }) {
       accessibilityRole="text"
       style={{ borderRadius: 14, padding: space.lg, backgroundColor: t.surfaceAlt, gap: space.xs }}>
       <AppText variant="caption" style={{ fontWeight: '700' }}>
-        Yasal uyarı
+        {tx('Yasal uyarı', 'Legal notice')}
       </AppText>
       <AppText variant="footnote" tone="secondary">
         {text}

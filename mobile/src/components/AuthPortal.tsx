@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useContinueAsGuest, useEnterAccount } from '@/api/auth';
 import { describeError, NetworkError, TimeoutError } from '@/api/errors';
 import { useSession } from '@/api/session';
+import { tx } from '@/i18n';
 import { checkPassword, looksLikeEmail, PASSWORD_MAX } from '@/lib/password';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
@@ -17,9 +18,9 @@ import { FormScreen } from './Screen';
 import { AppText, Card, IconButton, Notice, PrimaryButton, SecondaryButton, Segmented } from './ui';
 
 type Mode = 'login' | 'register';
-const MODES: { value: Mode; label: string }[] = [
-  { value: 'login', label: 'Giriş Yap' },
-  { value: 'register', label: 'Kayıt Ol' },
+const MODES = (): { value: Mode; label: string }[] => [
+  { value: 'login', label: tx('Giriş Yap', 'Sign In') },
+  { value: 'register', label: tx('Kayıt Ol', 'Sign Up') },
 ];
 
 /** Sign-in and sign-up. An account is optional: the guest button is always there. Whoever shows the portal replaces
@@ -56,7 +57,7 @@ export function AuthPortal({ onClose }: { onClose?: () => void }) {
     <FormScreen>
       {onClose ? (
         <View style={styles.close}>
-          <IconButton icon="close" label="Kapat" color={t.text} onPress={onClose} />
+          <IconButton icon="close" label={tx('Kapat', 'Close')} color={t.text} onPress={onClose} />
         </View>
       ) : null}
       <ScrollView
@@ -65,22 +66,25 @@ export function AuthPortal({ onClose }: { onClose?: () => void }) {
         <View style={styles.column}>
           <View style={styles.brand}>
             <View style={styles.logo}>
-              <Image source={logo} style={styles.logoImage} accessibilityLabel="Esvex logosu" />
+              <Image source={logo} style={styles.logoImage} accessibilityLabel={tx('Esvex logosu', 'Esvex logo')} />
             </View>
             <AppText variant="largeTitle" accessibilityRole="header">
               Esvex
             </AppText>
             <AppText variant="footnote" tone="secondary" style={styles.centered}>
-              Hesabınızla listeleriniz her cihazda sizinle. Hesap zorunlu değildir.
+              {tx('Hesabınızla listeleriniz her cihazda sizinle. Hesap zorunlu değildir.', 'With an account your lists follow you to every device. An account is optional.')}
             </AppText>
           </View>
 
-          {ended ? <Notice title="Oturumunuz sona erdi" message="Hesabınızdaki verileri görmek için yeniden giriş yapın." /> : null}
+          {ended ? <Notice
+              title={tx('Oturumunuz sona erdi', 'Your session has ended')}
+              message={tx('Hesabınızdaki verileri görmek için yeniden giriş yapın.', 'Sign in again to see the data in your account.')}
+            /> : null}
 
           <Card style={styles.card}>
             <Segmented
-              label="Giriş veya kayıt"
-              options={MODES}
+              label={tx('Giriş veya kayıt', 'Sign in or sign up')}
+              options={MODES()}
               value={mode}
               fill
               onChange={(v) => {
@@ -90,10 +94,10 @@ export function AuthPortal({ onClose }: { onClose?: () => void }) {
             />
             {registering ? (
               <TextField
-                label="Ad soyad (isteğe bağlı)"
+                label={tx('Ad soyad (isteğe bağlı)', 'Full name (optional)')}
                 value={fullName}
                 onChange={edit(setFullName)}
-                placeholder="Adınız"
+                placeholder={tx('Adınız', 'Your name')}
                 autoComplete="name"
                 textContentType="name"
                 autoCapitalize="words"
@@ -101,12 +105,12 @@ export function AuthPortal({ onClose }: { onClose?: () => void }) {
               />
             ) : null}
             <TextField
-              label="E-posta"
+              label={tx('E-posta', 'Email')}
               value={email}
               onChange={edit(setEmail)}
               onBlur={() => setLeft(true)}
-              placeholder="ornek@eposta.com"
-              error={left && email.length > 0 && !emailOk ? 'Geçerli bir e-posta adresi girin.' : undefined}
+              placeholder={tx('ornek@eposta.com', 'name@example.com')}
+              error={left && email.length > 0 && !emailOk ? tx('Geçerli bir e-posta adresi girin.', 'Enter a valid email address.') : undefined}
               keyboardType="email-address"
               inputMode="email"
               autoComplete="email"
@@ -114,7 +118,7 @@ export function AuthPortal({ onClose }: { onClose?: () => void }) {
               maxLength={254}
             />
             <PasswordField
-              label="Şifre"
+              label={tx('Şifre', 'Password')}
               value={password}
               onChange={edit(setPassword)}
               fresh={registering}
@@ -126,7 +130,7 @@ export function AuthPortal({ onClose }: { onClose?: () => void }) {
               <Notice {...describeError(enter.error)} onRetry={offline ? submit : undefined} busy={enter.isPending} serverLink={offline} />
             ) : null}
             <PrimaryButton
-              label={enter.isPending ? 'Bekleyin…' : registering ? 'Hesap Oluştur' : 'Giriş Yap'}
+              label={enter.isPending ? tx('Bekleyin…', 'Please wait…') : registering ? tx('Hesap Oluştur', 'Create Account') : tx('Giriş Yap', 'Sign In')}
               busy={enter.isPending}
               disabled={!ready}
               onPress={submit}
@@ -136,19 +140,22 @@ export function AuthPortal({ onClose }: { onClose?: () => void }) {
           <View style={styles.or}>
             <View style={[styles.line, { backgroundColor: t.border }]} />
             <AppText variant="caption" tone="muted">
-              veya
+              {tx('veya', 'or')}
             </AppText>
             <View style={[styles.line, { backgroundColor: t.border }]} />
           </View>
 
           <View style={{ gap: space.md }}>
             <SecondaryButton
-              label="Misafir Olarak Devam Et"
+              label={tx('Misafir Olarak Devam Et', 'Continue as Guest')}
               disabled={enter.isPending || guest.isPending}
               onPress={() => guest.mutate(undefined, { onSuccess: onClose })}
             />
             <AppText variant="caption" tone="muted" style={styles.centered}>
-              Tüm özellikler açıktır; listeleriniz bu cihaza bağlı kalır. Sonradan kayıt olursanız hesabınıza taşınır.
+              {tx(
+                'Tüm özellikler açıktır; listeleriniz bu cihaza bağlı kalır. Sonradan kayıt olursanız hesabınıza taşınır.',
+                'Every feature is open; your lists stay on this device. If you sign up later, they move to your account.',
+              )}
             </AppText>
           </View>
         </View>

@@ -36,6 +36,7 @@ import { ChartSkeleton, PriceSkeleton } from '@/components/Skeleton';
 import { AppText, Card, Collapsible, Dot, FeedTag, IconButton, Notice, Pill, PrimaryButton, QueryNotice, Segmented } from '@/components/ui';
 import { useChartView } from '@/components/useChartView';
 import { VolumeChart } from '@/components/VolumeChart';
+import { getLang, localized, tx } from '@/i18n';
 import {
   amount,
   calendarDay,
@@ -45,6 +46,7 @@ import {
   money,
   nf,
   pct,
+  percent,
   priceDecimals,
   quantity,
   relativeTime,
@@ -69,23 +71,20 @@ import {
 import { useSettings, useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
-const RANGES: { value: PriceRange; label: string }[] = [
-  { value: '1d', label: '1G' },
-  { value: '1wk', label: '1H' },
-  { value: '1mo', label: '1A' },
-  { value: '3mo', label: '3A' },
-  { value: '6mo', label: '6A' },
+const RANGES = (): { value: PriceRange; label: string }[] => [
+  { value: '1d', label: tx('1G', '1D') },
+  { value: '1wk', label: tx('1H', '1W') },
+  { value: '1mo', label: tx('1A', '1M') },
+  { value: '3mo', label: tx('3A', '3M') },
+  { value: '6mo', label: tx('6A', '6M') },
   { value: '1y', label: '1Y' },
 ];
 /** A fund has one price per day. */
-const FUND_RANGES = RANGES.filter((r) => r.value !== '1d');
-const BAR_WORD: Record<PriceInterval, string> = {
-  '5m': '5 dakikalık',
-  '15m': '15 dakikalık',
-  '1h': 'Saatlik',
-  '1d': 'Günlük',
-  '1wk': 'Haftalık',
-};
+const FUND_RANGES = () => RANGES().filter((r) => r.value !== '1d');
+const BAR_WORD = localized<Record<PriceInterval, string>>({
+  tr: { '5m': '5 dakikalık', '15m': '15 dakikalık', '1h': 'Saatlik', '1d': 'Günlük', '1wk': 'Haftalık' },
+  en: { '5m': '5-minute', '15m': '15-minute', '1h': 'Hourly', '1d': 'Daily', '1wk': 'Weekly' },
+});
 const CHART_HEIGHT = 220;
 
 /** Daily candles are unreadable beyond ~6 months on a phone, so a year uses weekly ones. */
@@ -98,7 +97,7 @@ function intervalOf(range: PriceRange, kind: ChartKind, fund: boolean): PriceInt
 type Section = 'scenarios' | 'scores' | 'technical' | 'risks' | 'drivers' | 'catalysts' | 'macro';
 
 function rsiZone(v: number): string {
-  return v >= 70 ? 'aşırı alım bölgesi' : v <= 30 ? 'aşırı satım bölgesi' : 'nötr bölge';
+  return v >= 70 ? tx('aşırı alım bölgesi', 'overbought zone') : v <= 30 ? tx('aşırı satım bölgesi', 'oversold zone') : tx('nötr bölge', 'neutral zone');
 }
 
 function scenarioDirection(kind: 'bullish' | 'base' | 'bearish') {
@@ -132,9 +131,9 @@ function AnalysisBody({
   const ss = report.sentiment_summary;
   const shown = new Set(report.catalysts.map((c) => c.id));
   const scores = [
-    { label: 'Teknik', value: report.scores.technical },
-    { label: 'Haber', value: report.scores.sentiment },
-    { label: 'Birleşik', value: report.scores.composite },
+    { label: tx('Teknik', 'Technical'), value: report.scores.technical },
+    { label: tx('Haber', 'News'), value: report.scores.sentiment },
+    { label: tx('Birleşik', 'Combined'), value: report.scores.composite },
   ];
 
   return (
@@ -142,7 +141,7 @@ function AnalysisBody({
       <View style={{ gap: space.sm }}>
         <View style={styles.reportTop}>
           <AppText variant="caption" tone="muted">
-            Kısa vadeli görünüm
+            {tx('Kısa vadeli görünüm', 'Short-term outlook')}
           </AppText>
           <View style={styles.badges}>
             {report.market_regime ? <RegimeBadge regime={report.market_regime} /> : null}
@@ -153,7 +152,7 @@ function AnalysisBody({
           {SCENARIO_WORD[report.dominant_scenario]}
         </AppText>
         <AppText variant="footnote" tone="secondary" numeric>
-          {dominant ? `%${nf(dominant.probability * 100, 0)} olasılık` : ''} · {CONFIDENCE_WORD[report.confidence]}
+          {dominant ? `${percent(dominant.probability * 100, 0)} ${tx('olasılık', 'probability')}` : ''} · {CONFIDENCE_WORD[report.confidence]}
         </AppText>
       </View>
       <View style={{ gap: space.sm }}>
@@ -161,12 +160,12 @@ function AnalysisBody({
         <View
           style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: narrow ? 'flex-start' : 'space-between', columnGap: space.md, rowGap: 4 }}
           accessible
-          accessibilityLabel={report.scenarios.map((s) => `${SCENARIO_WORD[s.kind]} yüzde ${nf(s.probability * 100, 0)}`).join(', ')}>
+          accessibilityLabel={report.scenarios.map((s) => `${SCENARIO_WORD[s.kind]} ${percent(s.probability * 100, 0)}`).join(', ')}>
           {report.scenarios.map((s) => (
             <View key={s.kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Dot color={directionColors(t, scenarioDirection(s.kind))[0]} />
               <AppText variant="caption" tone="secondary" numeric>
-                {SCENARIO_WORD[s.kind]} %{nf(s.probability * 100, 0)}
+                {SCENARIO_WORD[s.kind]} {percent(s.probability * 100, 0)}
               </AppText>
             </View>
           ))}
@@ -175,13 +174,13 @@ function AnalysisBody({
       </View>
 
       <View>
-        <Collapsible title="Senaryolar" hint="Üç senaryonun gerekçeleri" open={open === 'scenarios'} onToggle={() => toggle('scenarios')}>
+        <Collapsible title={tx('Senaryolar', 'Scenarios')} hint={tx('Üç senaryonun gerekçeleri', 'The reasoning behind the three scenarios')} open={open === 'scenarios'} onToggle={() => toggle('scenarios')}>
           {report.scenarios.map((s) => (
             <View key={s.kind} style={{ gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                 <Dot color={directionColors(t, scenarioDirection(s.kind))[0]} />
                 <AppText variant="callout" style={{ fontWeight: '600' }}>
-                  {SCENARIO_WORD[s.kind]} · %{nf(s.probability * 100, 1)}
+                  {SCENARIO_WORD[s.kind]} · {percent(s.probability * 100, 1)}
                 </AppText>
               </View>
               <AppText variant="footnote" tone="secondary">
@@ -195,7 +194,7 @@ function AnalysisBody({
             </AppText>
           ) : null}
         </Collapsible>
-        <Collapsible title="Skorlar / teknik detay" hint="−1 düşüş · +1 yükseliş" open={open === 'scores'} onToggle={() => toggle('scores')}>
+        <Collapsible title={tx('Skorlar / teknik detay', 'Scores / technical detail')} hint={tx('−1 düşüş · +1 yükseliş', '−1 down · +1 up')} open={open === 'scores'} onToggle={() => toggle('scores')}>
           {scores.map((s) => (
             <View key={s.label} style={{ gap: 6 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -203,7 +202,7 @@ function AnalysisBody({
                   {s.label}
                 </AppText>
                 <AppText variant="footnote" numeric style={{ fontWeight: '600' }}>
-                  {s.value === null ? 'Veri yok' : signed(s.value, 2)}
+                  {s.value === null ? tx('Veri yok', 'No data') : signed(s.value, 2)}
                 </AppText>
               </View>
               <ScoreBar value={s.value} />
@@ -212,22 +211,25 @@ function AnalysisBody({
           <ChartRows report={report} />
           <FactorRows report={report} />
           <AppText variant="caption" tone="muted">
-            Belirsizlik %{nf(report.scores.uncertainty * 100, 0)} · {ss.material_count} önemli haber / {ss.window_days} gün
+            {tx(
+              `Belirsizlik ${percent(report.scores.uncertainty * 100, 0)} · ${ss.material_count} önemli haber / ${ss.window_days} gün`,
+              `Uncertainty ${percent(report.scores.uncertainty * 100, 0)} · ${ss.material_count} material news / ${ss.window_days} days`,
+            )}
           </AppText>
-          {report.rationale.filter((r) => !chartLines.has(r) && !r.startsWith('Zaman uyumu:')).map((r) => (
+          {report.rationale.filter((r) => !chartLines.has(r) && !r.startsWith('Zaman uyumu:') && !r.startsWith('Timeframes:')).map((r) => (
             <AppText key={r} variant="footnote" tone="secondary">
               • {r}
             </AppText>
           ))}
         </Collapsible>
         <Collapsible
-          title="Teknik görünüm"
-          hint={`Trend ${TREND_WORD[ts.trend].toLowerCase()} · momentum ${MOMENTUM_WORD[ts.momentum].toLowerCase()} · oynaklık ${VOLATILITY_WORD[ts.volatility].toLowerCase()}`}
+          title={tx('Teknik görünüm', 'Technical view')}
+          hint={`Trend ${TREND_WORD[ts.trend].toLowerCase()} · momentum ${MOMENTUM_WORD[ts.momentum].toLowerCase()} · ${tx('oynaklık', 'volatility')} ${VOLATILITY_WORD[ts.volatility].toLowerCase()}`}
           open={open === 'technical'}
           onToggle={() => toggle('technical')}>
           {technical}
         </Collapsible>
-        <Collapsible title="Riskler" hint={`${report.risks.length} madde`} open={open === 'risks'} onToggle={() => toggle('risks')}>
+        <Collapsible title={tx('Riskler', 'Risks')} hint={tx(`${report.risks.length} madde`, `${report.risks.length} items`)} open={open === 'risks'} onToggle={() => toggle('risks')}>
           {report.risks.map((r) => (
             <View key={r} style={{ flexDirection: 'row', gap: space.sm }}>
               <View style={{ paddingTop: 2 }}>
@@ -241,8 +243,8 @@ function AnalysisBody({
         </Collapsible>
         {report.catalysts.length || report.news_flow ? (
           <Collapsible
-            title="Haber & KAP katalizör özeti"
-            hint={report.news_flow ? flowHint(report.news_flow) : `${report.catalysts.length} önemli bildirim`}
+            title={tx('Haber & KAP katalizör özeti', 'News & KAP catalysts')}
+            hint={report.news_flow ? flowHint(report.news_flow) : tx(`${report.catalysts.length} önemli bildirim`, `${report.catalysts.length} material disclosures`)}
             open={open === 'catalysts'}
             onToggle={() => toggle('catalysts')}>
             {report.catalysts.map((c) => (
@@ -252,12 +254,16 @@ function AnalysisBody({
           </Collapsible>
         ) : null}
         {report.macro?.bullets.length ? (
-          <Collapsible title="Makro bağlam" hint="Piyasa geneli: faiz, enflasyon, endeksler" open={open === 'macro'} onToggle={() => toggle('macro')}>
+          <Collapsible
+            title={tx('Makro bağlam', 'Macro context')}
+            hint={tx('Piyasa geneli: faiz, enflasyon, endeksler', 'The wider market: rates, inflation, indices')} open={open === 'macro'} onToggle={() => toggle('macro')}>
             <MacroRows macro={report.macro} />
           </Collapsible>
         ) : null}
         {ss.top_drivers.length ? (
-          <Collapsible title="Skoru etkileyen haberler" hint={`${ss.news_count} haber tarandı`} open={open === 'drivers'} onToggle={() => toggle('drivers')}>
+          <Collapsible
+            title={tx('Skoru etkileyen haberler', 'News behind the score')}
+            hint={tx(`${ss.news_count} haber tarandı`, `${ss.news_count} news scanned`)} open={open === 'drivers'} onToggle={() => toggle('drivers')}>
             {ss.top_drivers.map((d) => {
               const [mark, text] = directionColors(t, d.label === 'neutral' ? 'neutral' : d.label);
               return (
@@ -279,7 +285,7 @@ function AnalysisBody({
         ) : null}
       </View>
       <AppText variant="caption" tone="muted">
-        {report.model.llm ?? 'şablon'} · {report.model.scoring_version} · {shortDate(report.generated_at)}
+        {report.model.llm ?? tx('şablon', 'template')} · {report.model.scoring_version} · {shortDate(report.generated_at)}
       </AppText>
     </>
   );
@@ -292,14 +298,14 @@ function KapCard({ alert, label }: { alert: Pick<KapAlert, 'title' | 'url' | 'pu
     <Pressable
       onPress={() => void WebBrowser.openBrowserAsync(alert.url)}
       accessibilityRole="link"
-      accessibilityLabel={`${label} bildirimi: ${alert.title}. Kaynağı aç`}
+      accessibilityLabel={tx(`${label} bildirimi: ${alert.title}. Kaynağı aç`, `${label} disclosure: ${alert.title}. Open source`)}
       style={({ pressed }) => [styles.kap, { backgroundColor: t.surface, borderColor: t.border, opacity: pressed ? 0.7 : 1 }]}>
       <View style={{ flex: 1, gap: 6 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <Pill label={label} color={t.warnText} background={t.warnSoft} />
           <AppText variant="caption" tone="muted">
             {relativeTime(alert.published_at)}
-            {alert.count > 1 ? ` · ${alert.count} bildirim` : ''}
+            {alert.count > 1 ? ` · ${alert.count} ${tx('bildirim', 'disclosures')}` : ''}
           </AppText>
         </View>
         <AppText variant="callout" numberOfLines={2}>
@@ -323,25 +329,25 @@ function PositionCard({ position }: { position: PortfolioPosition }) {
     <Card style={{ gap: space.md, paddingVertical: space.lg }}>
       <View style={styles.positionTop}>
         <AppText variant="headline" style={{ flex: 1 }}>
-          Pozisyonunuz
+          {tx('Pozisyonunuz', 'Your position')}
         </AppText>
         <Pressable
           onPress={() => router.push({ pathname: '/holding', params: { symbol: position.symbol } })}
           accessibilityRole="button"
-          accessibilityLabel="Pozisyonun işlemleri"
+          accessibilityLabel={tx('Pozisyonun işlemleri', 'Transactions of the position')}
           style={styles.textButton}>
           <AppText variant="callout" tone="secondary" style={{ fontWeight: '600' }}>
-            İşlemler
+            {tx('İşlemler', 'Transactions')}
           </AppText>
         </Pressable>
       </View>
       <View style={styles.positionTop}>
         <View style={{ flex: 1, gap: 2 }}>
           <AppText variant="title" numeric>
-            {position.value === null ? 'Fiyat alınamadı' : amount(position.value, currency)}
+            {position.value === null ? tx('Fiyat alınamadı', 'No price') : amount(position.value, currency)}
           </AppText>
           <AppText variant="footnote" tone="muted" numeric>
-            {quantity(position.quantity)} adet · {unitCost(position.average_cost, currency)}
+            {quantity(position.quantity)} {tx('adet', 'units')} · {unitCost(position.average_cost, currency)}
           </AppText>
         </View>
         {position.pnl === null ? null : (
@@ -364,16 +370,22 @@ function AiSummaryBox({ report }: { report: AnalysisReport }) {
   const t = useTheme();
   const note =
     report.mode === 'fallback'
-      ? `Şablon metin (${FALLBACK_REASON[report.fallback_reason ?? ''] ?? 'yedek mod'}); sayılar aynı.`
-      : 'Yapay zeka tarafından yazıldı; sayılar koddan hesaplanır. Yatırım tavsiyesi değildir.';
+      ? tx(
+          `Şablon metin (${FALLBACK_REASON[report.fallback_reason ?? ''] ?? 'yedek mod'}); sayılar aynı.`,
+          `Template text (${FALLBACK_REASON[report.fallback_reason ?? ''] ?? 'fallback mode'}); the numbers are the same.`,
+        )
+      : tx(
+          'Yapay zeka tarafından yazıldı; sayılar koddan hesaplanır. Yatırım tavsiyesi değildir.',
+          'Written by AI; the numbers are calculated by code. Not investment advice.',
+        );
   return (
     <View
       accessible
-      accessibilityLabel={`Esvex AI Özeti. ${report.summary} ${note}`}
+      accessibilityLabel={`${tx('Esvex AI Özeti', 'Esvex AI Summary')}. ${report.summary} ${note}`}
       style={[styles.aiBox, { borderColor: t.accent, backgroundColor: t.accentSoft, borderRadius: t.cardRadius }]}>
       <View style={styles.aiTitle}>
         <Icon name="sparkle" size={16} color={t.accent} />
-        <AppText variant="headline">Esvex AI Özeti</AppText>
+        <AppText variant="headline">{tx('Esvex AI Özeti', 'Esvex AI Summary')}</AppText>
       </View>
       <AppText variant="body">{report.summary}</AppText>
       <AppText variant="caption" tone="muted">
@@ -406,7 +418,7 @@ function IntradayAxis({ bars }: { bars: readonly { t: string }[] }) {
     <View
       style={styles.ticks}
       onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
-      accessibilityLabel={ticks.length ? `Saatler ${ticks.map((k) => k.label).join(', ')}` : undefined}>
+      accessibilityLabel={ticks.length ? `${tx('Saatler', 'Hours')} ${ticks.map((k) => k.label).join(', ')}` : undefined}>
       {ticks.map((k) => (
         <AppText
           key={k.label}
@@ -424,7 +436,7 @@ function IntradayAxis({ bars }: { bars: readonly { t: string }[] }) {
 function NoIntraday() {
   return (
     <AppText variant="footnote" tone="muted">
-      1G görünümünde gösterilmez. 1H veya daha uzun bir aralık seçin.
+      {tx('1G görünümünde gösterilmez. 1H veya daha uzun bir aralık seçin.', 'Not shown in the 1D view. Choose 1W or a longer range.')}
     </AppText>
   );
 }
@@ -513,7 +525,7 @@ export default function AssetScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysis.isSuccess]);
 
-  const disclaimer = $api.useQuery('get', '/api/v1/meta/disclaimer', { params: { query: { lang: 'tr' } } }, { staleTime: Infinity });
+  const disclaimer = $api.useQuery('get', '/api/v1/meta/disclaimer', { params: { query: { lang: getLang() } } }, { staleTime: Infinity });
   const intraday = usePrices(symbol, '1d', '5m', { enabled: !isFund && (range === '1d' || !!report), poll: range === '1d' });
   const indicators = useIndicators(symbol, range, interval, range !== '1d' && (panels.rsi || panels.macd));
 
@@ -558,11 +570,11 @@ export default function AssetScreen() {
     ? session.previous_close
     : (before?.c ?? (shownInterval === '1wk' ? yearly.data?.bars[0]?.c : undefined) ?? first?.c ?? null);
   const rangeChange = base && headline !== undefined ? headline / base - 1 : null;
-  const rangeLabel = RANGES.find((r) => r.value === shownRange)?.label ?? '';
+  const rangeLabel = RANGES().find((r) => r.value === shownRange)?.label ?? '';
   const hasVolume = view.bars.some((b) => b.v !== null && b.v > 0);
   const barTime = (t: string) =>
     shownRange === '1d' || shownInterval === '1h' ? sessionDayTime(t)
-    : `${shortDate(t)}${shownInterval === '1wk' ? ' haftası' : ''}`;
+    : shownInterval === '1wk' ? tx(`${shortDate(t)} haftası`, `week of ${shortDate(t)}`) : shortDate(t);
   const currency = prices.data?.currency ?? null;
   const name = displayName(prices.data?.name ?? entry?.name, code);
   const [, dayColor] = directionColors(t, signDirection(scrub !== null ? rangeChange : dayChange));
@@ -575,20 +587,20 @@ export default function AssetScreen() {
       ...resistance.map((value) => ({ value, kind: 'resistance' as const })),
     ];
   }, [open, report]);
-  const weeklyLabel = interval === '1wk' ? ' · haftalık' : interval === '1h' ? ' · saatlik' : '';
+  const weeklyLabel = interval === '1wk' ? tx(' · haftalık', ' · weekly') : interval === '1h' ? tx(' · saatlik', ' · hourly') : '';
   const rsiNow = candle ? (indicatorMaps.rsi.get(candle.t) ?? null) : null;
   const macdNow = candle ? indicatorMaps.macd.get(candle.t) : undefined;
   const macdDecimals = isNav ? 5 : 2;
   const panelState = indicators.error ? describeError(indicators.error).message : indicators.isFetching && !indicators.data ? 'loading' : null;
   const price = (v: number) => nf(v, priceDecimals(market, v));
-  const axisLabel = (bar: { t: string } | undefined) => (bar ? barTime(bar.t).replace(' haftası', '') : '');
+  const axisLabel = (bar: { t: string } | undefined) => (bar ? shortDate(bar.t) : '');
 
   const technical = report ? (
     <View style={{ gap: space.md }}>
       <View style={{ flexDirection: 'row', gap: space.xl }}>
         <View style={{ flex: 1, gap: 4 }}>
           <AppText variant="caption" tone="muted">
-            Destek
+            {tx('Destek', 'Support')}
           </AppText>
           {report.technical_summary.key_levels.support.map((v) => (
             <AppText key={v} variant="callout" numeric>
@@ -598,7 +610,7 @@ export default function AssetScreen() {
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <AppText variant="caption" tone="muted">
-            Direnç
+            {tx('Direnç', 'Resistance')}
           </AppText>
           {report.technical_summary.key_levels.resistance.map((v) => (
             <AppText key={v} variant="callout" numeric>
@@ -608,7 +620,7 @@ export default function AssetScreen() {
         </View>
       </View>
       <AppText variant="caption" tone="muted">
-        Seviyeler grafikte kesik çizgiyle gösterilir.
+        {tx('Seviyeler grafikte kesik çizgiyle gösterilir.', 'The levels are drawn as dashed lines on the chart.')}
       </AppText>
     </View>
   ) : null;
@@ -616,7 +628,7 @@ export default function AssetScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <IconButton icon="back" label="Geri" color={t.text} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <IconButton icon="back" label={tx('Geri', 'Back')} color={t.text} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <AppText variant="headline">{code}</AppText>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
@@ -625,7 +637,7 @@ export default function AssetScreen() {
         </View>
         <IconButton
           icon={watched ? 'starFilled' : 'star'}
-          label={watched ? 'Takip listesinden çıkar' : 'Takip listesine ekle'}
+          label={watched ? tx('Takip listesinden çıkar', 'Remove from watchlist') : tx('Takip listesine ekle', 'Add to watchlist')}
           color={watched ? t.warn : t.textSecondary}
           onPress={() => (watched ? remover.remove(symbol) : adder.add(symbol))}
         />
@@ -645,8 +657,8 @@ export default function AssetScreen() {
                   {scrub !== null && focus
                     ? `${pct(rangeChange)} · ${barTime(focus.t)}`
                     : session
-                      ? `${pct(dayChange)} önceki kapanışa göre`
-                      : `${pct(dayChange)} günlük · ${pct(rangeChange)} ${rangeLabel}`}
+                      ? tx(`${pct(dayChange)} önceki kapanışa göre`, `${pct(dayChange)} from the previous close`)
+                      : tx(`${pct(dayChange)} günlük · ${pct(rangeChange)} ${rangeLabel}`, `${pct(dayChange)} daily · ${pct(rangeChange)} ${rangeLabel}`)}
                 </AppText>
                 <View style={styles.feed}>
                   <FeedTag provenance={session && shown ? shown.provenance : prices.data.provenance} />
@@ -666,7 +678,7 @@ export default function AssetScreen() {
           {isNav ? null : (
             <IconButton
               icon={kind === 'candle' ? 'chart' : 'candles'}
-              label={kind === 'candle' ? 'Çizgi grafiğe geç' : 'Mum grafiğe geç'}
+              label={kind === 'candle' ? tx('Çizgi grafiğe geç', 'Switch to line chart') : tx('Mum grafiğe geç', 'Switch to candle chart')}
               onPress={() => setChart(kind === 'candle' ? 'line' : 'candle')}
             />
           )}
@@ -682,12 +694,12 @@ export default function AssetScreen() {
         ) : null}
         {negativeKap ? (
           <View style={styles.notice}>
-            <KapCard alert={negativeKap} label="Olumsuz KAP" />
+            <KapCard alert={negativeKap} label={tx('Olumsuz KAP', 'Negative KAP')} />
           </View>
         ) : null}
         {kapAlert && kapAlert.id !== negativeKap?.id ? (
           <View style={styles.notice}>
-            <KapCard alert={kapAlert} label="Yeni KAP" />
+            <KapCard alert={kapAlert} label={tx('Yeni KAP', 'New KAP')} />
           </View>
         ) : null}
 
@@ -698,11 +710,14 @@ export default function AssetScreen() {
               accessible
               accessibilityLabel={
                 candle
-                  ? `Açılış ${price(candle.o)}, en yüksek ${price(candle.h)}, en düşük ${price(candle.l)}, kapanış ${price(candle.c)}`
+                  ? tx(
+                      `Açılış ${price(candle.o)}, en yüksek ${price(candle.h)}, en düşük ${price(candle.l)}, kapanış ${price(candle.c)}`,
+                      `Open ${price(candle.o)}, high ${price(candle.h)}, low ${price(candle.l)}, close ${price(candle.c)}`,
+                    )
                   : undefined
               }>
               {candle
-                ? ([['A', candle.o], ['Y', candle.h], ['D', candle.l], ['K', candle.c]] as const).map(([label, v]) => (
+                ? ([[tx('A', 'O'), candle.o], [tx('Y', 'H'), candle.h], [tx('D', 'L'), candle.l], [tx('K', 'C'), candle.c]] as const).map(([label, v]) => (
                     <AppText key={label} variant="caption" tone="secondary" numeric>
                       <AppText variant="caption" tone="muted">{`${label} `}</AppText>
                       {price(v)}
@@ -720,7 +735,10 @@ export default function AssetScreen() {
                 levels={levels}
                 session={sessionLines}
                 control={view.control}
-                accessibilityLabel={`${code} ${kind === 'candle' ? 'mum' : 'çizgi'} grafiği, ${rangeLabel}, ${BAR_WORD[shownInterval].toLowerCase()}`}
+                accessibilityLabel={tx(
+                  `${code} ${kind === 'candle' ? 'mum' : 'çizgi'} grafiği, ${rangeLabel}, ${BAR_WORD[shownInterval].toLowerCase()}`,
+                  `${code} ${kind === 'candle' ? 'candle' : 'line'} chart, ${rangeLabel}, ${BAR_WORD[shownInterval].toLowerCase()}`,
+                )}
               />
             ) : (
               <View style={styles.chartState}>
@@ -737,7 +755,7 @@ export default function AssetScreen() {
               bars={view.bars}
               control={view.control}
               label={(i) => (view.bars[i] ? barTime(view.bars[i].t) : '')}
-              accessibilityLabel={`${code} işlem hacmi grafiği, ${rangeLabel}`}
+              accessibilityLabel={tx(`${code} işlem hacmi grafiği, ${rangeLabel}`, `${code} volume chart, ${rangeLabel}`)}
             />
           ) : null}
           <View>
@@ -747,9 +765,9 @@ export default function AssetScreen() {
                 {shownRange === '1d' ? '' : axisLabel(view.bars[0])}
               </AppText>
               {view.zoomed ? (
-                <Pressable onPress={view.reset} accessibilityRole="button" accessibilityLabel="Yakınlaştırmayı sıfırla" hitSlop={14}>
+                <Pressable onPress={view.reset} accessibilityRole="button" accessibilityLabel={tx('Yakınlaştırmayı sıfırla', 'Reset zoom')} hitSlop={14}>
                   <AppText variant="caption" tone="secondary">
-                    Tümünü göster
+                    {tx('Tümünü göster', 'Show all')}
                   </AppText>
                 </Pressable>
               ) : shown ? (
@@ -764,8 +782,8 @@ export default function AssetScreen() {
             <View style={styles.caption}>{sessionLines ? <SessionLegend session={sessionLines} format={price} /> : null}</View>
           </View>
           <Segmented
-            label="Zaman aralığı"
-            options={isFund ? FUND_RANGES : RANGES}
+            label={tx('Zaman aralığı', 'Time range')}
+            options={isFund ? FUND_RANGES() : RANGES()}
             value={range}
             onChange={setRange}
             fill
@@ -781,7 +799,7 @@ export default function AssetScreen() {
           <View>
             <Collapsible
               title="RSI"
-              hint={panels.rsi && rsiNow !== null ? `${nf(rsiNow, 1)} · ${rsiZone(rsiNow)}${weeklyLabel}` : `Aşırı alım / satım · 14${weeklyLabel}`}
+              hint={panels.rsi && rsiNow !== null ? `${nf(rsiNow, 1)} · ${rsiZone(rsiNow)}${weeklyLabel}` : `${tx('Aşırı alım / satım', 'Overbought / oversold')} · 14${weeklyLabel}`}
               open={panels.rsi}
               onToggle={() => setPanels((p) => ({ ...p, rsi: !p.rsi }))}>
               {range === '1d' ? (
@@ -790,7 +808,7 @@ export default function AssetScreen() {
                 <>
                   <RsiPanel values={aligned.rsi} control={view.control} />
                   <AppText variant="caption" tone="muted">
-                    Kesikli çizgiler 70 (aşırı alım) ve 30 (aşırı satım)
+                    {tx('Kesikli çizgiler 70 (aşırı alım) ve 30 (aşırı satım)', 'Dashed lines at 70 (overbought) and 30 (oversold)')}
                   </AppText>
                 </>
               ) : (
@@ -801,7 +819,7 @@ export default function AssetScreen() {
               title="MACD"
               hint={
                 panels.macd && typeof macdNow?.macd === 'number'
-                  ? `${signed(macdNow.macd, macdDecimals)} · sinyal ${signed(macdNow.signal, macdDecimals)}${weeklyLabel}`
+                  ? `${signed(macdNow.macd, macdDecimals)} · ${tx('sinyal', 'signal')} ${signed(macdNow.signal, macdDecimals)}${weeklyLabel}`
                   : `Momentum · 12/26/9${weeklyLabel}`
               }
               open={panels.macd}
@@ -812,7 +830,7 @@ export default function AssetScreen() {
                 <>
                   <MacdPanel macd={aligned.macd} signal={aligned.signal} hist={aligned.hist} control={view.control} />
                   <AppText variant="caption" tone="muted">
-                    Düz çizgi MACD · kesikli çizgi sinyal · çubuklar fark
+                    {tx('Düz çizgi MACD · kesikli çizgi sinyal · çubuklar fark', 'Solid line MACD · dashed line signal · bars the difference')}
                   </AppText>
                 </>
               ) : (
@@ -821,8 +839,8 @@ export default function AssetScreen() {
             </Collapsible>
             {market === 'BIST' ? (
               <Collapsible
-                title="Temel göstergeler"
-                hint="F/K · PD/DD · piyasa değeri"
+                title={tx('Temel göstergeler', 'Key figures')}
+                hint={tx('F/K · PD/DD · piyasa değeri', 'P/E · P/B · market cap')}
                 open={panels.fundamentals}
                 onToggle={() => setPanels((p) => ({ ...p, fundamentals: !p.fundamentals }))}>
                 <FundamentalsPanel symbol={symbol} />
@@ -830,8 +848,8 @@ export default function AssetScreen() {
             ) : null}
             {market === 'TEFAS' ? (
               <Collapsible
-                title="Varlık dağılımı ve fon künyesi"
-                hint="Dağılım · risk değeri · kurucu"
+                title={tx('Varlık dağılımı ve fon künyesi', 'Allocation and fund profile')}
+                hint={tx('Dağılım · risk değeri · kurucu', 'Allocation · risk score · manager')}
                 open={panels.fund}
                 onToggle={() => setPanels((p) => ({ ...p, fund: !p.fund }))}>
                 <FundProfilePanel symbol={symbol} />
@@ -851,22 +869,22 @@ export default function AssetScreen() {
               style={({ pressed }) => [styles.addPosition, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
               <Icon name="plus" size={16} strokeWidth={2.4} color={t.text} />
               <AppText variant="callout" style={{ fontWeight: '600' }}>
-                Portföye ekle
+                {tx('Portföye ekle', 'Add to portfolio')}
               </AppText>
             </Pressable>
           ) : null}
           <Pressable
             onPress={() => router.push({ pathname: '/price-alert', params: { symbol } })}
             accessibilityRole="button"
-            accessibilityLabel={waiting ? `Alarm kur. ${waiting} alarm bekliyor` : 'Alarm kur'}
+            accessibilityLabel={waiting ? tx(`Alarm kur. ${waiting} alarm bekliyor`, `Set alert. ${waiting} alerts waiting`) : tx('Alarm kur', 'Set alert')}
             style={({ pressed }) => [styles.addPosition, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
             <Icon name="bell" size={16} strokeWidth={2.2} color={t.text} />
             <AppText variant="callout" style={{ fontWeight: '600' }}>
-              Alarm Kur
+              {tx('Alarm Kur', 'Set Alert')}
             </AppText>
             {waiting ? (
               <AppText variant="caption" tone="muted" numeric>
-                {`${waiting} bekliyor`}
+                {tx(`${waiting} bekliyor`, `${waiting} waiting`)}
               </AppText>
             ) : null}
           </Pressable>
@@ -880,22 +898,25 @@ export default function AssetScreen() {
               <AnalysisProgress fund={market === 'TEFAS'} />
             ) : (
               <View style={{ gap: space.md }}>
-                <AppText variant="headline">Yapay zeka analizi</AppText>
+                <AppText variant="headline">{tx('Yapay zeka analizi', 'AI analysis')}</AppText>
                 {analysis.error ? (
                   <Notice {...describeError(analysis.error)} />
                 ) : (
                   <AppText variant="footnote" tone="secondary">
-                    Teknik göstergeler ve güncel haberlerden kısa vadeli senaryolar ile sade bir özet oluşturur.
+                    {tx(
+                      'Teknik göstergeler ve güncel haberlerden kısa vadeli senaryolar ile sade bir özet oluşturur.',
+                      'Builds short-term scenarios and a plain summary from technical indicators and the latest news.',
+                    )}
                   </AppText>
                 )}
                 <PrimaryButton
-                  label={analysis.error ? 'Tekrar dene' : 'Analizi oluştur'}
+                  label={analysis.error ? tx('Tekrar dene', 'Try again') : tx('Analizi oluştur', 'Create analysis')}
                   onPress={() => (requested ? void analysis.refetch() : setRequested(true))}
                 />
               </View>
             )}
           </Card>
-          <Disclaimer text={report?.disclaimer ?? disclaimer.data?.text ?? 'Bu içerik yatırım tavsiyesi değildir.'} />
+          <Disclaimer text={report?.disclaimer ?? disclaimer.data?.text ?? tx('Bu içerik yatırım tavsiyesi değildir.', 'This content is not investment advice.')} />
         </View>
       </ScrollView>
     </Screen>

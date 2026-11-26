@@ -10,14 +10,15 @@ import { MenuButton } from '@/components/MarketDrawer';
 import { DisclaimerLine, LargeHeader, Screen } from '@/components/Screen';
 import { NewsSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, Chip, Dot, IconButton, QueryNotice } from '@/components/ui';
+import { tx } from '@/i18n';
 import { codeOf, relativeTime } from '@/lib/format';
 import { directionColors, SENTIMENT_WORD } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
-const KINDS: { value: NewsKind; label: string }[] = [
-  { value: 'all', label: 'Tümü' },
-  { value: 'news', label: 'Piyasa' },
+const KINDS = (): { value: NewsKind; label: string }[] => [
+  { value: 'all', label: tx('Tümü', 'All') },
+  { value: 'news', label: tx('Piyasa', 'Market') },
   { value: 'kap_disclosure', label: 'KAP' },
 ];
 
@@ -26,7 +27,7 @@ const NewsCard = memo(function NewsCard({ item, open, onToggle }: { item: NewsIt
   const s = item.sentiment;
   const material = s?.is_financially_material ?? false;
   const [dot, textColor] = s && material ? directionColors(t, s.label === 'neutral' ? 'neutral' : s.label) : [t.neutral, t.textMuted];
-  const sentimentLabel = !s ? 'Skorlanmadı' : material ? SENTIMENT_WORD[s.label] : 'Etkisi düşük';
+  const sentimentLabel = !s ? tx('Skorlanmadı', 'Not scored') : material ? SENTIMENT_WORD[s.label] : tx('Etkisi düşük', 'Low impact');
   const first = item.symbols[0];
   const isKap = item.kind === 'kap_disclosure';
 
@@ -60,7 +61,7 @@ const NewsCard = memo(function NewsCard({ item, open, onToggle }: { item: NewsIt
           <Pressable
             onPress={() => router.push({ pathname: '/asset/[symbol]', params: { symbol: first } })}
             accessibilityRole="button"
-            accessibilityLabel={`${first} detayını aç`}
+            accessibilityLabel={tx(`${first} detayını aç`, `Open ${first} details`)}
             hitSlop={8}
             style={[styles.symbolTag, { borderColor: t.border }]}>
             <AppText variant="caption" style={{ fontWeight: '600' }}>
@@ -72,7 +73,7 @@ const NewsCard = memo(function NewsCard({ item, open, onToggle }: { item: NewsIt
           </Pressable>
         ) : (
           <AppText variant="caption" tone="muted">
-            Genel piyasa
+            {tx('Genel piyasa', 'Broad market')}
           </AppText>
         )}
         <View style={styles.sentiment}>
@@ -88,7 +89,7 @@ const NewsCard = memo(function NewsCard({ item, open, onToggle }: { item: NewsIt
           {s?.reason ? (
             <View style={{ gap: 4 }}>
               <AppText variant="caption" tone="muted">
-                Model değerlendirmesi
+                {tx('Model değerlendirmesi', 'Model assessment')}
               </AppText>
               <AppText variant="footnote" tone="secondary">
                 {s.reason}
@@ -105,7 +106,7 @@ const NewsCard = memo(function NewsCard({ item, open, onToggle }: { item: NewsIt
             accessibilityRole="link"
             style={styles.link}>
             <AppText variant="callout" style={{ fontWeight: '600' }}>
-              Kaynağı aç
+              {tx('Kaynağı aç', 'Open source')}
             </AppText>
             <Icon name="external" size={16} color={t.text} />
           </Pressable>
@@ -131,13 +132,13 @@ export default function NewsScreen() {
 
   return (
     <Screen>
-      <LargeHeader left={<MenuButton />} title="Haberler" subtitle="Piyasa haberleri ve KAP bildirimleri" right={<IconButton icon="settings" label="Ayarlar" onPress={() => router.push('/settings')} />} />
+      <LargeHeader left={<MenuButton />} title={tx('Haberler', 'News')} subtitle={tx('Piyasa haberleri ve KAP bildirimleri', 'Market news and KAP disclosures')} right={<IconButton icon="settings" label={tx('Ayarlar', 'Settings')} onPress={() => router.push('/settings')} />} />
       <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', paddingHorizontal: space.xl, paddingBottom: space.md }}>
-        {KINDS.map((k) => (
+        {KINDS().map((k) => (
           <Chip key={k.value} label={k.label} selected={kind === k.value} onPress={() => setKind(k.value)} />
         ))}
-        <Chip label="Önemli" selected={onlyMaterial} onPress={() => setOnlyMaterial((v) => !v)} />
-        <Chip label="Portföyüm" selected={mine} onPress={() => setMine((v) => !v)} />
+        <Chip label={tx('Önemli', 'Material')} selected={onlyMaterial} onPress={() => setOnlyMaterial((v) => !v)} />
+        <Chip label={tx('Portföyüm', 'My portfolio')} selected={mine} onPress={() => setMine((v) => !v)} />
       </View>
       <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md }}>
         <DisclaimerLine text={feed.data?.pages[0]?.disclaimer} />
@@ -162,12 +163,12 @@ export default function NewsScreen() {
             <CenterState
               message={
                 mine && held === 0
-                  ? 'Portföyünüze varlık eklediğinizde haberleri ve KAP bildirimleri burada görünür.'
+                  ? tx('Portföyünüze varlık eklediğinizde haberleri ve KAP bildirimleri burada görünür.', 'When you add assets to your portfolio, their news and KAP disclosures appear here.')
                   : onlyMaterial
-                    ? 'Yüklenen kayıtlarda finansal önemi olan haber yok.'
+                    ? tx('Yüklenen kayıtlarda finansal önemi olan haber yok.', 'None of the loaded items is financially material.')
                     : mine
-                      ? 'Portföyünüzdeki varlıklarla ilgili haber yok.'
-                      : 'Henüz haber yok.'
+                      ? tx('Portföyünüzdeki varlıklarla ilgili haber yok.', 'No news about the assets in your portfolio.')
+                      : tx('Henüz haber yok.', 'No news yet.')
               }
             />
           )
@@ -177,7 +178,7 @@ export default function NewsScreen() {
             <ActivityIndicator style={{ marginVertical: space.lg }} color={t.accent} />
           ) : items.length ? (
             <AppText variant="caption" tone="muted" style={{ marginTop: space.sm }}>
-              Her kayıt bir kez skorlanır; “Etkisi düşük” kayıtlar analiz skoruna girmez.
+              {tx('Her kayıt bir kez skorlanır; “Etkisi düşük” kayıtlar analiz skoruna girmez.', 'Each item is scored once; “Low impact” items do not enter the analysis score.')}
             </AppText>
           ) : undefined
         }

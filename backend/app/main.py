@@ -27,6 +27,7 @@ from app.auth.tokens import TokenCodec
 from app.backup import BackupService
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
+from app.core.language import language_middleware
 from app.core.logging import configure_logging, request_context_middleware
 from app.core.rate_limit import RateLimiter, rate_limit_middleware
 from app.core.security_headers import security_headers_middleware
@@ -459,6 +460,7 @@ def create_app(
         allow_headers=["*"],
         expose_headers=["X-Request-ID"],
     )
+    app.middleware("http")(language_middleware)
     app.middleware("http")(request_context_middleware)
     app.middleware("http")(security_headers_middleware(hsts=settings.is_production))
     register_error_handlers(app)

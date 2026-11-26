@@ -76,7 +76,9 @@ class FundProfileService:
             currency="TRY",
             allocation=None
             if shares is None
-            else [FundShare(kind=s.kind, label=LABELS[s.kind], weight=s.weight) for s in shares],
+            else [
+                FundShare(kind=s.kind, label=LABELS[s.kind].get(), weight=s.weight) for s in shares
+            ],
             source=SOURCE_LABEL["tefas"],
             fetched_at=at,
             disclaimer=get_disclaimer(),

@@ -16,6 +16,7 @@ import {
 
 import type { Provenance, TechnicalStatus } from '@/api/client';
 import { describeError, NetworkError, TimeoutError } from '@/api/errors';
+import { tx } from '@/i18n';
 import { clockTime } from '@/lib/format';
 import { feedInfo } from '@/lib/freshness';
 import { STATUS_WORD, statusStyle } from '@/lib/labels';
@@ -223,7 +224,7 @@ export function FeedTag({ provenance }: { provenance: Provenance }) {
   const t = useTheme();
   const { label, live } = feedInfo(provenance);
   return (
-    <View accessible accessibilityLabel={`Veri kaynağı: ${label}`} style={[styles.feedTag, { borderColor: t.border }]}>
+    <View accessible accessibilityLabel={`${tx('Veri kaynağı', 'Data source')}: ${label}`} style={[styles.feedTag, { borderColor: t.border }]}>
       {live ? <Dot color={t.accent} size={6} /> : null}
       <AppText variant="caption" tone={live ? 'primary' : 'secondary'} numberOfLines={1} style={{ flexShrink: 1 }}>
         {label}
@@ -355,7 +356,7 @@ export function Notice({
               accessibilityRole="button"
               style={({ pressed }) => [styles.noticeAction, (pressed || busy) && { opacity: 0.6 }]}>
               <AppText variant="callout" style={{ fontWeight: '600' }}>
-                {busy ? 'Deneniyor…' : 'Tekrar dene'}
+                {busy ? tx('Deneniyor…', 'Trying…') : tx('Tekrar dene', 'Try again')}
               </AppText>
             </Pressable>
             {serverLink ? (
@@ -364,7 +365,7 @@ export function Notice({
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.noticeAction, pressed && { opacity: 0.6 }]}>
                 <AppText variant="callout" style={{ fontWeight: '600' }}>
-                  Sunucu ayarı
+                  {tx('Sunucu ayarı', 'Server setting')}
                 </AppText>
               </Pressable>
             ) : null}
@@ -382,7 +383,7 @@ export function QueryNotice({
   query: { error: unknown; data?: unknown; dataUpdatedAt: number; isFetching: boolean; refetch: () => unknown };
 }) {
   const { title, message } = describeError(query.error);
-  const stale = query.data ? `Son alınan veriler gösteriliyor (${clockTime(query.dataUpdatedAt)}). ` : '';
+  const stale = query.data ? tx(`Son alınan veriler gösteriliyor (${clockTime(query.dataUpdatedAt)}). `, `Showing the last data received (${clockTime(query.dataUpdatedAt)}). `) : '';
   return (
     <Notice
       title={title}

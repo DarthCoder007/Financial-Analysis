@@ -11,6 +11,7 @@ import structlog
 from app.core.cache import AsyncTTLCache, LastGood
 from app.core.disclaimer import get_disclaimer
 from app.core.errors import AppError, ProviderUnavailableError, ValidationAppError
+from app.core.language import Localized
 from app.directory import text
 from app.directory.board import SnapshotBoard
 from app.directory.leveraged import BIST_LEVERAGE_INFO, LEVERAGED, RISK_WARNING
@@ -51,10 +52,8 @@ FUND_PRICE_MAX_AGE = timedelta(days=3)
 FUND_CONCURRENCY = 4
 
 _STATE_TEXT = {"pending": text.PENDING, "unavailable": text.UNAVAILABLE}
-RISK_NOTICE = DirectoryNotice(kind="risk", title="Yüksek risk", text=RISK_WARNING)
-BIST_NOTICE = DirectoryNotice(
-    kind="info", title="BIST tarafında: VİOP ve varantlar", text=BIST_LEVERAGE_INFO
-)
+RISK_TITLE = Localized("Yüksek risk", "High risk")
+BIST_TITLE = Localized("BIST tarafında: VİOP ve varantlar", "On BIST: VİOP and warrants")
 
 
 class DirectoryService:
@@ -232,7 +231,7 @@ class DirectoryService:
             volume=row.volume if row else None,
             data_as_of=row.at if row else None,
             trend=row.trend if row else None,
-            summary=row.summary if row else _STATE_TEXT[state],
+            summary=(row.summary if row else _STATE_TEXT[state]).get(),
             leverage=LeverageInfo(
                 factor=etf.factor, side=etf.side, label=etf.label, description=etf.description
             )
@@ -352,9 +351,11 @@ def fund_trend(listing: Listing) -> Trend | None:
 def notices(category: DirectoryCategory, market: DirectoryMarket | None) -> list[DirectoryNotice]:
     if category != "leveraged":
         return []
-    found = [RISK_NOTICE]
+    found = [DirectoryNotice(kind="risk", title=RISK_TITLE.get(), text=RISK_WARNING.get())]
     if market != "us":
-        found.append(BIST_NOTICE)
+        found.append(
+            DirectoryNotice(kind="info", title=BIST_TITLE.get(), text=BIST_LEVERAGE_INFO.get())
+        )
     return found
 
 

@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 
+import { tx } from '@/i18n';
 import { linePath, type Num, slotScale } from '@/lib/chartGeometry';
 import { useTheme } from '@/theme/settings';
 
@@ -15,7 +16,7 @@ export function RsiPanel({ values, control }: { values: Num[]; control: ChartCon
   const y = (v: number) => 2 + ((100 - v) / 100) * (RSI_HEIGHT - 4);
   const { scrub } = control;
   return (
-    <ChartSurface count={values.length} height={RSI_HEIGHT} control={control} accessibilityLabel="RSI göstergesi, 30 ve 70 sınır çizgileriyle">
+    <ChartSurface count={values.length} height={RSI_HEIGHT} control={control} accessibilityLabel={tx('RSI göstergesi, 30 ve 70 sınır çizgileriyle', 'RSI indicator with the 30 and 70 lines')}>
       {(width) => {
         const { x } = slotScale(values.length, width);
         return (
@@ -53,7 +54,7 @@ export function MacdPanel({
   const max = Math.max(1e-9, ...[...macd, ...signal, ...hist].map((v) => Math.abs(v ?? 0)));
   const y = (v: number) => mid - (v / max) * (mid - 3);
   return (
-    <ChartSurface count={hist.length} height={MACD_HEIGHT} control={control} accessibilityLabel="MACD göstergesi: histogram, MACD ve sinyal çizgileri">
+    <ChartSurface count={hist.length} height={MACD_HEIGHT} control={control} accessibilityLabel={tx('MACD göstergesi: histogram, MACD ve sinyal çizgileri', 'MACD indicator: histogram, MACD and signal lines')}>
       {(width) => {
         const { x, slot } = slotScale(hist.length, width);
         const bw = Math.max(1, Math.min(6, slot * 0.6));

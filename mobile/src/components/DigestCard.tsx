@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useDigest } from '@/api/hooks';
+import { tx } from '@/i18n';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
@@ -20,12 +21,12 @@ export function DigestCard() {
     <Pressable
       onPress={() => router.push('/digest')}
       accessibilityRole="button"
-      accessibilityLabel={`Sabah bülteni. ${digest.bullets[0] ?? ''}`}
+      accessibilityLabel={`${tx('Sabah bülteni', 'Morning brief')}. ${digest.bullets[0] ?? ''}`}
       style={({ pressed }) => [styles.card, { backgroundColor: t.surface, borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
       <Icon name="news" size={18} color={t.textSecondary} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <AppText variant="callout" style={{ fontWeight: '600' }}>
-          Sabah bülteni
+          {tx('Sabah bülteni', 'Morning brief')}
         </AppText>
         <AppText variant="caption" tone="secondary" numberOfLines={1}>
           {digest.bullets[0]}

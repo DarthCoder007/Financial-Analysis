@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
+import { acceptLanguage } from '@/i18n';
 import { deleteSecret, readSecret, writeSecret } from '@/lib/secretStore';
 
 import { SessionEndedError } from './errors';
@@ -174,6 +175,8 @@ export async function accessToken(rejected?: string): Promise<string | null> {
 
 /** fetch for everything but /auth: adds the token and renews it once when the server refuses it. */
 export async function authorizedFetch(request: Request): Promise<Response> {
+  // Texts written by the server (disclaimers, trend sentences, analyses) come in the app language.
+  request.headers.set('Accept-Language', acceptLanguage());
   const token = await accessToken();
   if (!token) return fetchWithTimeout(request);
   const again = request.clone(); // a body can be read once

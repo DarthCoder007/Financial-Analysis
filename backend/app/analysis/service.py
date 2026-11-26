@@ -60,8 +60,9 @@ from app.analysis.scoring import (
     uncertainty,
 )
 from app.core.config import Settings
-from app.core.disclaimer import DISCLAIMER_VERSION, Lang, get_disclaimer
+from app.core.disclaimer import DISCLAIMER_VERSION, get_disclaimer
 from app.core.errors import ProviderUnavailableError
+from app.core.language import Localized, current_lang
 from app.db.models import NewsItemRow
 from app.domain.indicators.engine import SNAPSHOT_WARMUP, snapshot
 from app.domain.periods import fetch_start, validate_interval_range
@@ -109,15 +110,15 @@ _FALLBACK = {"refusal": "refusal", "budget": "budget_exhausted"}  # by LLMError.
 _TRANSIENT = ("llm_error", "refusal", "guard_rejected", "budget_exhausted")
 MAX_HEADLINES = 10
 MAX_CATALYSTS = 3
-CATALYST_TR = {
-    "yeni_is_iliskisi": "yeni iş ilişkisi",
-    "temettu": "temettü",
-    "bedelsiz_sermaye": "sermaye artırımı/azaltımı",
-    "bilanco": "bilanço",
-    "geri_alim": "pay geri alımı",
-    "ortaklik_pay": "ortaklık/pay işlemi",
-    "dava_ceza": "dava/ceza",
-    "diger": "diğer",
+CATALYST_TEXT = {
+    "yeni_is_iliskisi": Localized("yeni iş ilişkisi", "new business relationship"),
+    "temettu": Localized("temettü", "dividend"),
+    "bedelsiz_sermaye": Localized("sermaye artırımı/azaltımı", "capital increase/decrease"),
+    "bilanco": Localized("bilanço", "financial report"),
+    "geri_alim": Localized("pay geri alımı", "share buyback"),
+    "ortaklik_pay": Localized("ortaklık/pay işlemi", "partnership/share transaction"),
+    "dava_ceza": Localized("dava/ceza", "lawsuit/penalty"),
+    "diger": Localized("diğer", "other"),
 }
 
 
@@ -128,8 +129,8 @@ class HorizonConfig:
     window_days: int
     half_life_days: float
     change_bars: int
-    text: str
-    interval_label: str
+    text: Localized
+    interval_label: Localized
     scenario: ScenarioParams
     valuation_weight: float
 
@@ -141,8 +142,8 @@ HORIZONS: dict[Horizon, HorizonConfig] = {
         window_days=14,
         half_life_days=4.0,
         change_bars=20,
-        text="kısa vade (yaklaşık 1–2 hafta)",
-        interval_label="günlük",
+        text=Localized("kısa vade (yaklaşık 1–2 hafta)", "short term (about 1–2 weeks)"),
+        interval_label=Localized("günlük", "daily"),
         scenario=SCENARIO_SHORT,
         valuation_weight=VALUATION_SHORT,
     ),
@@ -152,8 +153,8 @@ HORIZONS: dict[Horizon, HorizonConfig] = {
         window_days=45,
         half_life_days=12.0,
         change_bars=12,
-        text="orta vade (yaklaşık 1–3 ay)",
-        interval_label="haftalık",
+        text=Localized("orta vade (yaklaşık 1–3 ay)", "medium term (about 1–3 months)"),
+        interval_label=Localized("haftalık", "weekly"),
         scenario=SCENARIO_MEDIUM,
         valuation_weight=VALUATION_MEDIUM,
     ),
@@ -197,7 +198,7 @@ class AnalysisService:
         self._llm = llm
         self._settings = settings
         self._clock = clock
-        self._locks: dict[tuple[str, str], asyncio.Lock] = {}
+        self._locks: dict[tuple[str, str, str], asyncio.Lock] = {}
 
     # ── stored reports ───────────────────────────────────
     async def current_reports(
@@ -209,6 +210,7 @@ class AnalysisService:
                 symbols,
                 horizon,
                 now=self._clock(),
+                lang=current_lang(),
                 scoring_version=SCORING_VERSION,
                 disclaimer_version=DISCLAIMER_VERSION,
             )
@@ -225,7 +227,7 @@ class AnalysisService:
         return reports
 
     async def get_report(self, symbol: Symbol, horizon: Horizon) -> AnalysisReport:
-        key = (symbol.canonical, horizon.value)
+        key = (symbol.canonical, horizon.value, current_lang().value)
         if (hit := await self._stored(symbol, horizon)) is not None:
             return hit
         lock = self._locks.setdefault(key, asyncio.Lock())
@@ -251,7 +253,9 @@ class AnalysisService:
             else self._settings.analysis_cache_ttl_seconds
         )
         try:
-            await self._reports.add(report, expires_at=self._clock() + timedelta(seconds=ttl))
+            await self._reports.add(
+                report, lang=current_lang(), expires_at=self._clock() + timedelta(seconds=ttl)
+            )
         except SQLAlchemyError:  # the caller still gets the report
             log.exception("analysis_store_failed", symbol=report.symbol)
 
@@ -341,8 +345,8 @@ class AnalysisService:
             display_name=display_name,
             currency=frame.currency or "",
             is_fund=is_fund,
-            interval_label=cfg.interval_label,
-            horizon_text=cfg.text,
+            interval_label=cfg.interval_label.get(),
+            horizon_text=cfg.text.get(),
             snap=snap,
             last_t=last_t,
             change_n=n,
@@ -485,7 +489,7 @@ class AnalysisService:
                 scoring_version=SCORING_VERSION,
             ),
             provenance=provenance(frame, bars, fetched_at),
-            disclaimer=get_disclaimer(Lang.TR),
+            disclaimer=get_disclaimer(),
             disclaimer_version=DISCLAIMER_VERSION,
         )
 
@@ -594,7 +598,7 @@ class AnalysisService:
                 CatalystNote(
                     id=r.id,
                     date=fdate(r.published_at),
-                    type=CATALYST_TR[c.catalyst_type],
+                    type=CATALYST_TEXT[c.catalyst_type].get(),
                     impact=c.impact_summary,
                 )
                 for r, c in catalysts

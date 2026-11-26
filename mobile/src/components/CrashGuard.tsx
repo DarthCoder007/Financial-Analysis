@@ -2,6 +2,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { Component, type ReactNode, useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { tx } from '@/i18n';
 import { clearCrash, toError, useCrash } from '@/lib/crash';
 import { buildTheme, radius, space } from '@/theme/tokens';
 
@@ -18,9 +19,11 @@ function CrashScreen({ error, onRetry }: { error: Error; onRetry: () => void }) 
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.body}>
         <Text accessibilityRole="header" style={styles.title}>
-          Uygulama bir hatayla karşılaştı
+          {tx('Uygulama bir hatayla karşılaştı', 'The app ran into an error')}
         </Text>
-        <Text style={styles.text}>Tekrar deneyin. Sorun sürerse aşağıdaki hata bilgisini iletin.</Text>
+        <Text style={styles.text}>
+          {tx('Tekrar deneyin. Sorun sürerse aşağıdaki hata bilgisini iletin.', 'Try again. If it keeps happening, send the error details below.')}
+        </Text>
         <View accessibilityRole="alert" style={styles.box}>
           <Text selectable style={styles.name}>
             {error.name}
@@ -33,7 +36,7 @@ function CrashScreen({ error, onRetry }: { error: Error; onRetry: () => void }) 
           onPress={onRetry}
           accessibilityRole="button"
           style={({ pressed }) => [styles.button, pressed && { opacity: 0.7 }]}>
-          <Text style={styles.buttonText}>Tekrar dene</Text>
+          <Text style={styles.buttonText}>{tx('Tekrar dene', 'Try again')}</Text>
         </Pressable>
       </ScrollView>
     </View>

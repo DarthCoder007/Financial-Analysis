@@ -6,7 +6,8 @@ import { Icon } from '@/components/Icon';
 import { PressScale } from '@/components/PressScale';
 import { Screen } from '@/components/Screen';
 import { AppText, Chip, IconButton } from '@/components/ui';
-import { ACADEMY_DISCLAIMER, type Lesson, type Quiz, TRACKS } from '@/content/academy';
+import { academyDisclaimer, type Lesson, type Quiz, tracks } from '@/content/academy';
+import { tx } from '@/i18n';
 import { useReducedMotion } from '@/lib/motion';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -96,7 +97,7 @@ function LessonCard({ lesson, open, onToggle, index }: { lesson: Lesson; open: b
                 <Icon name="sparkle" size={16} color={t.accentAlt} />
                 <AppText variant="footnote" tone="secondary" style={{ flex: 1 }}>
                   <AppText variant="footnote" style={{ fontWeight: '700' }}>
-                    {'Esvex’te: '}
+                    {tx('Esvex’te: ', 'In Esvex: ')}
                   </AppText>
                   {lesson.inApp}
                 </AppText>
@@ -120,7 +121,7 @@ function QuizCard({ quiz }: { quiz: Quiz }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <Icon name="info" size={18} color={t.accent} />
         <AppText variant="caption" color={t.accent} style={{ fontWeight: '700', letterSpacing: 0.4 }}>
-          KENDİNİ DENE
+          {tx('KENDİNİ DENE', 'TEST YOURSELF')}
         </AppText>
       </View>
       <AppText variant="headline">{quiz.question}</AppText>
@@ -136,7 +137,7 @@ function QuizCard({ quiz }: { quiz: Quiz }) {
               onPress={() => setPicked(i)}
               accessibilityRole="radio"
               accessibilityState={{ checked: chosen }}
-              accessibilityLabel={`${option}${answered && isAnswer ? ', doğru cevap' : ''}`}
+              accessibilityLabel={`${option}${answered && isAnswer ? tx(', doğru cevap', ', correct answer') : ''}`}
               style={[
                 styles.option,
                 { borderColor: tone, backgroundColor: chosen ? t.surfaceAlt : 'transparent', borderRadius: Math.min(t.cardRadius, radius.md) },
@@ -156,7 +157,7 @@ function QuizCard({ quiz }: { quiz: Quiz }) {
         <Appear>
           <View accessibilityLiveRegion="polite" style={{ gap: 2 }}>
             <AppText variant="callout" color={right ? t.success : t.warnText} style={{ fontWeight: '700' }}>
-              {right ? 'Doğru.' : 'Tam olarak değil.'}
+              {right ? tx('Doğru.', 'Correct.') : tx('Tam olarak değil.', 'Not quite.')}
             </AppText>
             <AppText variant="footnote" tone="secondary">
               {quiz.explanation}
@@ -171,35 +172,35 @@ function QuizCard({ quiz }: { quiz: Quiz }) {
 /** "Eğitim": a short financial literacy guide in five tracks, opened from the market drawer. Fixed text, no model calls. */
 export default function AcademyScreen() {
   const t = useTheme();
-  const [trackId, setTrackId] = useState(TRACKS[0]?.id ?? '');
-  const [openId, setOpenId] = useState<string | null>(TRACKS[0]?.lessons[0]?.id ?? null);
+  const [trackId, setTrackId] = useState(tracks()[0]?.id ?? '');
+  const [openId, setOpenId] = useState<string | null>(tracks()[0]?.lessons[0]?.id ?? null);
   const scroll = useRef<ScrollViewInstance>(null);
-  const track = TRACKS.find((x) => x.id === trackId) ?? TRACKS[0];
+  const track = tracks().find((x) => x.id === trackId) ?? tracks()[0];
   if (!track) return null;
 
   const choose = (id: string) => {
     if (id === trackId) return;
     setTrackId(id);
-    setOpenId(TRACKS.find((x) => x.id === id)?.lessons[0]?.id ?? null);
+    setOpenId(tracks().find((x) => x.id === id)?.lessons[0]?.id ?? null);
     scroll.current?.scrollTo({ y: 0, animated: true });
   };
 
   return (
     <Screen>
       <View style={styles.header}>
-        <IconButton icon="back" label="Geri" color={t.text} onPress={back} />
+        <IconButton icon="back" label={tx('Geri', 'Back')} color={t.text} onPress={back} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <AppText variant="title" accessibilityRole="header" numberOfLines={1}>
-            Eğitim
+            {tx('Eğitim', 'Academy')}
           </AppText>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
-            Finansal okuryazarlık rehberi
+            {tx('Finansal okuryazarlık rehberi', 'Financial literacy guide')}
           </AppText>
         </View>
       </View>
       <ScrollView ref={scroll} contentContainerStyle={styles.body}>
         <View style={styles.chips} accessibilityRole="tablist">
-          {TRACKS.map((x) => (
+          {tracks().map((x) => (
             <Chip key={x.id} label={x.label} selected={x.id === track.id} onPress={() => choose(x.id)} />
           ))}
         </View>
@@ -216,7 +217,7 @@ export default function AcademyScreen() {
                   {track.intro}
                 </AppText>
                 <AppText variant="caption" tone="muted" numeric>
-                  {`${track.lessons.length} kısa ders · 1 soru`}
+                  {tx(`${track.lessons.length} kısa ders · 1 soru`, `${track.lessons.length} short lessons · 1 question`)}
                 </AppText>
               </View>
             </View>
@@ -237,10 +238,10 @@ export default function AcademyScreen() {
 
         <View accessibilityRole="text" style={[styles.disclaimer, { backgroundColor: t.surfaceAlt }]}>
           <AppText variant="caption" style={{ fontWeight: '700' }}>
-            Eğitim amaçlıdır
+            {tx('Eğitim amaçlıdır', 'For education only')}
           </AppText>
           <AppText variant="caption" tone="secondary">
-            {ACADEMY_DISCLAIMER}
+            {academyDisclaimer()}
           </AppText>
         </View>
       </ScrollView>
@@ -250,18 +251,18 @@ export default function AcademyScreen() {
 
 function NextTrack({ current, onChoose }: { current: string; onChoose: (id: string) => void }) {
   const t = useTheme();
-  const at = TRACKS.findIndex((x) => x.id === current);
-  const next = TRACKS[at + 1];
+  const at = tracks().findIndex((x) => x.id === current);
+  const next = tracks()[at + 1];
   if (!next) return null;
   return (
     <Pressable
       onPress={() => onChoose(next.id)}
       accessibilityRole="button"
-      accessibilityLabel={`Sonraki konu: ${next.title}`}
+      accessibilityLabel={`${tx('Sonraki konu', 'Next topic')}: ${next.title}`}
       style={({ pressed }) => [styles.next, { borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <AppText variant="caption" tone="muted">
-          Sonraki konu
+          {tx('Sonraki konu', 'Next topic')}
         </AppText>
         <AppText variant="callout" style={{ fontWeight: '600' }}>
           {next.title}

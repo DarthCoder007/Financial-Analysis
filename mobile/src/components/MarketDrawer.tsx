@@ -4,6 +4,7 @@ import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, u
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFxRates } from '@/api/hooks';
+import { tx } from '@/i18n';
 import { useReducedMotion } from '@/lib/motion';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -18,26 +19,26 @@ const MAX_WIDTH = 340;
 const DURATION_MS = 240;
 
 type Entry = { title: string; hint: string; icon: IconName; open: () => void };
-const ENTRIES: readonly Entry[] = [
+const ENTRIES = (): readonly Entry[] => [
   {
-    title: 'Hisseler',
-    hint: 'BIST ve ABD hisseleri',
+    title: tx('Hisseler', 'Stocks'),
+    hint: tx('BIST ve ABD hisseleri', 'BIST and US stocks'),
     icon: 'chart',
     open: () => router.push({ pathname: '/discover/[category]', params: { category: 'stocks' } }),
   },
   {
-    title: 'Fonlar',
-    hint: 'TEFAS yatırım fonları',
+    title: tx('Fonlar', 'Funds'),
+    hint: tx('TEFAS yatırım fonları', 'TEFAS mutual funds'),
     icon: 'layers',
     open: () => router.push({ pathname: '/discover/[category]', params: { category: 'funds' } }),
   },
   {
-    title: 'Kaldıraçlı İşlemler',
-    hint: 'Kaldıraçlı ETF’ler · yüksek risk',
+    title: tx('Kaldıraçlı İşlemler', 'Leveraged'),
+    hint: tx('Kaldıraçlı ETF’ler · yüksek risk', 'Leveraged ETFs · high risk'),
     icon: 'bolt',
     open: () => router.push({ pathname: '/discover/[category]', params: { category: 'leveraged' } }),
   },
-  { title: 'Döviz', hint: 'Canlı kurlar ve kur çevirici', icon: 'exchange', open: () => router.push('/currencies') },
+  { title: tx('Döviz', 'FX'), hint: tx('Canlı kurlar ve kur çevirici', 'Live rates and currency converter'), icon: 'exchange', open: () => router.push('/currencies') },
 ];
 
 /** "≡" of the main screens with the drawer it opens. */
@@ -46,7 +47,7 @@ export function MenuButton() {
   const reduced = useReducedMotion(); // asked before the drawer opens: its answer takes a moment
   return (
     <>
-      <IconButton icon="menu" size={24} label="Piyasa menüsünü aç" onPress={() => setMounted(true)} />
+      <IconButton icon="menu" size={24} label={tx('Piyasa menüsünü aç', 'Open market menu')} onPress={() => setMounted(true)} />
       {mounted ? <MarketDrawer reduced={reduced} onClosed={() => setMounted(false)} /> : null}
     </>
   );
@@ -95,7 +96,7 @@ function MarketDrawer({ reduced, onClosed }: { reduced: boolean; onClosed: () =>
     <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close()}>
       <View style={styles.root}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim, opacity: progress }]}>
-          <Pressable style={styles.backdrop} onPress={() => close()} accessibilityRole="button" accessibilityLabel="Menüyü kapat" />
+          <Pressable style={styles.backdrop} onPress={() => close()} accessibilityRole="button" accessibilityLabel={tx('Menüyü kapat', 'Close menu')} />
         </Animated.View>
         <Animated.View
           accessibilityViewIsModal
@@ -105,14 +106,14 @@ function MarketDrawer({ reduced, onClosed }: { reduced: boolean; onClosed: () =>
           ]}>
           <View style={styles.header}>
             <AppText variant="title" accessibilityRole="header" style={{ flex: 1 }}>
-              Piyasalar
+              {tx('Piyasalar', 'Markets')}
             </AppText>
-            <IconButton icon="close" label="Menüyü kapat" onPress={() => close()} />
+            <IconButton icon="close" label={tx('Menüyü kapat', 'Close menu')} onPress={() => close()} />
           </View>
           <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: space.xs, paddingBottom: insets.bottom + space.xl, gap: space.lg }}>
             <LiveRatesBand rates={rates} onPress={() => close(() => router.push('/currencies'))} />
             <View>
-              {ENTRIES.map((e, i) => (
+              {ENTRIES().map((e, i) => (
                 <Animated.View key={e.title} style={stagger(i)}>
                   <PressScale
                     to={0.98}
@@ -134,12 +135,15 @@ function MarketDrawer({ reduced, onClosed }: { reduced: boolean; onClosed: () =>
                 </Animated.View>
               ))}
             </View>
-            <Animated.View style={stagger(ENTRIES.length)}>
+            <Animated.View style={stagger(ENTRIES().length)}>
               <PressScale
                 to={0.97}
                 onPress={() => close(() => router.push('/academy'))}
                 accessibilityRole="button"
-                accessibilityLabel="Eğitim. Finansal okuryazarlık rehberi: hisse, fon, döviz, kaldıraç ve Esvex göstergeleri"
+                accessibilityLabel={tx(
+                  'Eğitim. Finansal okuryazarlık rehberi: hisse, fon, döviz, kaldıraç ve Esvex göstergeleri',
+                  'Academy. Financial literacy guide: stocks, funds, FX, leverage and Esvex indicators',
+                )}
                 style={({ pressed }) => [
                   styles.academy,
                   { backgroundColor: t.accentSoft, borderColor: t.accent, borderRadius: t.cardRadius, opacity: pressed ? 0.75 : 1 },
@@ -148,9 +152,9 @@ function MarketDrawer({ reduced, onClosed }: { reduced: boolean; onClosed: () =>
                   <Icon name="book" size={20} color={t.onAccent} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <AppText variant="headline">Eğitim</AppText>
+                  <AppText variant="headline">{tx('Eğitim', 'Academy')}</AppText>
                   <AppText variant="caption" tone="secondary">
-                    Finansal okuryazarlık rehberi
+                    {tx('Finansal okuryazarlık rehberi', 'Financial literacy guide')}
                   </AppText>
                 </View>
                 <Icon name="chevronRight" size={18} color={t.accent} />

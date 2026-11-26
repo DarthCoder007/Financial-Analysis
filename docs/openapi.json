@@ -33,6 +33,7 @@
           "meta"
         ],
         "summary": "Legal disclaimer text",
+        "description": "`lang` overrides the request language (`Accept-Language`).",
         "operationId": "disclaimer_api_v1_meta_disclaimer_get",
         "parameters": [
           {
@@ -40,8 +41,15 @@
             "in": "query",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/Lang",
-              "default": "tr"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Lang"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
             }
           }
         ],

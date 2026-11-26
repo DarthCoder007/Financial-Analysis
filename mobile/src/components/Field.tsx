@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, type TextInputProps, View } from 'react-native';
 
+import { tx } from '@/i18n';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
@@ -102,7 +103,7 @@ export function PasswordField({ label, value, onChange, fresh, maxLength, onSubm
           value={value}
           onChangeText={onChange}
           secureTextEntry={!shown}
-          placeholder="Şifreniz"
+          placeholder={tx('Şifreniz', 'Your password')}
           placeholderTextColor={t.textMuted}
           accessibilityLabel={label}
           autoComplete={fresh ? 'new-password' : 'current-password'}
@@ -115,7 +116,7 @@ export function PasswordField({ label, value, onChange, fresh, maxLength, onSubm
           onSubmitEditing={onSubmit}
           style={[styles.input, { color: t.text }]}
         />
-        <IconButton icon={shown ? 'eyeOff' : 'eye'} size={20} label={shown ? 'Şifreyi gizle' : 'Şifreyi göster'} onPress={() => setShown((v) => !v)} />
+        <IconButton icon={shown ? 'eyeOff' : 'eye'} size={20} label={shown ? tx('Şifreyi gizle', 'Hide password') : tx('Şifreyi göster', 'Show password')} onPress={() => setShown((v) => !v)} />
       </View>
     </View>
   );

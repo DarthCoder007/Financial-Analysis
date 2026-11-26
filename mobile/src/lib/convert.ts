@@ -1,16 +1,32 @@
 import type { FxRateItem } from '@/api/client';
+import { tx } from '@/i18n';
 
 /** What the converter knows; metals by the gram. */
 export type Unit = 'TRY' | 'USD' | 'EUR' | 'GBP' | 'CHF' | 'GOLD' | 'SILVER';
 
 export const UNITS: readonly { value: Unit; label: string }[] = [
-  { value: 'TRY', label: 'TL' },
+  {
+    value: 'TRY',
+    get label() {
+      return tx('TL', 'TRY');
+    },
+  },
   { value: 'USD', label: 'USD' },
   { value: 'EUR', label: 'EUR' },
   { value: 'GBP', label: 'GBP' },
   { value: 'CHF', label: 'CHF' },
-  { value: 'GOLD', label: 'gr altın' },
-  { value: 'SILVER', label: 'gr gümüş' },
+  {
+    value: 'GOLD',
+    get label() {
+      return tx('gr altın', 'g gold');
+    },
+  },
+  {
+    value: 'SILVER',
+    get label() {
+      return tx('gr gümüş', 'g silver');
+    },
+  },
 ];
 
 const CODE: Record<Exclude<Unit, 'TRY'>, FxRateItem['code']> = {

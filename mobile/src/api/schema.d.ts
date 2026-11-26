@@ -28,7 +28,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Legal disclaimer text */
+        /**
+         * Legal disclaimer text
+         * @description `lang` overrides the request language (`Accept-Language`).
+         */
         get: operations["disclaimer_api_v1_meta_disclaimer_get"];
         put?: never;
         post?: never;
@@ -4024,7 +4027,7 @@ export interface operations {
     disclaimer_api_v1_meta_disclaimer_get: {
         parameters: {
             query?: {
-                lang?: components["schemas"]["Lang"];
+                lang?: components["schemas"]["Lang"] | null;
             };
             header?: never;
             path?: never;

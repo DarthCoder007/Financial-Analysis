@@ -215,7 +215,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Grafikler | `react-native-svg` (kendi bileşenleri) | Mum/çizgi, scrub, iki parmakla yakınlaştırma (`react-native-gesture-handler` 3 hook API'si) |
 | Animasyon/jest | `react-native-reanimated`, `react-native-gesture-handler` | |
 | Tema | `useColorScheme` + kendi token sistemi | Koyu/Açık/Toz Pembe · Papatya/Cyberpunk/Midnight Gold/Nordic Slate/Sistem (ADR 0010, 0021) |
-| i18n | `i18next` + `react-i18next`, `expo-localization` | Varsayılan `tr-TR` |
+| i18n | Kendi modülü `src/i18n` (`tx(tr, en)`, `localized`) | TR/EN; cihaz dili `tr` ise Türkçe, değilse İngilizce; Ayarlar → Dil (ADR 0023) |
 | Bildirim | `expo-notifications` | Yalnızca yerel bildirim; push yok (ADR 0006) |
 | Pano | `expo-clipboard` | Yedek kopyalama/yapıştırma (ADR 0008) |
 | Arka plan | `expo-background-task` + `expo-task-manager` | ~15 dk, Expo Go'da çalışmaz |
@@ -835,6 +835,17 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   (`state=pending`), eğilim filtresi ilk taramayı 9 sn bekler (`coverage`).
 - **Kur:** Yahoo, döviz yedeği TCMB (günlük). Gram = ons × USD/TRY / 31,1034768 (COMEX vadeli). Kur satırının detay ekranı yoktur.
 
+### 5.14 Dil desteği (uygulandı, `app/core/language.py`, mobil `src/i18n`, ADR 0023)
+
+- Mobil her istekte `Accept-Language: tr|en` gönderir; middleware dili context değişkenine koyar (`tr*`/`en*` dışı → TR) ve
+  `Content-Language` + `Vary: Accept-Language` döner. İşler, testler ve eski istemciler Türkçe alır.
+- Deterministik metinler (dizin cümlesi, geçersiz kılma cümlesi, fact satırları, şablon anlatı, yasal uyarı, fon dağılımı etiketleri,
+  haber özeti mesajları) ve sayı biçimi (`1.234,56` / `1,234.56`, `%4,2` / `4.2%`, `20.11.2026` / `20 Nov 2026`) dile göredir.
+- Önbellek: dizin ve kur satırları iki dili birden tutar (tek sağlayıcı çağrısı). `analysis_reports.lang` (migration `0013`) ve
+  kilit anahtarı dili içerir; EN rapor `analysis.v5.en`, EN özet `watchlist_summary.v1.en` promptuyla yazılır (aynı kurallar).
+- Radar, sabah bülteni ve makro gündem herkes için saklanan Türkçe metindir; üreten işler `@turkish` altında çalışır.
+  Haber başlıkları, KAP metinleri ve şirket/fon adları çevrilmez.
+
 ---
 
 ## 6. LLM Kullanım Kuralları
@@ -967,7 +978,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 ## 8. Kod Standartları
 
 ### Genel
-- Kod, tanımlayıcılar, commit mesajları: **İngilizce**. Kullanıcıya görünen metinler: i18n dosyalarında (TR varsayılan).
+- Kod, tanımlayıcılar, commit mesajları: **İngilizce**. Kullanıcıya görünen her metin iki dilli yazılır: mobilde `tx('…', '…')` /
+  `localized({ tr, en })`, backend'de `pick(tr, en)` / `Localized` (`app/core/language.py`). Tek dilli yeni metin eklenmez.
 - Gizli bilgiler (API key) asla repoya girmez; `.env` gitignore'da, `.env.example` güncel tutulur.
 - Commit formatı: Conventional Commits (`feat(backend): add RSI indicator`).
 - Branch: `main` korumalı; iş `feat/*`, `fix/*` dallarında.
@@ -1104,7 +1116,7 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0022) altındadır.
+Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0023) altındadır.
 
 - **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya / Cyberpunk / Midnight Gold / Nordic Slate / Saf Siyah temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
@@ -1115,6 +1127,9 @@ Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0022) altın
   yeni APK derlemesi gerekir.
 - **v2 Faz 2 (`v2-gelistirme` dalı, canlıda değil):** `≡` çekmece, Canlı Kur, sayfalı piyasa dizini, döviz çevirici (ADR 0019, §5.13); 1361 test,
   migration yok. Web'de üç temada 320/390 px denendi; fiziksel telefonda denenmedi. `/assets/search` değişmedi (şirket başına tek kod, 62 fon).
+- **v2 Faz 6 (`v2-gelistirme` dalı, canlıda değil):** tam TR/EN dil desteği (ADR 0023, §5.14): tüm ekranlar, Eğitim'in İngilizce kopyası,
+  Ayarlar → Dil, `Accept-Language`, dile göre deterministik metin ve sayı biçimi, dil başına saklanan rapor (migration `0013`) ve
+  İngilizce promptlar; 1450 test. Web'de TR/EN 320/390 px tarandı (12 ekran, taşma yok); EN prompt canlı modelle denenmedi.
 - **v2 Faz 5 (`v2-gelistirme` dalı, canlıda değil):** dönem kâr/zararı (`/portfolio/performance`) + Radar rozeti, varlık detayında
   "Esvex AI Özeti" kutusu ve 1G saat ekseni, "Portföyüm" haber filtresi (`/news/portfolio`), takip listesinde sürükle-bırak sıralama,
   "Sinyal Doğruluk Karnesi", Saf Siyah (AMOLED) teması (ADR 0022); migration yok, LLM çağrısı yok.
@@ -1150,4 +1165,4 @@ Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0022) altın
 - **Sıradaki 1 — sunucu tamamlama:** deploy key + `update.sh` denemesi, (istenirse) `dev.db` taşıma, yedeklerin sunucu dışına kopyalanması.
 - **Sıradaki 2 — final APK:** `eas build -p android --profile preview` çıktısının fiziksel telefonda testi.
 - **Sıradaki 3 — genel yayın öncesi:** e-posta doğrulama, şifre sıfırlama, hesap silme, gizlilik metni; lisanslı piyasa verisi.
-- **Küçük borçlar:** `GET /assets/{symbol}`, i18n dosyaları, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.
+- **Küçük borçlar:** `GET /assets/{symbol}`, mobil testler (`jest-expo`), haber skorunun saklanan raporlarla ölçülmesi.

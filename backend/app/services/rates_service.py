@@ -17,6 +17,7 @@ import structlog
 from app.core.cache import LastGood
 from app.core.disclaimer import get_disclaimer
 from app.core.errors import AppError, ProviderUnavailableError
+from app.core.language import Lang, Localized, current_lang, use_lang
 from app.directory import text
 from app.domain.trend import from_closes
 from app.providers.base import SOURCE_LABEL
@@ -31,9 +32,11 @@ GRAMS_PER_OUNCE = 31.1034768
 MAX_AGE = timedelta(hours=24)
 BUDGET_SECONDS = 8.0
 PRIMARY_BUDGET_SECONDS = 5.0
-NOTE = (
+NOTE = Localized(
     "Altın ve gümüş COMEX vadeli fiyatından ve USD/TRY kurundan hesaplanır; kuyumcu ve banka "
-    "fiyatları farklıdır. Kurlar gösterge niteliğindedir."
+    "fiyatları farklıdır. Kurlar gösterge niteliğindedir.",
+    "Gold and silver are calculated from the COMEX futures price and the USD/TRY rate; jewellers' "
+    "and banks' prices differ. Rates are indicative.",
 )
 _TCMB_TIME = time(15, 30, tzinfo=ZoneInfo("Europe/Istanbul"))
 
@@ -41,8 +44,8 @@ _TCMB_TIME = time(15, 30, tzinfo=ZoneInfo("Europe/Istanbul"))
 @dataclass(frozen=True, slots=True)
 class _Spec:
     code: RateCode
-    label: str
-    name: str
+    label: Localized
+    name: Localized
     kind: Literal["currency", "metal"]
     unit: str
     currency: Literal["TRY", "USD"]
@@ -51,14 +54,73 @@ class _Spec:
     gram: bool = False
 
 
+_L = Localized
 SPECS: tuple[_Spec, ...] = (
-    _Spec("USDTRY", "USD/TRY", "ABD Doları", "currency", "1 USD", "TRY", 4, "USD"),
-    _Spec("EURTRY", "EUR/TRY", "Euro", "currency", "1 EUR", "TRY", 4, "EUR"),
-    _Spec("GBPTRY", "GBP/TRY", "İngiliz Sterlini", "currency", "1 GBP", "TRY", 4, "GBP"),
-    _Spec("CHFTRY", "CHF/TRY", "İsviçre Frangı", "currency", "1 CHF", "TRY", 4, "CHF"),
-    _Spec("XAUUSD", "ONS ALTIN", "Altın (ons)", "metal", "1 ons", "USD", 2, "XAU"),
-    _Spec("GRAMTRY", "GRAM ALTIN", "Altın (gram)", "metal", "1 gram", "TRY", 2, "XAU", gram=True),
-    _Spec("SILVERTRY", "GÜMÜŞ", "Gümüş (gram)", "metal", "1 gram", "TRY", 2, "XAG", gram=True),
+    _Spec(
+        "USDTRY",
+        _L("USD/TRY", "USD/TRY"),
+        _L("ABD Doları", "US Dollar"),
+        "currency",
+        "1 USD",
+        "TRY",
+        4,
+        "USD",
+    ),
+    _Spec(
+        "EURTRY", _L("EUR/TRY", "EUR/TRY"), _L("Euro", "Euro"), "currency", "1 EUR", "TRY", 4, "EUR"
+    ),
+    _Spec(
+        "GBPTRY",
+        _L("GBP/TRY", "GBP/TRY"),
+        _L("İngiliz Sterlini", "British Pound"),
+        "currency",
+        "1 GBP",
+        "TRY",
+        4,
+        "GBP",
+    ),
+    _Spec(
+        "CHFTRY",
+        _L("CHF/TRY", "CHF/TRY"),
+        _L("İsviçre Frangı", "Swiss Franc"),
+        "currency",
+        "1 CHF",
+        "TRY",
+        4,
+        "CHF",
+    ),
+    _Spec(
+        "XAUUSD",
+        _L("ONS ALTIN", "GOLD OZ"),
+        _L("Altın (ons)", "Gold (ounce)"),
+        "metal",
+        "1 ons",
+        "USD",
+        2,
+        "XAU",
+    ),
+    _Spec(
+        "GRAMTRY",
+        _L("GRAM ALTIN", "GOLD GRAM"),
+        _L("Altın (gram)", "Gold (gram)"),
+        "metal",
+        "1 gram",
+        "TRY",
+        2,
+        "XAU",
+        gram=True,
+    ),
+    _Spec(
+        "SILVERTRY",
+        _L("GÜMÜŞ", "SILVER"),
+        _L("Gümüş (gram)", "Silver (gram)"),
+        "metal",
+        "1 gram",
+        "TRY",
+        2,
+        "XAG",
+        gram=True,
+    ),
 )
 CURRENCIES = tuple(s.base for s in SPECS if s.kind == "currency")
 
@@ -91,7 +153,8 @@ class RatesService:
         self._bulk = bulk
         self._tcmb = tcmb
         self._clock = clock
-        self._rates: LastGood[FxRates] = LastGood(
+        # One load serves both languages: the texts are written for each, the numbers once.
+        self._rates: LastGood[dict[Lang, FxRates]] = LastGood(
             self._load,
             ttl=timedelta(seconds=ttl_seconds),
             max_age=MAX_AGE,
@@ -101,25 +164,26 @@ class RatesService:
 
     async def get(self) -> FxRates:
         rates, _ = await self._rates.get(BUDGET_SECONDS)
-        return rates
+        return rates[current_lang()]
 
-    async def _load(self) -> FxRates:
+    async def _load(self) -> dict[Lang, FxRates]:
         series = await self._series()
-        items = []
-        for spec in SPECS:
-            found = self._of(spec, series)
-            if found is not None:
-                items.append(_item(spec, found, self._clock()))
-        if not items:
+        found = [(spec, s) for spec in SPECS if (s := self._of(spec, series)) is not None]
+        if not found:
             raise ProviderUnavailableError("No exchange rates are available")
-        have = {i.code for i in items}
-        return FxRates(
-            items=items,
-            unavailable=[s.code for s in SPECS if s.code not in have],
-            fetched_at=self._clock(),
-            note=NOTE,
-            disclaimer=get_disclaimer(),
-        )
+        now = self._clock()
+        have = {spec.code for spec, _ in found}
+        out: dict[Lang, FxRates] = {}
+        for lang in Lang:
+            with use_lang(lang):
+                out[lang] = FxRates(
+                    items=[_item(spec, s, now) for spec, s in found],
+                    unavailable=[s.code for s in SPECS if s.code not in have],
+                    fetched_at=now,
+                    note=NOTE.get(),
+                    disclaimer=get_disclaimer(),
+                )
+        return out
 
     @staticmethod
     def _of(spec: _Spec, series: dict[str, BulkSeries]) -> BulkSeries | None:
@@ -174,8 +238,8 @@ def _item(spec: _Spec, series: BulkSeries, now: datetime) -> FxRateItem:
     change = series.change_1d
     return FxRateItem(
         code=spec.code,
-        label=spec.label,
-        name=spec.name,
+        label=spec.label.get(),
+        name=spec.name.get(),
         kind=spec.kind,
         unit=spec.unit,
         value=round(series.price, spec.decimals),
@@ -183,7 +247,7 @@ def _item(spec: _Spec, series: BulkSeries, now: datetime) -> FxRateItem:
         decimals=spec.decimals,
         change_1d=None if change is None else round(change, 6),
         trend=facts.trend if facts else None,
-        summary=text.for_prices(facts) if facts else text.NO_DATA,
+        summary=text.for_prices(facts) if facts else text.NO_DATA.get(),
         as_of=min(series.at, now),
         source=SOURCE_LABEL.get(series.source, series.source),
     )

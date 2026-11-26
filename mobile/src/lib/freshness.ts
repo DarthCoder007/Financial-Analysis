@@ -1,5 +1,6 @@
 import type { Provenance, WatchlistEntry } from '@/api/client';
 import type { Problem } from '@/api/errors';
+import { tx } from '@/i18n';
 
 import { shortDate } from './format';
 
@@ -12,9 +13,13 @@ export function isStale(dataAsOf: string): boolean {
 }
 
 export function staleNotice(dataAsOf: string): Problem {
+  const day = shortDate(dataAsOf);
   return {
-    title: 'Veriler gecikmeli olabilir',
-    message: `Son fiyat ${shortDate(dataAsOf)} tarihli. Piyasa tatilse bu normaldir; değilse veri kaynağı gecikiyor olabilir.`,
+    title: tx('Veriler gecikmeli olabilir', 'Data may be delayed'),
+    message: tx(
+      `Son fiyat ${day} tarihli. Piyasa tatilse bu normaldir; değilse veri kaynağı gecikiyor olabilir.`,
+      `The last price is from ${day}. That is normal on a market holiday; otherwise the data source may be late.`,
+    ),
   };
 }
 
@@ -24,13 +29,13 @@ const LIVE_MAX_AGE_MS = 3 * 60_000;
 /** Where a price comes from and how late it is, e.g. "Twelve Data · Anlık". */
 export function feedInfo(p: Provenance): { label: string; live: boolean } {
   const source = p.provider_source ?? p.source;
-  if (p.price_kind === 'nav') return { label: `${source} · Günde tek fiyat`, live: false };
+  if (p.price_kind === 'nav') return { label: `${source} · ${tx('Günde tek fiyat', 'One price a day')}`, live: false };
   const live = !!p.is_realtime && Date.now() - Date.parse(p.fetched_at) < LIVE_MAX_AGE_MS;
   const delay =
-    live ? 'Anlık'
-    : p.delayed_minutes === null ? 'Gecikme süresi bilinmiyor'
-    : p.delayed_minutes === 0 ? 'Anlığa yakın'
-    : `${p.delayed_minutes} dk gecikmeli`;
+    live ? tx('Anlık', 'Live')
+    : p.delayed_minutes === null ? tx('Gecikme süresi bilinmiyor', 'Delay unknown')
+    : p.delayed_minutes === 0 ? tx('Anlığa yakın', 'Near real time')
+    : tx(`${p.delayed_minutes} dk gecikmeli`, `${p.delayed_minutes} min delayed`);
   return { label: `${source} · ${delay}`, live };
 }
 
@@ -39,8 +44,11 @@ export function watchlistNotice(items: readonly WatchlistEntry[]): Problem | nul
   const missing = items.filter((i) => i.quote_error && i.quote_error !== 'SYMBOL_NOT_FOUND');
   if (missing.length > 0) {
     return {
-      title: 'Bazı fiyatlar alınamadı',
-      message: `${missing.length} varlığın fiyatı şu an gelmiyor. Aşağı çekerek yenileyebilirsiniz.`,
+      title: tx('Bazı fiyatlar alınamadı', 'Some prices could not be loaded'),
+      message: tx(
+        `${missing.length} varlığın fiyatı şu an gelmiyor. Aşağı çekerek yenileyebilirsiniz.`,
+        `No price for ${missing.length} assets right now. Pull down to refresh.`,
+      ),
     };
   }
   const stale = items.flatMap((i) => (i.quote && isStale(i.quote.data_as_of) ? [i.quote.data_as_of] : []));

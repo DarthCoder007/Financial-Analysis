@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { PriceSeries } from '@/api/client';
+import { tx } from '@/i18n';
 import { calendarDay, pct } from '@/lib/format';
 import { directionColors, MOMENTUM_WORD, signDirection } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
@@ -32,13 +33,13 @@ export function NearTermRow({ series }: { series: PriceSeries | undefined }) {
   const [, momentumColor] = directionColors(t, MOMENTUM_DIRECTION[now.momentum]);
   const [, changeColor] = directionColors(t, signDirection(change));
   const near = [support, resistance].map((l) => (l ? pct(l.distance, 1) : '—')).join(' · ');
-  const when = now.session_open ? 'Bugünkü seans' : `Son seans, ${calendarDay(now.session_date)}`;
+  const when = now.session_open ? tx('Bugünkü seans', "Today's session") : tx(`Son seans, ${calendarDay(now.session_date)}`, `Last session, ${calendarDay(now.session_date)}`);
   const label = [
     when,
-    `gün içi momentum ${MOMENTUM_WORD[now.momentum].toLowerCase()}`,
-    change === null ? '' : `önceki kapanışa göre ${pct(change)}`,
-    support ? `en yakın destek ${pct(support.distance, 1)} uzakta` : '',
-    resistance ? `en yakın direnç ${pct(resistance.distance, 1)} uzakta` : '',
+    tx(`gün içi momentum ${MOMENTUM_WORD[now.momentum].toLowerCase()}`, `intraday momentum ${MOMENTUM_WORD[now.momentum].toLowerCase()}`),
+    change === null ? '' : tx(`önceki kapanışa göre ${pct(change)}`, `${pct(change)} from the previous close`),
+    support ? tx(`en yakın destek ${pct(support.distance, 1)} uzakta`, `nearest support ${pct(support.distance, 1)} away`) : '',
+    resistance ? tx(`en yakın direnç ${pct(resistance.distance, 1)} uzakta`, `nearest resistance ${pct(resistance.distance, 1)} away`) : '',
   ];
   return (
     <View style={[styles.box, { backgroundColor: t.surfaceAlt }]} accessible accessibilityLabel={label.filter(Boolean).join(', ')}>
@@ -46,9 +47,9 @@ export function NearTermRow({ series }: { series: PriceSeries | undefined }) {
         {when}
       </AppText>
       <View style={styles.row}>
-        <Cell label="Gün içi" value={MOMENTUM_WORD[now.momentum]} color={momentumColor} />
-        <Cell label="Ö. kapanış" value={pct(change)} color={changeColor} />
-        <Cell label="Destek · Direnç" value={near} />
+        <Cell label={tx('Gün içi', 'Intraday')} value={MOMENTUM_WORD[now.momentum]} color={momentumColor} />
+        <Cell label={tx('Ö. kapanış', 'Prev. close')} value={pct(change)} color={changeColor} />
+        <Cell label={tx('Destek · Direnç', 'Support · Resistance')} value={near} />
       </View>
     </View>
   );

@@ -1,4 +1,5 @@
 import type { Backup, BackupTransaction, TransactionKind } from '@/api/client';
+import { tx } from '@/i18n';
 
 const FORMAT = 'finance-app-backup';
 const VERSION = 1;
@@ -48,19 +49,19 @@ export function writeBackup(backup: Backup): string {
 export function parseBackup(text: string): Parsed {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
-  if (start < 0 || end < start) return bad('Bu metin bir yedek değil.');
+  if (start < 0 || end < start) return bad(tx('Bu metin bir yedek değil.', 'This text is not a backup.'));
   let data: unknown;
   try {
     data = JSON.parse(text.slice(start, end + 1).replace(/[“”„]/g, '"').replace(/ /g, ' '));
   } catch {
-    return bad('Yedek okunamadı. Metnin tamamını kopyaladığınızdan emin olun.');
+    return bad(tx('Yedek okunamadı. Metnin tamamını kopyaladığınızdan emin olun.', 'The backup could not be read. Make sure you copied all of the text.'));
   }
-  if (!isRecord(data) || data.format !== FORMAT) return bad('Bu metin bu uygulamanın yedeği değil.');
-  if (data.version !== VERSION) return bad('Bu yedek, uygulamanın başka bir sürümüyle oluşturulmuş.');
+  if (!isRecord(data) || data.format !== FORMAT) return bad(tx('Bu metin bu uygulamanın yedeği değil.', 'This text is not a backup of this app.'));
+  if (data.version !== VERSION) return bad(tx('Bu yedek, uygulamanın başka bir sürümüyle oluşturulmuş.', 'This backup was made by another version of the app.'));
   // Backups of older versions have no transactions.
   const { exported_at, watchlist, positions, transactions: log = [] } = data;
   if (typeof exported_at !== 'string' || !Array.isArray(watchlist) || !Array.isArray(positions) || !Array.isArray(log)) {
-    return bad('Yedek eksik görünüyor.');
+    return bad(tx('Yedek eksik görünüyor.', 'The backup looks incomplete.'));
   }
   const rows: Backup['positions'] = [];
   for (const p of positions as unknown[]) {
@@ -70,18 +71,18 @@ export function parseBackup(text: string): Parsed {
       typeof p.quantity !== 'number' ||
       typeof p.average_cost !== 'number'
     ) {
-      return bad('Yedekteki portföy kayıtları okunamadı.');
+      return bad(tx('Yedekteki portföy kayıtları okunamadı.', 'The portfolio records in the backup could not be read.'));
     }
     rows.push({ symbol: p.symbol, quantity: p.quantity, average_cost: p.average_cost });
   }
   const transactions: BackupTransaction[] = [];
   for (const entry of log as unknown[]) {
     const read = readTransaction(entry);
-    if (!read) return bad('Yedekteki işlem kayıtları okunamadı.');
+    if (!read) return bad(tx('Yedekteki işlem kayıtları okunamadı.', 'The transaction records in the backup could not be read.'));
     transactions.push(read);
   }
   if (!watchlist.every((s): s is string => typeof s === 'string')) {
-    return bad('Yedekteki takip listesi okunamadı.');
+    return bad(tx('Yedekteki takip listesi okunamadı.', 'The watchlist in the backup could not be read.'));
   }
   return { ok: true, backup: { format: FORMAT, version: VERSION, exported_at, watchlist, positions: rows, transactions } };
 }

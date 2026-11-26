@@ -13,6 +13,7 @@ import structlog
 from app.core.config import Settings
 from app.core.disclaimer import get_disclaimer
 from app.core.errors import AppError, RateLimitedError
+from app.core.language import turkish
 from app.db.models import MorningDigestRow
 from app.digest.facts import (
     BENCHMARKS,
@@ -82,6 +83,7 @@ class DigestService:
         return to_schema(row) if row else None
 
     # ── job ─────────────────────────────────────────────
+    @turkish
     async def run(self) -> int:
         """Returns how many digests were written."""
         night = night_for(self._clock())

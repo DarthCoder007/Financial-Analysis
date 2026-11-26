@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.analysis.facts import fnum
+from app.core.language import Lang, current_lang
 
 NEAREST, FARTHEST = 0.5, 3.0  # usable distance of a support/resistance, in ATR
 BUFFER = 0.25  # beyond the level, in ATR
@@ -54,10 +55,19 @@ def invalidation(
     level = round(max(raw, close * MIN_SHARE), decimals)
     if level <= 0 or level == round(close, decimals):
         return None
-    side = "altında" if scenario == "bullish" else "üzerinde"
-    what = "yükseliş" if scenario == "bullish" else "düşüş"
-    period = "haftalık" if weekly else "günlük"
-    event = f"açıklanan {period} fiyat" if nav else f"{period} kapanış"
-    price = f"{fnum(level, decimals)} {CURRENCY_SIGN.get(currency, currency)}".strip()
-    condition = f"{price} {side} {event} {what} senaryosunu geçersiz kılar"
+    sign_text = CURRENCY_SIGN.get(currency)
+    number = fnum(level, decimals)
+    if current_lang() is Lang.EN:
+        price = f"{sign_text}{number}" if sign_text else f"{number} {currency}".strip()
+        side = "below" if scenario == "bullish" else "above"
+        period = "weekly" if weekly else "daily"
+        event = f"A published {period} price" if nav else f"A {period} close"
+        condition = f"{event} {side} {price} invalidates the {scenario} scenario"
+    else:
+        price = f"{number} {sign_text or currency}".strip()
+        side = "altında" if scenario == "bullish" else "üzerinde"
+        what = "yükseliş" if scenario == "bullish" else "düşüş"
+        period = "haftalık" if weekly else "günlük"
+        event = f"açıklanan {period} fiyat" if nav else f"{period} kapanış"
+        condition = f"{price} {side} {event} {what} senaryosunu geçersiz kılar"
     return Invalidation(scenario, level, condition)

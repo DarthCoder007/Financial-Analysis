@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from app.core.config import Settings
 from app.core.disclaimer import get_disclaimer
+from app.core.language import Localized, current_lang, pick
 from app.db.models import NewsItemRow
 from app.domain.symbols import parse_symbol
 from app.llm.client import LLMError, StructuredLLM
@@ -38,6 +39,13 @@ from app.watchlist import WatchlistRepository
 log = structlog.get_logger(__name__)
 
 PROMPT_VERSION = "watchlist_summary.v1"
+
+
+def prompt_version() -> str:
+    """The prompt in the request language: the English one carries the same rules."""
+    return pick(PROMPT_VERSION, f"{PROMPT_VERSION}.en")
+
+
 WINDOW = timedelta(hours=24)
 MAX_ITEMS = 12
 MAX_ITEMS_PER_ASSET = 4  # one busy asset must not crowd the others out of the input
@@ -48,13 +56,18 @@ MAX_MENTIONS_NEWS = 3  # a roundup of many companies tells little about each
 FALLBACK_TTL_SECONDS = 300  # retry the model sooner after a failure
 TZ_TR = ZoneInfo("Europe/Istanbul")
 
-EMPTY_MESSAGE = "Bugün favori varlıklarınız için öne çıkan yeni bir haber akışı bulunmuyor."
-NO_WATCHLIST_MESSAGE = (
-    "Takip listenizde varlık yok. Bir hisse veya fon ekleyince günlük haber özeti burada görünür."
+EMPTY_MESSAGE = Localized(
+    "Bugün favori varlıklarınız için öne çıkan yeni bir haber akışı bulunmuyor.",
+    "No notable new stories about your favourite assets today.",
 )
-FUND_NOTE = (
+NO_WATCHLIST_MESSAGE = Localized(
+    "Takip listenizde varlık yok. Bir hisse veya fon ekleyince günlük haber özeti burada görünür.",
+    "Your watchlist is empty. Add a stock or fund and the daily news summary shows up here.",
+)
+FUND_NOTE = Localized(
     "TEFAS fonları için haber akışı yayımlanmadığından "
-    "özet yalnızca hisselerin haberlerinden oluşur."
+    "özet yalnızca hisselerin haberlerinden oluşur.",
+    "TEFAS funds publish no news, so the summary covers the news of stocks only.",
 )
 
 FallbackReason = Literal[
@@ -170,11 +183,19 @@ def template_bullets(items: Sequence[Item]) -> list[SummaryBullet]:
         code = lead.code
         if lead.kind == "kap_disclosure":
             subject = _short(lead.subject or lead.title, 110)
-            text = f"{code}, KAP'ta yeni bildirim yayımladı: {subject}."
+            text = pick(
+                f"{code}, KAP'ta yeni bildirim yayımladı: {subject}.",
+                f"{code} published a new KAP disclosure: {subject}.",
+            )
         else:
-            text = f"{code} hakkında {lead.source_name}: {_short(lead.title, 120)}"
+            title = _short(lead.title, 120)
+            text = pick(
+                f"{code} hakkında {lead.source_name}: {title}",
+                f"{lead.source_name} on {code}: {title}",
+            )
         if len(found) > 1:
-            text += f" (+{len(found) - 1} gelişme daha)"
+            more = len(found) - 1
+            text += pick(f" (+{more} gelişme daha)", f" (+{more} more)")
         bullets.append(SummaryBullet(text=text, symbols=[symbol]))
     return bullets
 
@@ -272,13 +293,12 @@ class WatchlistSummaryService:
         self._cache: dict[tuple[object, ...], _Cached] = {}
         self._locks = _Locks()
         self._count = _DailyCount()
-        self._prompt = load_prompt(PROMPT_VERSION)
 
     async def summary(self, owner: str) -> WatchlistDailySummary:
         now = self._clock()
         symbols = sorted({r.symbol for r in await self._watchlist.list_items(owner)})
         if not symbols:
-            return self._result("no_watchlist", [], [], now, message=NO_WATCHLIST_MESSAGE)
+            return self._result("no_watchlist", [], [], now, message=NO_WATCHLIST_MESSAGE.get())
         has_funds = any(parse_symbol(s).market is Market.TEFAS for s in symbols)
         rows = await self._news.recent_items(symbols, since=now - WINDOW)
         mentions = await self._news.mention_counts([r.id for _, r in rows])
@@ -286,11 +306,11 @@ class WatchlistSummaryService:
         details = await self._news.details(kap_ids)
         impacts = {k: d.impact_summary for k, d in details.items() if d.impact_summary}
         items = pick_items(rows, mentions, impacts)
-        note = FUND_NOTE if has_funds else None
+        note = FUND_NOTE.get() if has_funds else None
         if not items:
-            return self._result("empty", [], [], now, message=EMPTY_MESSAGE, note=note)
+            return self._result("empty", [], [], now, message=EMPTY_MESSAGE.get(), note=note)
 
-        key = (tuple(symbols), tuple(i.id for i in items))
+        key = (current_lang().value, tuple(symbols), tuple(i.id for i in items))
         async with self._locks.get(key):
             cached = self._cache.get(key)
             if cached and cached.expires_at > now:
@@ -326,7 +346,7 @@ class WatchlistSummaryService:
         try:
             result = await self._llm.parse(
                 model=self._settings.llm_model_sentiment,
-                system=self._prompt.text,
+                system=load_prompt(prompt_version()).text,
                 user=user,
                 output=SummaryOut,
                 max_tokens=1500,

@@ -2,12 +2,14 @@
 
 import asyncio
 import json
+import re
 from datetime import UTC, date, datetime, timedelta
 from itertools import pairwise
 from typing import Any
 
 import pytest
 
+from app.core.language import Lang, use_lang
 from app.directory import text
 from app.directory.board import Snapshot, SnapshotBoard, snapshot
 from app.directory.leveraged import BIST_LEVERAGE_INFO, LEVERAGED, RISK_WARNING
@@ -95,7 +97,8 @@ class TestSnapshot:
         row = snapshot(THYAO, series(rising()), NOW)
         assert row.trend is Trend.BULLISH
         assert row.change_1d == pytest.approx(0.004)
-        assert row.summary.startswith("Yükseliş ağır basıyor")
+        assert row.summary.tr.startswith("Yükseliş ağır basıyor")
+        assert row.summary.en.startswith("Gains dominate")
 
     def test_a_split_is_not_a_daily_loss(self) -> None:
         """DUNYH on 2026-11-25: 109,10 -> 13,50 in the raw feed."""
@@ -116,8 +119,16 @@ class TestSnapshot:
 
 class TestSentences:
     def all_texts(self) -> list[str]:
-        out = [text.NO_DATA, text.PENDING, text.UNAVAILABLE, text.STALE, text.BROKEN]
-        out += [RISK_WARNING, BIST_LEVERAGE_INFO, NOTE]
+        """Every sentence in both languages."""
+        return [t for lang in Lang for t in self.texts_in(lang)]
+
+    def texts_in(self, lang: Lang) -> list[str]:
+        with use_lang(lang):
+            return self._texts()
+
+    def _texts(self) -> list[str]:
+        fixed = [text.NO_DATA, text.PENDING, text.UNAVAILABLE, text.STALE, text.BROKEN]
+        out = [t.get() for t in (*fixed, RISK_WARNING, BIST_LEVERAGE_INFO, NOTE)]
         out += [e.description for e in LEVERAGED.values()]
         for step in (1.004, 1.0, 0.996):
             facts = from_closes(rising(step=step))
@@ -137,6 +148,29 @@ class TestSentences:
             assert not forbidden_phrases(sentence), sentence
             assert "yükselecek" not in sentence
             assert "düşecek" not in sentence
+            assert " will " not in sentence
+
+    def test_english_has_no_turkish_left(self) -> None:
+        names = ("Borsa İstanbul", "VİOP")  # proper names keep their letters
+        for sentence in self.texts_in(Lang.EN):
+            plain = sentence
+            for name in names:
+                plain = plain.replace(name, "")
+            assert not re.search(r"[çğıöşüÇĞİÖŞÜ]", plain), sentence
+            assert "%" not in sentence or re.search(r"\d%", sentence), sentence
+
+    def test_plain_english_wording(self) -> None:
+        up = from_closes(rising())
+        assert up
+        with use_lang(Lang.EN):
+            assert text.for_prices(up) == (
+                "Gains dominate: the price is above its 20- and 50-day averages, rose 8.7% in the "
+                "last month (a fast rise in a short time)."
+            )
+            assert text.for_fund(Trend.BEARISH, -0.048, -0.15, 0.08) == (
+                "Its value has fallen in recent months: fell 4.8% in the last month, fell 15.0% "
+                "in the last 3 months, rose 8.0% in the last year."
+            )
 
     def test_plain_wording(self) -> None:
         up, down = from_closes(rising()), from_closes(rising(step=0.996))

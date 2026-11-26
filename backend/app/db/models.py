@@ -382,6 +382,7 @@ class AnalysisReportRow(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     symbol: Mapped[str] = mapped_column(String(32))
     horizon: Mapped[str] = mapped_column(String(16))
+    lang: Mapped[str] = mapped_column(String(8), server_default="tr")  # language of the text
     generated_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
     data_as_of: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

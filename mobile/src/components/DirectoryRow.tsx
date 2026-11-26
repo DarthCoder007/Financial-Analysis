@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { DirectoryItem, Trend } from '@/api/client';
+import { localized, tx } from '@/i18n';
 import { displayName, money, pct } from '@/lib/format';
 import { directionColors, DIRECTORY_TREND_WORD, signDirection, trendStyle } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
@@ -23,7 +24,10 @@ export function TrendPill({ trend }: { trend: Trend }) {
   );
 }
 
-const STATE_TEXT = { ready: '', pending: 'Yükleniyor…', unavailable: 'Fiyat alınamadı' } as const;
+const STATE_TEXT = localized({
+  tr: { ready: '', pending: 'Yükleniyor…', unavailable: 'Fiyat alınamadı' },
+  en: { ready: '', pending: 'Loading…', unavailable: 'No price' },
+});
 
 export const DirectoryRow = memo(function DirectoryRow({ item }: { item: DirectoryItem }) {
   const t = useTheme();
@@ -34,8 +38,8 @@ export const DirectoryRow = memo(function DirectoryRow({ item }: { item: Directo
     item.code,
     name,
     price,
-    item.change_1d === null ? null : `günlük ${pct(item.change_1d)}`,
-    item.leverage ? `yüksek risk, ${item.leverage.label}` : null,
+    item.change_1d === null ? null : `${tx('günlük', 'daily')} ${pct(item.change_1d)}`,
+    item.leverage ? `${tx('yüksek risk', 'high risk')}, ${item.leverage.label}` : null,
     item.trend ? DIRECTORY_TREND_WORD[item.trend] : null,
     item.summary,
   ];
@@ -75,7 +79,7 @@ export const DirectoryRow = memo(function DirectoryRow({ item }: { item: Directo
           {item.leverage ? (
             <>
               <Badge icon="bolt" label={item.leverage.label} color={t.text} background={t.surfaceAlt} />
-              <Badge icon="alert" label="Yüksek risk" color={t.warnText} background={t.warnSoft} />
+              <Badge icon="alert" label={tx('Yüksek risk', 'High risk')} color={t.warnText} background={t.warnSoft} />
             </>
           ) : null}
         </View>

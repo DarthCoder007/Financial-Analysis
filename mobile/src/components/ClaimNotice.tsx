@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { type GuestClaim, setClaim, useSession } from '@/api/session';
+import { tx } from '@/i18n';
 import { codeOf } from '@/lib/format';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -10,13 +11,13 @@ import { AppText, IconButton } from './ui';
 
 function moved(claim: GuestClaim): string | null {
   const parts = [
-    [claim.watchlist_added, 'takip'],
-    [claim.positions_added, 'pozisyon'],
-    [claim.transactions_added, 'işlem'],
-    [claim.price_alerts_added, 'alarm'],
+    [claim.watchlist_added, tx('takip', 'watchlist'), tx('takip', 'watchlist')],
+    [claim.positions_added, tx('pozisyon', 'position'), tx('pozisyon', 'positions')],
+    [claim.transactions_added, tx('işlem', 'transaction'), tx('işlem', 'transactions')],
+    [claim.price_alerts_added, tx('alarm', 'alert'), tx('alarm', 'alerts')],
   ] as const;
-  const text = parts.filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}`);
-  return text.length ? `${text.join(', ')} hesabınıza taşındı.` : null;
+  const text = parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+  return text.length ? tx(`${text.join(', ')} hesabınıza taşındı.`, `${text.join(', ')} moved to your account.`) : null;
 }
 
 /** Tells once, after signing in, what happened to the guest's lists. */
@@ -33,7 +34,7 @@ export function ClaimNotice() {
       </View>
       <View style={styles.text}>
         <AppText variant="callout" style={{ fontWeight: '600' }}>
-          Misafir verileriniz
+          {tx('Misafir verileriniz', 'Your guest data')}
         </AppText>
         {line ? (
           <AppText variant="footnote" tone="secondary" numeric>
@@ -42,11 +43,14 @@ export function ClaimNotice() {
         ) : null}
         {conflicts.length ? (
           <AppText variant="footnote" color={t.warnText}>
-            {`${conflicts.slice(0, 5).join(', ')}${conflicts.length > 5 ? '…' : ''} hesabınızda farklı adet veya maliyetle kayıtlı. Hesaptaki kayıt korundu; misafir kaydı bu cihazda duruyor, çıkış yapınca görünür.`}
+            {`${conflicts.slice(0, 5).join(', ')}${conflicts.length > 5 ? '…' : ''} ${tx(
+              'hesabınızda farklı adet veya maliyetle kayıtlı. Hesaptaki kayıt korundu; misafir kaydı bu cihazda duruyor, çıkış yapınca görünür.',
+              'is saved in your account with a different quantity or cost. The account record was kept; the guest record stays on this device and shows when you sign out.',
+            )}`}
           </AppText>
         ) : null}
       </View>
-      <IconButton icon="close" size={16} label="Bilgiyi kapat" onPress={() => setClaim(null)} />
+      <IconButton icon="close" size={16} label={tx('Bilgiyi kapat', 'Dismiss')} onPress={() => setClaim(null)} />
     </View>
   );
 }

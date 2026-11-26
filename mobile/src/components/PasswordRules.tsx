@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { tx } from '@/i18n';
 import type { PasswordCheck } from '@/lib/password';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
@@ -11,12 +12,12 @@ import { AppText } from './ui';
 export function PasswordRules({ checks }: { checks: PasswordCheck[] }) {
   const t = useTheme();
   return (
-    <View style={styles.list} accessibilityLabel="Şifre kuralları">
+    <View style={styles.list} accessibilityLabel={tx('Şifre kuralları', 'Password rules')}>
       {checks.map(({ rule, label, met }) => (
         <View
           key={rule}
           accessible
-          accessibilityLabel={`${label}: ${met ? 'tamam' : 'eksik'}`}
+          accessibilityLabel={`${label}: ${met ? tx('tamam', 'met') : tx('eksik', 'missing')}`}
           accessibilityLiveRegion="polite"
           style={styles.item}>
           <View

@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Callable, Collection
 from datetime import datetime
 
+from app.core.language import Localized, pick
 from app.db.models import NewsItemRow
 from app.news.repository import NewsRepository
 from app.news.stories import WINDOW, NewsFlow, StoryItem, news_flow
@@ -95,18 +96,30 @@ def flow_info(flow: NewsFlow | None) -> NewsFlowInfo | None:
     )
 
 
-_DIRECTION_TR = {"bullish": "olumlu", "bearish": "olumsuz", "neutral": "yönsüz"}
+_DIRECTION = {
+    "bullish": Localized("olumlu", "positive"),
+    "bearish": Localized("olumsuz", "negative"),
+    "neutral": Localized("yönsüz", "without direction"),
+}
 
 
 def flow_line(flow: NewsFlow | None) -> str | None:
     """Fact sentence for the texts; None when there is nothing to group."""
     if flow is None or flow.item_count < 2 or flow.direction is None:
         return None
-    what = "tek bir olayda" if flow.story_count == 1 else f"{flow.story_count} ayrı olayda"
-    text = (
-        f"Son 72 saatte finansal açıdan önemli {flow.item_count} haber/bildirim {what} toplandı; "
-        f"olay akışı ağırlıklı {_DIRECTION_TR[flow.direction]}"
+    n, direction = flow.story_count, _DIRECTION[flow.direction].get()
+    text = pick(
+        f"Son 72 saatte finansal açıdan önemli {flow.item_count} haber/bildirim "
+        f"{'tek bir olayda' if n == 1 else f'{n} ayrı olayda'} toplandı; "
+        f"olay akışı ağırlıklı {direction}",
+        f"In the last 72 hours {flow.item_count} financially material news items/disclosures "
+        f"formed {'a single story' if n == 1 else f'{n} separate stories'}; the story flow is "
+        f"mostly {direction}",
     )
     if flow.streak_days > 1:
-        text += f", {flow.streak_days} gün üst üste aynı yönde yeni olay var"
+        days = flow.streak_days
+        text += pick(
+            f", {days} gün üst üste aynı yönde yeni olay var",
+            f", with new stories in the same direction on {days} days in a row",
+        )
     return text + "."

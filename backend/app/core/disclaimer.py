@@ -1,11 +1,8 @@
 """Single source of truth for the legal disclaimer shown with every analytical output."""
 
-from enum import StrEnum
+from app.core.language import Lang, current_lang
 
-
-class Lang(StrEnum):
-    TR = "tr"
-    EN = "en"
+__all__ = ["DISCLAIMERS", "DISCLAIMER_VERSION", "FORBIDDEN_PHRASES_TR", "Lang", "get_disclaimer"]
 
 
 DISCLAIMER_VERSION = "2026-11-22.v1"
@@ -39,5 +36,6 @@ FORBIDDEN_PHRASES_TR: tuple[str, ...] = (
 )
 
 
-def get_disclaimer(lang: Lang = Lang.TR) -> str:
-    return DISCLAIMERS[lang]
+def get_disclaimer(lang: Lang | None = None) -> str:
+    """The disclaimer in ``lang``, or in the language of the current request."""
+    return DISCLAIMERS[lang or current_lang()]

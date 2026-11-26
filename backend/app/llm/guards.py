@@ -64,6 +64,9 @@ _PREDICTION = re.compile(
     r"\b(firsat\w*|hedef fiyat\w*|fiyat hedef\w*"
     r"|(yuksel|dus|art|azal|cik|in|gerile|toparlan|surdur|kazan|kaybed)\w{0,3}"
     r"(ecek|acak)\w*)\b"
+    r"|\b(opportunit\w*|price targets?|target prices?"
+    r"|(will|is set to|is going to|is expected to)\s+(rise|fall|climb|drop|gain|lose|increase"
+    r"|decrease|rally|surge|recover|rebound|boost|lift|weigh|pressure|hurt|benefit)\w*)\b"
 )
 
 _SENTENCE_END = re.compile(r"[.!?…](?=\s|$)")
@@ -116,16 +119,21 @@ def unsupported_numbers(text: str, allowed: frozenset[float]) -> list[str]:
 
 
 # Chart structures are found by code: a text may only name one that is in its input.
-_BETWEEN = r"(?:\s+(?:rsi|macd|histogram\w*|momentum|fiyat|teknik|gunluk|bir|ve|14))*"
+_BETWEEN = (
+    r"(?:\s+(?:rsi|macd|histogram\w*|momentum|fiyat|teknik|gunluk|bir|ve|14"
+    r"|price|technical|daily|a|an|and|the))*"
+)
 _STRUCTURES = {
     "pozitif uyumsuzluk": re.compile(
-        rf"\b(pozitif|boga)\w*{_BETWEEN}\s+uyumsuzlu\w*|\bbullish divergence"
+        rf"\b(pozitif|boga)\w*{_BETWEEN}\s+uyumsuzlu\w*|\b(bullish|positive){_BETWEEN}\s+divergence"
     ),
     "negatif uyumsuzluk": re.compile(
-        rf"\b(negatif|ayi)\w*{_BETWEEN}\s+uyumsuzlu\w*|\bbearish divergence"
+        rf"\b(negatif|ayi)\w*{_BETWEEN}\s+uyumsuzlu\w*|\b(bearish|negative){_BETWEEN}\s+divergence"
     ),
     "sıkışma": re.compile(r"\bsikisma\w*|\bsqueeze\b"),
-    "tepki yükselişi": re.compile(r"\btepki (yuksel|alim)\w*|\bboga tuza\w*|\bbull trap"),
+    "tepki yükselişi": re.compile(
+        r"\btepki (yuksel|alim)\w*|\bboga tuza\w*|\bbull trap|\brelief rall\w*"
+    ),
 }
 
 

@@ -9,6 +9,7 @@ import { Icon } from '@/components/Icon';
 import { BackHeader, DisclaimerLine, Screen } from '@/components/Screen';
 import { DirectorySkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, Chip, IconButton, QueryNotice, Segmented } from '@/components/ui';
+import { localized, tx } from '@/i18n';
 import { nf } from '@/lib/format';
 import { DIRECTORY_TREND_WORD, TREND_NOTE } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
@@ -17,24 +18,33 @@ import { radius, space } from '@/theme/tokens';
 type Category = Exclude<DirectoryCategory, 'fx'>;
 type MarketChoice = DirectoryMarket | 'all';
 
-const TITLES: Record<Category, string> = { stocks: 'Hisseler', funds: 'Fonlar', leveraged: 'Kaldıraçlı İşlemler' };
-const PLACEHOLDERS: Record<Category, string> = {
-  stocks: 'Hisse kodu veya şirket ara',
-  funds: 'Fon kodu veya adı ara',
-  leveraged: 'ETF kodu veya adı ara',
-};
-const FOOTERS: Record<Category, string> = {
-  stocks: 'BIST 15 dk gecikmeli · ABD fiyatları gecikebilir',
-  funds: 'Fon fiyatları TEFAS’ta günde bir kez açıklanır',
-  leveraged: 'ABD fiyatları gecikebilir',
-};
-const MARKETS: { value: MarketChoice; label: string }[] = [
-  { value: 'all', label: 'Tümü' },
+const TITLES = localized<Record<Category, string>>({
+  tr: { stocks: 'Hisseler', funds: 'Fonlar', leveraged: 'Kaldıraçlı İşlemler' },
+  en: { stocks: 'Stocks', funds: 'Funds', leveraged: 'Leveraged' },
+});
+const PLACEHOLDERS = localized<Record<Category, string>>({
+  tr: { stocks: 'Hisse kodu veya şirket ara', funds: 'Fon kodu veya adı ara', leveraged: 'ETF kodu veya adı ara' },
+  en: { stocks: 'Search stock code or company', funds: 'Search fund code or name', leveraged: 'Search ETF code or name' },
+});
+const FOOTERS = localized<Record<Category, string>>({
+  tr: {
+    stocks: 'BIST 15 dk gecikmeli · ABD fiyatları gecikebilir',
+    funds: 'Fon fiyatları TEFAS’ta günde bir kez açıklanır',
+    leveraged: 'ABD fiyatları gecikebilir',
+  },
+  en: {
+    stocks: 'BIST 15 min delayed · US prices may be delayed',
+    funds: 'Fund prices are published on TEFAS once a day',
+    leveraged: 'US prices may be delayed',
+  },
+});
+const MARKETS = (): { value: MarketChoice; label: string }[] => [
+  { value: 'all', label: tx('Tümü', 'All') },
   { value: 'bist', label: 'BIST' },
-  { value: 'us', label: 'ABD' },
+  { value: 'us', label: tx('ABD', 'US') },
 ];
-const TRENDS: { value: TrendFilter; label: string }[] = [
-  { value: 'all', label: 'Tümü' },
+const TRENDS = (): { value: TrendFilter; label: string }[] => [
+  { value: 'all', label: tx('Tümü', 'All') },
   { value: 'bullish', label: DIRECTORY_TREND_WORD.bullish },
   { value: 'sideways', label: DIRECTORY_TREND_WORD.sideways },
   { value: 'bearish', label: DIRECTORY_TREND_WORD.bearish },
@@ -108,7 +118,7 @@ function Directory({ category }: { category: Category }) {
 
   return (
     <Screen>
-      <BackHeader title={TITLES[category]} subtitle={last && !informative ? `${nf(last.total_items, 0)} varlık` : undefined} />
+      <BackHeader title={TITLES[category]} subtitle={last && !informative ? tx(`${nf(last.total_items, 0)} varlık`, `${nf(last.total_items, 0)} assets`) : undefined} />
       <View style={{ paddingHorizontal: space.xl, gap: space.md, paddingBottom: space.md }}>
         <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.border }]}>
           <Icon name="search" size={18} color={t.textMuted} />
@@ -124,13 +134,13 @@ function Directory({ category }: { category: Category }) {
             maxLength={64}
             style={[styles.searchInput, { color: t.text }]}
           />
-          {query ? <IconButton icon="close" size={16} label="Aramayı temizle" onPress={() => setQuery('')} /> : null}
+          {query ? <IconButton icon="close" size={16} label={tx('Aramayı temizle', 'Clear search')} onPress={() => setQuery('')} /> : null}
         </View>
-        {category !== 'funds' ? <Segmented label="Piyasa" options={MARKETS} value={choice} onChange={setChoice} fill /> : null}
+        {category !== 'funds' ? <Segmented label={tx('Piyasa', 'Market')} options={MARKETS()} value={choice} onChange={setChoice} fill /> : null}
       </View>
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
-          {TRENDS.map((f) => (
+          {TRENDS().map((f) => (
             <Chip key={f.value} label={f.label} selected={trend === f.value} onPress={() => setTrend(f.value)} />
           ))}
         </ScrollView>
@@ -160,13 +170,13 @@ function Directory({ category }: { category: Category }) {
             {first?.notices.map((n) => <NoticeCard key={n.title} notice={n} expanded={informative} />)}
             {first && !informative ? (
               <AppText variant="caption" tone="muted">
-                {TREND_NOTE}
+                {TREND_NOTE()}
               </AppText>
             ) : null}
             {list.error ? <QueryNotice query={list} /> : null}
             {scanning ? (
               <AppText variant="caption" tone="secondary" accessibilityLiveRegion="polite">
-                Piyasa taranıyor: {nf(last.coverage.known, 0)} / {nf(last.coverage.total, 0)}
+                {tx('Piyasa taranıyor', 'Scanning the market')}: {nf(last.coverage.known, 0)} / {nf(last.coverage.total, 0)}
               </AppText>
             ) : null}
           </View>
@@ -175,12 +185,15 @@ function Directory({ category }: { category: Category }) {
           list.isPending ? (
             <DirectorySkeleton />
           ) : !list.data || informative || scanning ? undefined : (
-            <CenterState title="Sonuç yok" message={q ? 'Başka bir kod veya ad deneyin.' : 'Bu filtrede varlık yok.'} />
+            <CenterState
+              title={tx('Sonuç yok', 'No results')}
+              message={q ? tx('Başka bir kod veya ad deneyin.', 'Try another code or name.') : tx('Bu filtrede varlık yok.', 'No assets in this filter.')}
+            />
           )
         }
         ListFooterComponent={
           list.isFetchingNextPage ? (
-            <View accessible accessibilityRole="progressbar" accessibilityLabel="Devamı yükleniyor" style={{ paddingVertical: space.xl }}>
+            <View accessible accessibilityRole="progressbar" accessibilityLabel={tx('Devamı yükleniyor', 'Loading more')} style={{ paddingVertical: space.xl }}>
               <ActivityIndicator color={t.accent} />
             </View>
           ) : items.length && !list.hasNextPage ? (

@@ -11,13 +11,14 @@ import { DisclaimerLine, LargeHeader, Screen } from '@/components/Screen';
 import { Scorecard } from '@/components/Scorecard';
 import { RadarSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, Chip, IconButton, QueryNotice } from '@/components/ui';
+import { tx } from '@/i18n';
 import { relativeTime } from '@/lib/format';
 import { SETUP_WORD } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { space } from '@/theme/tokens';
 
-const FILTERS: { value: RadarSetup | undefined; label: string }[] = [
-  { value: undefined, label: 'Tümü' },
+const FILTERS = (): { value: RadarSetup | undefined; label: string }[] => [
+  { value: undefined, label: tx('Tümü', 'All') },
   { value: 'technical_news', label: SETUP_WORD.technical_news },
   { value: 'technical', label: SETUP_WORD.technical },
   { value: 'catalyst', label: SETUP_WORD.catalyst },
@@ -35,17 +36,17 @@ export default function RadarScreen() {
       <LargeHeader
         left={<MenuButton />}
         title="Radar"
-        subtitle={data?.scanned_at ? `${data.universe_size} varlık tarandı · ${relativeTime(data.scanned_at)}` : undefined}
+        subtitle={data?.scanned_at ? tx(`${data.universe_size} varlık tarandı · ${relativeTime(data.scanned_at)}`, `${data.universe_size} assets scanned · ${relativeTime(data.scanned_at)}`) : undefined}
         right={
           <>
             <PnlBadge />
-            <IconButton icon="settings" label="Ayarlar" onPress={() => router.push('/settings')} />
+            <IconButton icon="settings" label={tx('Ayarlar', 'Settings')} onPress={() => router.push('/settings')} />
           </>
         }
       />
       <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md, gap: space.md }}>
         <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
-          {FILTERS.map((f) => (
+          {FILTERS().map((f) => (
             <Chip key={f.label} label={f.label} selected={setup === f.value} onPress={() => setSetup(f.value)} />
           ))}
         </View>
@@ -69,15 +70,21 @@ export default function RadarScreen() {
           radar.isPending ? (
             <RadarSkeleton />
           ) : !data ? undefined : data.scanned_at ? (
-            <CenterState title="Şu an kurulum yok" message="Kurallara uyan bir varlık bulunduğunda burada görünür." />
+            <CenterState
+              title={tx('Şu an kurulum yok', 'No setups right now')}
+              message={tx('Kurallara uyan bir varlık bulunduğunda burada görünür.', 'An asset shows up here when it meets the rules.')}
+            />
           ) : (
-            <CenterState title="İlk tarama sürüyor" message="Sonuçlar birkaç dakika içinde burada görünür." />
+            <CenterState
+              title={tx('İlk tarama sürüyor', 'First scan in progress')}
+              message={tx('Sonuçlar birkaç dakika içinde burada görünür.', 'Results appear here within a few minutes.')}
+            />
           )
         }
         ListFooterComponent={
           items.length ? (
             <AppText variant="caption" tone="muted" style={{ marginTop: space.sm }}>
-              Kurulumlar günlük grafikte ve son haberlerde görülen durumu tarif eder; fiyatın ne yapacağını öngörmez.
+              {tx('Kurulumlar günlük grafikte ve son haberlerde görülen durumu tarif eder; fiyatın ne yapacağını öngörmez.', 'Setups describe what the daily chart and the latest news show; they do not predict what the price will do.')}
             </AppText>
           ) : undefined
         }

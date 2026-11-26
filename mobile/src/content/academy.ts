@@ -1,9 +1,12 @@
 /**
- * Financial literacy guide ("Eğitim"): fixed, curated Turkish text for complete beginners. No model writes or changes it,
- * so it costs nothing to show. Each lesson is short (a few terms, one worked example, where it is in the app); numbers in
+ * Financial literacy guide ("Eğitim"): fixed, curated text for complete beginners, in Turkish here and in English in
+ * `academy.en.ts` (same ids and answers). No model writes or changes it, so it costs nothing to show. Each lesson is short (a few terms, one worked example, where it is in the app); numbers in
  * examples are illustrations, not market data. Nothing here tells the reader to buy or sell.
  */
 import type { IconName } from '@/components/Icon';
+import { getLang } from '@/i18n';
+
+import { ACADEMY_DISCLAIMER_EN, TRACKS_EN } from './academy.en';
 
 export type Point = { term: string; text: string };
 export type Lesson = {
@@ -28,10 +31,19 @@ export type Track = {
   quiz: Quiz;
 };
 
-export const ACADEMY_DISCLAIMER =
+const ACADEMY_DISCLAIMER_TR =
   'Bu rehber yalnızca eğitim amaçlıdır; yatırım danışmanlığı değildir ve hiçbir varlığı alma veya satma tavsiyesi içermez. Örneklerdeki sayılar konuyu anlatmak için seçilmiştir, gerçek piyasa verisi değildir. Yatırım kararlarınızı kendi araştırmanıza ve yetkili kurumların danışmanlığına dayanarak veriniz.';
 
-export const TRACKS: readonly Track[] = [
+/** The guide in the app language. */
+export function tracks(): readonly Track[] {
+  return getLang() === 'tr' ? TRACKS_TR : TRACKS_EN;
+}
+
+export function academyDisclaimer(): string {
+  return getLang() === 'tr' ? ACADEMY_DISCLAIMER_TR : ACADEMY_DISCLAIMER_EN;
+}
+
+const TRACKS_TR: readonly Track[] = [
   {
     id: 'stocks',
     label: 'Hisse Analizi',

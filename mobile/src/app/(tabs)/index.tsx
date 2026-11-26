@@ -11,6 +11,7 @@ import { Icon } from '@/components/Icon';
 import { PressScale } from '@/components/PressScale';
 import { AppText, IconButton, Segmented } from '@/components/ui';
 import { WatchlistView } from '@/components/WatchlistView';
+import { tx } from '@/i18n';
 import { type HomeSection, setHomeSection, useHomeSection } from '@/lib/homeSection';
 import { useReducedMotion } from '@/lib/motion';
 import { useRadarBannerHeight } from '@/lib/overlay';
@@ -36,7 +37,7 @@ function SummaryButton() {
         to={0.94}
         onPress={() => router.push('/news-summary')}
         accessibilityRole="button"
-        accessibilityLabel="AI haber özeti: takip listenizdeki varlıkların son 24 saatteki haberleri"
+        accessibilityLabel={tx('AI haber özeti: takip listenizdeki varlıkların son 24 saatteki haberleri', 'AI news summary: the last 24 hours of news on your watchlist')}
         hitSlop={6}
         style={({ pressed }) => [
           styles.fab,
@@ -44,15 +45,15 @@ function SummaryButton() {
         ]}>
         <Icon name="sparkle" size={18} color={t.onAccent} />
         <AppText variant="callout" color={t.onAccent} style={{ fontWeight: '700' }} numberOfLines={1}>
-          AI Haber Özeti
+          {tx('AI Haber Özeti', 'AI News Summary')}
         </AppText>
       </PressScale>
     </Animated.View>
   );
 }
-const SECTIONS: { value: HomeSection; label: string }[] = [
-  { value: 'watchlist', label: 'Takip Listesi' },
-  { value: 'portfolio', label: 'Portföyüm' },
+const SECTIONS = (): { value: HomeSection; label: string }[] => [
+  { value: 'watchlist', label: tx('Takip Listesi', 'Watchlist') },
+  { value: 'portfolio', label: tx('Portföyüm', 'My Portfolio') },
 ];
 
 export default function HomeScreen() {
@@ -68,28 +69,28 @@ export default function HomeScreen() {
     <Screen>
       <LargeHeader
         left={<MenuButton />}
-        title={onPortfolio ? 'Portföyüm' : 'Takip'}
-        subtitle={count ? `${count} varlık` : undefined}
+        title={onPortfolio ? tx('Portföyüm', 'Portfolio') : tx('Takip', 'Watchlist')}
+        subtitle={count ? tx(`${count} varlık`, `${count} assets`) : undefined}
         right={
           <>
             {onPortfolio ? (
-              held ? <IconButton icon="plus" label="Portföye varlık ekle" onPress={() => router.push('/position')} /> : null
+              held ? <IconButton icon="plus" label={tx('Portföye varlık ekle', 'Add asset to portfolio')} onPress={() => router.push('/position')} /> : null
             ) : watched && !query.trim() ? (
               <Pressable onPress={() => setEditing((v) => !v)} accessibilityRole="button" style={styles.textButton}>
                 <AppText variant="callout" style={{ fontWeight: '600' }}>
-                  {editing ? 'Bitti' : 'Düzenle'}
+                  {editing ? tx('Bitti', 'Done') : tx('Düzenle', 'Edit')}
                 </AppText>
               </Pressable>
             ) : null}
-            <IconButton icon="settings" label="Ayarlar" onPress={() => router.push('/settings')} />
+            <IconButton icon="settings" label={tx('Ayarlar', 'Settings')} onPress={() => router.push('/settings')} />
           </>
         }
       />
       <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md, gap: space.md }}>
         <ClaimNotice />
         <Segmented
-          label="Takip listesi veya portföy"
-          options={SECTIONS}
+          label={tx('Takip listesi veya portföy', 'Watchlist or portfolio')}
+          options={SECTIONS()}
           value={section}
           onChange={(v) => {
             setHomeSection(v);

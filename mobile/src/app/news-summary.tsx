@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { Disclaimer } from '@/components/Screen';
 import { SearchSkeleton } from '@/components/Skeleton';
 import { AppText, Card, Dot, IconButton, QueryNotice } from '@/components/ui';
+import { localized, tx } from '@/i18n';
 import { clockTime, codeOf, relativeTime } from '@/lib/format';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -21,13 +22,22 @@ function openAsset(symbol: string) {
   router.push({ pathname: '/asset/[symbol]', params: { symbol } });
 }
 
-const FALLBACK_WORD: Record<NonNullable<WatchlistDailySummary['fallback_reason']>, string> = {
-  no_api_key: 'yapay zeka kapalı',
-  llm_disabled: 'yapay zeka kapalı',
-  llm_error: 'yapay zeka yanıt vermedi',
-  guard_rejected: 'yapay zeka metni kurallara uymadı',
-  budget_exhausted: 'günlük yapay zeka kotası doldu',
-};
+const FALLBACK_WORD = localized<Record<NonNullable<WatchlistDailySummary['fallback_reason']>, string>>({
+  tr: {
+    no_api_key: 'yapay zeka kapalı',
+    llm_disabled: 'yapay zeka kapalı',
+    llm_error: 'yapay zeka yanıt vermedi',
+    guard_rejected: 'yapay zeka metni kurallara uymadı',
+    budget_exhausted: 'günlük yapay zeka kotası doldu',
+  },
+  en: {
+    no_api_key: 'AI is off',
+    llm_disabled: 'AI is off',
+    llm_error: 'AI did not respond',
+    guard_rejected: 'the AI text broke the rules',
+    budget_exhausted: 'daily AI quota used up',
+  },
+});
 
 /** Asset code under a bullet: opens the asset. */
 function AssetTag({ symbol }: { symbol: string }) {
@@ -37,7 +47,7 @@ function AssetTag({ symbol }: { symbol: string }) {
     <Pressable
       onPress={() => openAsset(symbol)}
       accessibilityRole="button"
-      accessibilityLabel={`${code} ayrıntısını aç`}
+      accessibilityLabel={tx(`${code} ayrıntısını aç`, `Open ${code} details`)}
       hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
       style={({ pressed }) => [styles.tag, { backgroundColor: t.surfaceAlt, borderColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
       <AppText variant="caption" style={{ fontWeight: '700' }}>
@@ -72,10 +82,10 @@ function SourceRow({ item }: { item: WatchlistDailySummary['sources'][number] })
 function Body({ summary }: { summary: WatchlistDailySummary }) {
   const t = useTheme();
   const origin = summary.ai_generated
-    ? 'Yapay zeka özeti'
+    ? tx('Yapay zeka özeti', 'AI summary')
     : summary.fallback_reason
-      ? `Otomatik şablon metin (${FALLBACK_WORD[summary.fallback_reason]})`
-      : 'Otomatik şablon metin';
+      ? `${tx('Otomatik şablon metin', 'Automatic template text')} (${FALLBACK_WORD[summary.fallback_reason]})`
+      : tx('Otomatik şablon metin', 'Automatic template text');
   return (
     <ScrollView contentContainerStyle={styles.body}>
       <AppText variant="footnote" tone="muted" numeric>
@@ -117,7 +127,7 @@ function Body({ summary }: { summary: WatchlistDailySummary }) {
       {summary.sources.length ? (
         <View>
           <AppText variant="caption" tone="muted">
-            Kaynaklar
+            {tx('Kaynaklar', 'Sources')}
           </AppText>
           {summary.sources.map((s) => (
             <SourceRow key={`${s.id}-${s.symbol}`} item={s} />
@@ -138,9 +148,9 @@ export default function NewsSummaryScreen() {
       <View style={styles.header}>
         <Icon name="sparkle" size={20} color={t.textSecondary} />
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header" numberOfLines={1}>
-          AI Haber Özeti
+          {tx('AI Haber Özeti', 'AI News Summary')}
         </AppText>
-        <IconButton icon="close" label="Kapat" color={t.text} onPress={close} />
+        <IconButton icon="close" label={tx('Kapat', 'Close')} color={t.text} onPress={close} />
       </View>
       {query.data ? (
         <Body summary={query.data} />
@@ -151,7 +161,7 @@ export default function NewsSummaryScreen() {
       ) : (
         <View style={{ padding: space.xl, gap: space.md }}>
           <AppText variant="footnote" tone="muted">
-            Takip listenizdeki haberler özetleniyor…
+            {tx('Takip listenizdeki haberler özetleniyor…', 'Summarising the news on your watchlist…')}
           </AppText>
           <SearchSkeleton />
         </View>

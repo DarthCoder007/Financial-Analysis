@@ -193,12 +193,12 @@ def test_breaking_caps_items_per_asset_and_needs_an_owner(client: TestClient) ->
 def test_summary_without_watchlist_and_without_news(client: TestClient, llm: FakeLLM) -> None:
     body = client.get(SUMMARY, headers=DEV).json()
     assert body["status"] == "no_watchlist"
-    assert body["message"] == NO_WATCHLIST_MESSAGE
+    assert body["message"] == NO_WATCHLIST_MESSAGE.tr
     follow(client, "BIST:THYAO")
     add(client, "3001", symbols=("BIST:GARAN",))  # not on the list
     body = client.get(SUMMARY, headers=DEV).json()
     assert body["status"] == "empty"
-    assert body["message"] == EMPTY_MESSAGE
+    assert body["message"] == EMPTY_MESSAGE.tr
     assert body["bullets"] == []
     assert body["sources"] == []
     assert body["disclaimer"] == get_disclaimer()
@@ -221,7 +221,7 @@ def test_summary_is_written_by_the_model_from_watchlist_items_only(
     ]
     assert body["symbols"] == ["BIST:THYAO"]
     assert [s["id"] for s in body["sources"]] == ["kap-4001"]
-    assert body["note"] == FUND_NOTE  # a fund is on the list
+    assert body["note"] == FUND_NOTE.tr  # a fund is on the list
     (_, model, user) = llm.calls[-1]
     assert model == "claude-haiku-5-5"
     assert "ASELS" not in user

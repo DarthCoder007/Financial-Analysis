@@ -1,4 +1,5 @@
 import type { PriceAlert, PriceAlertKind } from '@/api/client';
+import { tx } from '@/i18n';
 
 import { money, nf } from './format';
 
@@ -15,6 +16,6 @@ export function alertValue(a: Pick<PriceAlert, 'kind' | 'currency' | 'market'>, 
 
 /** "Fiyat 320,00 ₺ veya üstü" */
 export function conditionText(a: Pick<PriceAlert, 'kind' | 'currency' | 'market' | 'threshold'>): string {
-  const side = a.kind === 'price_above' || a.kind === 'rsi_above' ? 'veya üstü' : 'veya altı';
-  return `${isRsi(a.kind) ? 'RSI' : 'Fiyat'} ${alertValue(a, a.threshold)} ${side}`;
+  const side = a.kind === 'price_above' || a.kind === 'rsi_above' ? tx('veya üstü', 'or above') : tx('veya altı', 'or below');
+  return `${isRsi(a.kind) ? 'RSI' : tx('Fiyat', 'Price')} ${alertValue(a, a.threshold)} ${side}`;
 }

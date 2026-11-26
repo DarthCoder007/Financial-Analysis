@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.language import Lang
 from app.db.models import AnalysisReportRow
 from app.schemas.analysis import AnalysisReport, Horizon
 
@@ -22,10 +23,13 @@ class AnalysisRepository:
     def __init__(self, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
         self._sessionmaker = sessionmaker
 
-    async def add(self, report: AnalysisReport, *, expires_at: datetime) -> None:
+    async def add(
+        self, report: AnalysisReport, *, lang: Lang = Lang.TR, expires_at: datetime
+    ) -> None:
         row = AnalysisReportRow(
             symbol=report.symbol,
             horizon=report.horizon.value,
+            lang=lang.value,
             generated_at=report.generated_at,
             expires_at=expires_at,
             data_as_of=report.data_as_of,
@@ -49,11 +53,13 @@ class AnalysisRepository:
         horizon: Horizon,
         *,
         now: datetime,
+        lang: Lang = Lang.TR,
         scoring_version: str,
         disclaimer_version: str,
     ) -> dict[str, AnalysisReport]:
-        """Newest unexpired report per symbol. Rows from another scoring or disclaimer version,
-        or whose payload no longer matches the schema, are ignored (the report is rebuilt)."""
+        """Newest unexpired report per symbol in the language. Rows from another scoring or
+        disclaimer version, or whose payload no longer matches the schema, are ignored (the
+        report is rebuilt)."""
         if not symbols:
             return {}
         stmt = (
@@ -61,6 +67,7 @@ class AnalysisRepository:
             .where(
                 AnalysisReportRow.symbol.in_(symbols),
                 AnalysisReportRow.horizon == horizon.value,
+                AnalysisReportRow.lang == lang.value,
                 AnalysisReportRow.expires_at > now,
                 AnalysisReportRow.scoring_version == scoring_version,
                 AnalysisReportRow.disclaimer_version == disclaimer_version,

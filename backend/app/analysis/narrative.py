@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from app.analysis.facts import Narrative
 from app.core.config import Settings
+from app.core.language import pick
 from app.llm.client import LLMError, StructuredLLM
 from app.llm.guards import allowed_numbers, check_text, unsupported_structures
 from app.llm.templates import load_prompt
@@ -21,6 +22,11 @@ from app.llm.templates import load_prompt
 log = structlog.get_logger(__name__)
 
 PROMPT_VERSION = "analysis.v5"
+
+
+def prompt_version() -> str:
+    """The prompt in the request language: the English one carries the same rules."""
+    return pick(PROMPT_VERSION, f"{PROMPT_VERSION}.en")
 
 
 class NarrativeOut(BaseModel):
@@ -143,7 +149,7 @@ def validate(
 
 async def write_narrative(llm: StructuredLLM, settings: Settings, context: str) -> NarrativeResult:
     """Raises LLMError (API/refusal) or GuardRejectedError (two guard failures)."""
-    prompt = load_prompt(PROMPT_VERSION)
+    prompt = load_prompt(prompt_version())
     allowed = allowed_numbers([context])
     user = context
     problems: list[str] = []
@@ -163,10 +169,17 @@ async def write_narrative(llm: StructuredLLM, settings: Settings, context: str) 
         log.warning("narrative_guard_failed", attempt=attempt, problems=problems[:10])
         user = (
             context
-            + "\n\n<correction>Önceki yanıtın şu kuralları ihlal etti:\n- "
+            + pick(
+                "\n\n<correction>Önceki yanıtın şu kuralları ihlal etti:\n- ",
+                "\n\n<correction>Your previous answer broke these rules:\n- ",
+            )
             + "\n- ".join(problems[:15])
-            + "\nYanıtı bu sorunlar olmadan yeniden yaz; sayıları yalnızca <facts>, <macro> ve"
-            " <computed> içinden aynen kopyala ya da hiç kullanma.</correction>"
+            + pick(
+                "\nYanıtı bu sorunlar olmadan yeniden yaz; sayıları yalnızca <facts>, <macro> ve"
+                " <computed> içinden aynen kopyala ya da hiç kullanma.</correction>",
+                "\nWrite the answer again without these problems; copy numbers only verbatim"
+                " from <facts>, <macro> and <computed>, or use none.</correction>",
+            )
         )
     raise GuardRejectedError(problems)
 

@@ -4,6 +4,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-nat
 
 import type { FxRate, PerformanceBook, PnlPeriod, Portfolio, PortfolioPosition, PortfolioTotal } from '@/api/client';
 import { usePortfolio, usePortfolioPerformance, useTransactions } from '@/api/hooks';
+import { localized, tx } from '@/i18n';
 import { amount, calendarDay, codeOf, displayName, nf, pct, quantity, signedAmount, unitCost } from '@/lib/format';
 import { directionColors, RADAR_ICON, RADAR_WORD, signDirection } from '@/lib/labels';
 import { bookFor } from '@/lib/pnl';
@@ -24,8 +25,8 @@ function Badges({ position }: { position: PortfolioPosition }) {
   const [, text, soft] = directionColors(t, radar?.direction ?? 'neutral');
   return (
     <View style={styles.badges}>
-      {kap ? <Badge icon="alert" label="Olumsuz KAP" color={t.warnText} background={t.warnSoft} /> : null}
-      {radar ? <Badge icon={RADAR_ICON[radar.direction]} label="Yeni radar" color={text} background={soft} /> : null}
+      {kap ? <Badge icon="alert" label={tx('Olumsuz KAP', 'Negative KAP')} color={t.warnText} background={t.warnSoft} /> : null}
+      {radar ? <Badge icon={RADAR_ICON[radar.direction]} label={tx('Yeni radar', 'New radar')} color={text} background={soft} /> : null}
     </View>
   );
 }
@@ -35,14 +36,19 @@ function PositionRow({ position }: { position: PortfolioPosition }) {
   const { symbol, currency, pnl } = position;
   const code = codeOf(symbol);
   const [, pnlColor] = directionColors(t, signDirection(pnl));
-  const holding = `${quantity(position.quantity)} adet · ${unitCost(position.average_cost, currency)}`;
+  const holding = `${quantity(position.quantity)} ${tx('adet', 'units')} · ${unitCost(position.average_cost, currency)}`;
   const label = [
     code,
     displayName(position.name, code),
     holding,
-    pnl === null ? 'fiyat alınamadı' : `değer ${amount(position.value, currency)}, kâr zarar ${signedAmount(pnl, currency)}, ${pct(position.pnl_ratio)}`,
-    position.negative_kap ? 'olumsuz KAP bildirimi' : '',
-    position.new_radar ? `yeni radar sinyali, ${RADAR_WORD[position.new_radar.direction]}` : '',
+    pnl === null
+      ? tx('fiyat alınamadı', 'no price')
+      : tx(
+          `değer ${amount(position.value, currency)}, kâr zarar ${signedAmount(pnl, currency)}, ${pct(position.pnl_ratio)}`,
+          `value ${amount(position.value, currency)}, profit and loss ${signedAmount(pnl, currency)}, ${pct(position.pnl_ratio)}`,
+        ),
+    position.negative_kap ? tx('olumsuz KAP bildirimi', 'negative KAP disclosure') : '',
+    position.new_radar ? `${tx('yeni radar sinyali', 'new radar signal')}, ${RADAR_WORD[position.new_radar.direction]}` : '',
   ];
   return (
     <Pressable
@@ -60,7 +66,7 @@ function PositionRow({ position }: { position: PortfolioPosition }) {
         <View style={{ alignItems: 'flex-end', gap: 3 }}>
           {position.value === null ? (
             <AppText variant="footnote" tone="muted">
-              {position.quote_error === 'SYMBOL_NOT_FOUND' ? 'Veri yok' : 'Fiyat alınamadı'}
+              {position.quote_error === 'SYMBOL_NOT_FOUND' ? tx('Veri yok', 'No data') : tx('Fiyat alınamadı', 'No price')}
             </AppText>
           ) : (
             <>
@@ -92,27 +98,44 @@ function Gain({ total, small }: { total: PortfolioTotal; small?: boolean }) {
   );
 }
 
-const PERIODS: { value: PnlPeriod; label: string }[] = [
-  { value: 'day', label: 'Günlük' },
-  { value: 'week', label: 'Haftalık' },
-  { value: 'month', label: 'Aylık' },
-  { value: 'total', label: 'Toplam' },
+const PERIODS = (): { value: PnlPeriod; label: string }[] => [
+  { value: 'day', label: tx('Günlük', 'Daily') },
+  { value: 'week', label: tx('Haftalık', 'Weekly') },
+  { value: 'month', label: tx('Aylık', 'Monthly') },
+  { value: 'total', label: tx('Toplam', 'Total') },
 ];
-const PERIOD_SPAN: Record<PnlPeriod, string> = {
-  day: 'Son kapanışın bir önceki kapanışa göre farkı',
-  week: 'Son 7 günde',
-  month: 'Son 30 günde',
-  total: 'Ortalama maliyete göre',
-};
+const PERIOD_SPAN = localized<Record<PnlPeriod, string>>({
+  tr: {
+    day: 'Son kapanışın bir önceki kapanışa göre farkı',
+    week: 'Son 7 günde',
+    month: 'Son 30 günde',
+    total: 'Ortalama maliyete göre',
+  },
+  en: {
+    day: 'Last close against the close before it',
+    week: 'In the last 7 days',
+    month: 'In the last 30 days',
+    total: 'Against the average cost',
+  },
+});
 
 /** What the period line covers, in words; numbers only from the server. */
 function periodNote(period: PnlPeriod, book: PerformanceBook | undefined): string {
   const p = book?.periods.find((x) => x.period === period);
   if (period === 'total' || !p) return PERIOD_SPAN[period];
-  if (!p.positions) return 'Bu dönem için fiyat geçmişi yok.';
-  const since = p.since && period !== 'day' ? ` (${calendarDay(p.since)} kapanışından beri)` : '';
-  const entered = p.entered ? ` · ${p.entered} varlık dönem içinde alındı; alış fiyatından itibaren sayılır` : '';
-  return `${PERIOD_SPAN[period]}${since}; alım, satım ve temettüler ayrıştırıldı${entered}.`;
+  if (!p.positions) return tx('Bu dönem için fiyat geçmişi yok.', 'No price history for this period.');
+  const from = p.since ? calendarDay(p.since) : '';
+  const since = p.since && period !== 'day' ? tx(` (${from} kapanışından beri)`, ` (since the ${from} close)`) : '';
+  const entered = p.entered
+    ? tx(
+        ` · ${p.entered} varlık dönem içinde alındı; alış fiyatından itibaren sayılır`,
+        ` · ${p.entered} assets were bought within the period and count from their buy price`,
+      )
+    : '';
+  return tx(
+    `${PERIOD_SPAN[period]}${since}; alım, satım ve temettüler ayrıştırıldı${entered}.`,
+    `${PERIOD_SPAN[period]}${since}; buys, sells and dividends are separated${entered}.`,
+  );
 }
 
 /** Value now and the profit/loss of the chosen period. "Toplam" is the same number as the rows below. */
@@ -123,19 +146,19 @@ function MainTotal({ total, book }: { total: PortfolioTotal; book?: PerformanceB
   const pnl = shown?.pnl ?? null;
   const ratio = shown?.pnl_ratio ?? null;
   const [, color, soft] = directionColors(t, signDirection(pnl));
-  const label = book ? (PERIODS.find((p) => p.value === period)?.label ?? '') : 'Toplam';
+  const label = book ? (PERIODS().find((p) => p.value === period)?.label ?? '') : tx('Toplam', 'Total');
   return (
     <View style={{ gap: space.sm }}>
       <AppText variant="price" numeric numberOfLines={1} adjustsFontSizeToFit>
         {amount(total.value, total.currency)}
       </AppText>
-      {book ? <Segmented label="Kâr zarar dönemi" options={PERIODS} value={period} onChange={setPeriod} fill /> : null}
+      {book ? <Segmented label={tx('Kâr zarar dönemi', 'Profit and loss period')} options={PERIODS()} value={period} onChange={setPeriod} fill /> : null}
       <View
         accessible
-        accessibilityLabel={`${label} net kâr zarar ${signedAmount(pnl, total.currency)}, ${pct(ratio)}`}
+        accessibilityLabel={`${label} ${tx('net kâr zarar', 'net profit and loss')} ${signedAmount(pnl, total.currency)}, ${pct(ratio)}`}
         style={[styles.gain, { backgroundColor: soft }]}>
         <AppText variant="caption" tone="secondary">
-          {`${label} net kâr/zarar`}
+          {`${label} ${tx('net kâr/zarar', 'net P/L')}`}
         </AppText>
         <View style={styles.partValues}>
           <AppText variant="title" numeric color={color}>
@@ -155,7 +178,7 @@ function MainTotal({ total, book }: { total: PortfolioTotal; book?: PerformanceB
   );
 }
 
-const currencyName = (currency: string) => `${currency === 'TRY' ? 'TL' : currency} varlıklar`;
+const currencyName = (currency: string) => tx(`${currency === 'TRY' ? 'TL' : currency} varlıklar`, `${currency} assets`);
 
 function PartTotal({ total }: { total: PortfolioTotal }) {
   return (
@@ -174,15 +197,25 @@ function PartTotal({ total }: { total: PortfolioTotal }) {
 }
 
 const BALANCES: { value: BalanceCurrency; label: string }[] = [
-  { value: 'TRY', label: 'TL' },
+  {
+    value: 'TRY',
+    get label() {
+      return tx('TL', 'TRY');
+    },
+  },
   { value: 'USD', label: 'USD' },
 ];
 
 function RateNote({ fx, unconverted }: { fx: FxRate; unconverted: number }) {
   return (
     <AppText variant="caption" tone="muted">
-      {`1 $ = ${nf(fx.rate, 4)} ₺ · ${fx.source} döviz alış, ${calendarDay(fx.date)}. Maliyet de bu kurla çevrilir; kâr/zarar kur farkını içermez.`}
-      {unconverted ? ` ${unconverted} varlık başka para biriminde, bu toplama katılmadı.` : ''}
+      {tx(
+        `1 $ = ${nf(fx.rate, 4)} ₺ · ${fx.source} döviz alış, ${calendarDay(fx.date)}. Maliyet de bu kurla çevrilir; kâr/zarar kur farkını içermez.`,
+        `$1 = ₺${nf(fx.rate, 4)} · ${fx.source} buying rate, ${calendarDay(fx.date)}. Cost is converted at the same rate; P/L leaves out currency moves.`,
+      )}
+      {unconverted
+        ? tx(` ${unconverted} varlık başka para biriminde, bu toplama katılmadı.`, ` ${unconverted} assets are in another currency and are not in this total.`)
+        : ''}
     </AppText>
   );
 }
@@ -200,9 +233,9 @@ function Totals({ data }: { data: Portfolio }) {
     <View style={{ gap: space.sm }}>
       <View style={styles.totalHead}>
         <AppText variant="caption" tone="muted" style={{ flex: 1 }}>
-          {combined || totals.length === 1 ? 'Toplam bakiye' : currencyName(first.currency)}
+          {combined || totals.length === 1 ? tx('Toplam bakiye', 'Total balance') : currencyName(first.currency)}
         </AppText>
-        {combined ? <Segmented label="Toplam bakiyenin para birimi" options={BALANCES} value={balance} onChange={setBalance} /> : null}
+        {combined ? <Segmented label={tx('Toplam bakiyenin para birimi', 'Currency of the total balance')} options={BALANCES} value={balance} onChange={setBalance} /> : null}
       </View>
       {combined && fx ? (
         <>
@@ -224,7 +257,7 @@ function Totals({ data }: { data: Portfolio }) {
           ))}
           {converted ? (
             <AppText variant="caption" tone="muted">
-              TCMB kuru alınamadı; tutarlar kendi para biriminde gösteriliyor.
+              {tx('TCMB kuru alınamadı; tutarlar kendi para biriminde gösteriliyor.', 'No CBRT rate; amounts are shown in their own currency.')}
             </AppText>
           ) : null}
         </>
@@ -242,8 +275,11 @@ function Summary({ data }: { data: Portfolio }) {
       <DisclaimerLine text={data.disclaimer} />
       {data.unpriced ? (
         <Notice
-          title="Bazı fiyatlar alınamadı"
-          message={`${data.unpriced} varlık toplamlara katılmadı. Aşağı çekerek yenileyebilirsiniz.`}
+          title={tx('Bazı fiyatlar alınamadı', 'Some prices could not be loaded')}
+          message={tx(
+            `${data.unpriced} varlık toplamlara katılmadı. Aşağı çekerek yenileyebilirsiniz.`,
+            `${data.unpriced} assets are not in the totals. Pull down to refresh.`,
+          )}
         />
       ) : null}
     </View>
@@ -259,7 +295,7 @@ function Realized({ held }: { held: ReadonlySet<string> }) {
   return (
     <View style={{ gap: space.sm }}>
       <AppText variant="caption" tone="muted">
-        Gerçekleşen
+        {tx('Gerçekleşen', 'Realised')}
       </AppText>
       {log.totals.map((total) => (
         <View key={total.currency} style={styles.part}>
@@ -267,7 +303,7 @@ function Realized({ held }: { held: ReadonlySet<string> }) {
             {signedAmount(total.realized_pnl, total.currency)}
           </AppText>
           <AppText variant="footnote" tone="secondary" numeric>
-            {`Temettü ${amount(total.dividends, total.currency)}`}
+            {`${tx('Temettü', 'Dividends')} ${amount(total.dividends, total.currency)}`}
           </AppText>
         </View>
       ))}
@@ -276,13 +312,13 @@ function Realized({ held }: { held: ReadonlySet<string> }) {
           key={symbol}
           onPress={() => router.push({ pathname: '/holding', params: { symbol } })}
           accessibilityRole="button"
-          accessibilityLabel={`${codeOf(symbol)}, kapanan pozisyon, işlemleri gör`}
+          accessibilityLabel={tx(`${codeOf(symbol)}, kapanan pozisyon, işlemleri gör`, `${codeOf(symbol)}, closed position, see transactions`)}
           style={({ pressed }) => [styles.closed, { borderTopColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
           <AppText variant="callout" style={{ flex: 1, fontWeight: '600' }}>
             {codeOf(symbol)}
           </AppText>
           <AppText variant="footnote" tone="muted">
-            Kapanan pozisyon
+            {tx('Kapanan pozisyon', 'Closed position')}
           </AppText>
         </Pressable>
       ))}
@@ -317,12 +353,12 @@ export function PortfolioView() {
           <View style={{ paddingTop: space.lg, gap: space.xl }}>
             <DaisyBouquet align="flex-start" />
             <View style={{ gap: space.xs }}>
-              <AppText variant="title">Portföyünüzü oluşturun</AppText>
+              <AppText variant="title">{tx('Portföyünüzü oluşturun', 'Build your portfolio')}</AppText>
               <AppText variant="footnote" tone="secondary">
-                Adet ve ortalama maliyetinizi girin; güncel değeri ve kâr/zararı buradan izleyin.
+                {tx('Adet ve ortalama maliyetinizi girin; güncel değeri ve kâr/zararı buradan izleyin.', 'Enter quantity and average cost; follow the current value and P/L here.')}
               </AppText>
             </View>
-            <PrimaryButton label="Varlık ekle" onPress={addPosition} />
+            <PrimaryButton label={tx('Varlık ekle', 'Add asset')} onPress={addPosition} />
           </View>
         )
       }
@@ -332,8 +368,10 @@ export function PortfolioView() {
             <Realized held={new Set(positions.map((p) => p.symbol))} />
             {positions.length ? (
               <AppText variant="caption" tone="muted">
-                Hisse fiyatları 15 dk gecikmeli olabilir. Kâr/zarar açık pozisyonlar içindir; satış ve temettüleri görmek için varlığa
-                dokunun. Komisyon ve vergi hesaba katılmaz; bölünme sonrası maliyeti siz güncelleyin.
+                {tx(
+                  'Hisse fiyatları 15 dk gecikmeli olabilir. Kâr/zarar açık pozisyonlar içindir; satış ve temettüleri görmek için varlığa dokunun. Komisyon ve vergi hesaba katılmaz; bölünme sonrası maliyeti siz güncelleyin.',
+                  'Stock prices may be 15 min delayed. P/L is for open positions; tap an asset to see sells and dividends. Commission and tax are not included; update the cost yourself after a split.',
+                )}
               </AppText>
             ) : null}
           </View>

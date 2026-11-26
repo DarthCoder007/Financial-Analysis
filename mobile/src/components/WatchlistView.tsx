@@ -28,6 +28,7 @@ import { Icon } from '@/components/Icon';
 import { DisclaimerLine } from '@/components/Screen';
 import { SearchSkeleton, WatchlistSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, Chip, IconButton, Notice, Pill, QueryNotice, StatusPill } from '@/components/ui';
+import { tx } from '@/i18n';
 import { codeOf, displayName, money, pct } from '@/lib/format';
 import { watchlistNotice } from '@/lib/freshness';
 import { useReducedMotion } from '@/lib/motion';
@@ -40,17 +41,17 @@ import { radius, space } from '@/theme/tokens';
 const ROW_RIGHT_WIDTH = 124; // fits the longest status, "Yükselen trend"
 
 type MarketFilter = 'ALL' | 'BIST' | 'TEFAS' | 'GLOBAL';
-const FILTERS: { value: MarketFilter; label: string }[] = [
-  { value: 'ALL', label: 'Tümü' },
+const FILTERS = (): { value: MarketFilter; label: string }[] => [
+  { value: 'ALL', label: tx('Tümü', 'All') },
   { value: 'BIST', label: 'BIST' },
   { value: 'TEFAS', label: 'TEFAS' },
   { value: 'GLOBAL', label: 'Global' },
 ];
 type Sample = { symbol: string; name: string; kind: string };
-const SAMPLES: readonly Sample[] = [
-  { symbol: 'BIST:THYAO', name: 'Türk Hava Yolları', kind: 'BIST hissesi' },
-  { symbol: 'TEFAS:AFT', name: 'Ak Portföy Yeni Teknolojiler', kind: 'TEFAS fonu' },
-  { symbol: 'NASDAQ:AAPL', name: 'Apple', kind: 'ABD hissesi' },
+const SAMPLES = (): readonly Sample[] => [
+  { symbol: 'BIST:THYAO', name: 'Türk Hava Yolları', kind: tx('BIST hissesi', 'BIST stock') },
+  { symbol: 'TEFAS:AFT', name: 'Ak Portföy Yeni Teknolojiler', kind: tx('TEFAS fonu', 'TEFAS fund') },
+  { symbol: 'NASDAQ:AAPL', name: 'Apple', kind: tx('ABD hissesi', 'US stock') },
 ];
 
 function inMarket(market: string, f: MarketFilter): boolean {
@@ -79,7 +80,7 @@ function WatchRow({ entry, editing, onRemove, onStep }: { entry: WatchlistEntry;
   return (
     <View style={[styles.row, { borderBottomColor: t.border }]}>
       {editing ? (
-        <IconButton icon="minus" label={`${code} takip listesinden çıkar`} color={t.downText} onPress={onRemove} />
+        <IconButton icon="minus" label={tx(`${code} takip listesinden çıkar`, `Remove ${code} from watchlist`)} color={t.downText} onPress={onRemove} />
       ) : null}
       <Pressable
         onPress={() => openAsset(entry.symbol)}
@@ -87,15 +88,15 @@ function WatchRow({ entry, editing, onRemove, onStep }: { entry: WatchlistEntry;
         onLongPress={onStep ? () => undefined : undefined}
         delayLongPress={HOLD_MS}
         disabled={editing}
-        accessibilityActions={onStep ? SORT_ACTIONS : undefined}
+        accessibilityActions={onStep ? SORT_ACTIONS() : undefined}
         onAccessibilityAction={onStep ? (e) => onStep(e.nativeEvent.actionName === 'moveUp' ? -1 : 1) : undefined}
         accessibilityRole="button"
-        accessibilityLabel={`${code}, ${name}, ${money(q?.last_price, q?.currency ?? null, entry.market)}, günlük ${pct(change)}${status ? `, ${STATUS_WORD[status]}` : ''}${entry.new_kap ? ', yeni KAP bildirimi' : ''}`}
+        accessibilityLabel={`${code}, ${name}, ${money(q?.last_price, q?.currency ?? null, entry.market)}, ${tx('günlük', 'daily')} ${pct(change)}${status ? `, ${STATUS_WORD[status]}` : ''}${entry.new_kap ? tx(', yeni KAP bildirimi', ', new KAP disclosure') : ''}`}
         style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.6 }]}>
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             <AppText variant="headline">{code}</AppText>
-            {entry.new_kap ? <Pill label="Yeni KAP" color={t.warnText} background={t.warnSoft} /> : null}
+            {entry.new_kap ? <Pill label={tx('Yeni KAP', 'New KAP')} color={t.warnText} background={t.warnSoft} /> : null}
           </View>
           <AppText variant="footnote" tone="muted" numberOfLines={1}>
             {name}
@@ -116,7 +117,7 @@ function WatchRow({ entry, editing, onRemove, onStep }: { entry: WatchlistEntry;
             </>
           ) : (
             <AppText variant="footnote" tone="muted">
-              {entry.quote_error === 'SYMBOL_NOT_FOUND' ? 'Veri yok' : 'Fiyat alınamadı'}
+              {entry.quote_error === 'SYMBOL_NOT_FOUND' ? tx('Veri yok', 'No data') : tx('Fiyat alınamadı', 'No price')}
             </AppText>
           )}
           {status ? <StatusPill status={status} /> : null}
@@ -127,9 +128,9 @@ function WatchRow({ entry, editing, onRemove, onStep }: { entry: WatchlistEntry;
 }
 
 const HOLD_MS = 320;
-const SORT_ACTIONS = [
-  { name: 'moveUp', label: 'Yukarı taşı' },
-  { name: 'moveDown', label: 'Aşağı taşı' },
+const SORT_ACTIONS = () => [
+  { name: 'moveUp', label: tx('Yukarı taşı', 'Move up') },
+  { name: 'moveDown', label: tx('Aşağı taşı', 'Move down') },
 ];
 
 type Drag = { from: number; to: number; height: number };
@@ -251,7 +252,9 @@ function SearchRow({ item, watched, busy, onToggle }: { item: AssetSearchItem; w
         onPress={onToggle}
         disabled={busy}
         accessibilityRole="button"
-        accessibilityLabel={watched ? `${item.code} takipte, çıkar` : `${item.code} takip listesine ekle`}
+        accessibilityLabel={
+          watched ? tx(`${item.code} takipte, çıkar`, `${item.code} on watchlist, remove`) : tx(`${item.code} takip listesine ekle`, `Add ${item.code} to watchlist`)
+        }
         style={[
           styles.addButton,
           watched ? { borderColor: t.border } : { backgroundColor: t.accent, borderColor: t.accent },
@@ -284,7 +287,7 @@ function Samples({ samples, adding, onAdd }: { samples: readonly Sample[]; addin
             disabled={disabled}
             accessibilityRole="button"
             accessibilityState={{ busy, disabled }}
-            accessibilityLabel={`${s.name}, ${s.kind}, takip listesine ekle`}
+            accessibilityLabel={`${s.name}, ${s.kind}, ${tx('takip listesine ekle', 'add to watchlist')}`}
             style={({ pressed }) => [styles.sample, { backgroundColor: t.surface, borderColor: t.border, opacity: pressed || (disabled && !busy) ? 0.6 : 1 }]}>
             <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -332,7 +335,7 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
   const busySymbol = adding ?? (remover.isPending ? remover.variables?.params.path.symbol : undefined);
   const mutationError = adder.error ?? remover.error;
   const quality = watchlist.error ? null : watchlistNotice(items);
-  const otherSamples = SAMPLES.filter((s) => !watched.has(s.symbol));
+  const otherSamples = SAMPLES().filter((s) => !watched.has(s.symbol));
   const samples = (
     <Samples
       samples={otherSamples}
@@ -373,19 +376,19 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Sembol veya şirket ara"
+            placeholder={tx('Sembol veya şirket ara', 'Search symbol or company')}
             placeholderTextColor={t.textMuted}
-            accessibilityLabel="Sembol veya şirket adı ara"
+            accessibilityLabel={tx('Sembol veya şirket adı ara', 'Search by symbol or company name')}
             autoCorrect={false}
             autoCapitalize="none"
             returnKeyType="search"
             style={[styles.searchInput, { color: t.text }]}
           />
-          {searching ? <IconButton icon="close" size={16} label="Aramayı temizle" onPress={() => setQuery('')} /> : null}
+          {searching ? <IconButton icon="close" size={16} label={tx('Aramayı temizle', 'Clear search')} onPress={() => setQuery('')} /> : null}
         </View>
         {!searching ? (
           <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
-            {FILTERS.map((f) => (
+            {FILTERS().map((f) => (
               <Chip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
             ))}
           </View>
@@ -414,7 +417,10 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
             ) : search.error ? (
               <QueryNotice query={search} />
             ) : search.data ? (
-              <CenterState title="Sonuç yok" message="BIST kodu, TEFAS fon kodu veya şirket adı deneyin." />
+              <CenterState
+                title={tx('Sonuç yok', 'No results')}
+                message={tx('BIST kodu, TEFAS fon kodu veya şirket adı deneyin.', 'Try a BIST code, a TEFAS fund code or a company name.')}
+              />
             ) : undefined
           }
         />
@@ -458,15 +464,15 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
               <View style={{ paddingTop: space.lg, gap: space.lg }}>
                 <DaisyBouquet align="flex-start" />
                 <View style={{ gap: space.xs }}>
-                  <AppText variant="title">Takip listenizi oluşturun</AppText>
+                  <AppText variant="title">{tx('Takip listenizi oluşturun', 'Build your watchlist')}</AppText>
                   <AppText variant="footnote" tone="secondary">
-                    Yukarıdan arayın ya da bir örneğe dokunarak başlayın.
+                    {tx('Yukarıdan arayın ya da bir örneğe dokunarak başlayın.', 'Search above or tap an example to start.')}
                   </AppText>
                 </View>
                 {samples}
               </View>
             ) : (
-              <CenterState message="Bu filtrede varlık yok." />
+              <CenterState message={tx('Bu filtrede varlık yok.', 'No assets in this filter.')} />
             )
           }
           ListFooterComponent={
@@ -475,14 +481,17 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
                 {moreSamples ? (
                   <View style={{ gap: space.md }}>
                     <AppText variant="caption" tone="muted">
-                      Diğer örnekler
+                      {tx('Diğer örnekler', 'More examples')}
                     </AppText>
                     {samples}
                   </View>
                 ) : null}
                 {!editing ? <SignalScorecard /> : null}
                 <AppText variant="caption" tone="muted">
-                  {`BIST 15 dk gecikmeli · ABD anlık · TEFAS günlük${sortable ? ' · Sıralamak için bir satıra basılı tutup sürükleyin' : ''}`}
+                  {tx(
+                    `BIST 15 dk gecikmeli · ABD anlık · TEFAS günlük${sortable ? ' · Sıralamak için bir satıra basılı tutup sürükleyin' : ''}`,
+                    `BIST 15 min delayed · US live · TEFAS daily${sortable ? ' · Press and hold a row, then drag to reorder' : ''}`,
+                  )}
                 </AppText>
               </View>
             ) : undefined

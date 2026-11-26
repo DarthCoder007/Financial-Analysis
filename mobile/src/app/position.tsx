@@ -10,6 +10,7 @@ import { Icon } from '@/components/Icon';
 import { FormScreen } from '@/components/Screen';
 import { SearchSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, IconButton, Notice, PrimaryButton, QueryNotice } from '@/components/ui';
+import { tx } from '@/i18n';
 import { amount, codeOf, displayName, editable, marketOf, money, parseDecimal, quantity as quantityText, unitCost } from '@/lib/format';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -39,7 +40,7 @@ function PositionForm({ symbol, position }: { symbol: string; position: Portfoli
   const valid = q !== null && c !== null && q > 0 && c > 0 && q <= MAX_QUANTITY && c <= MAX_COST;
   const problem =
     (quantity && (q === null || q <= 0 || q > MAX_QUANTITY)) || (cost && (c === null || c <= 0 || c > MAX_COST))
-      ? 'Sıfırdan büyük bir sayı girin, örneğin 12,5.'
+      ? tx('Sıfırdan büyük bir sayı girin, örneğin 12,5.', 'Enter a number above zero, for example 12.5.')
       : null;
   const error = put.error ?? remover.error;
   const busy = put.isPending || remover.isPending;
@@ -53,12 +54,12 @@ function PositionForm({ symbol, position }: { symbol: string; position: Portfoli
         </AppText>
         {last !== undefined ? (
           <AppText variant="footnote" tone="secondary" numeric>
-            Son fiyat {money(last, currency, market)}
+            {tx('Son fiyat', 'Last price')} {money(last, currency, market)}
           </AppText>
         ) : null}
       </View>
-      <Field label="Adet" value={quantity} onChange={setQuantity} placeholder="0" suffix="adet" autoFocus={!position && Platform.OS !== 'web'} />
-      <Field label="Ortalama maliyet (adet başına)" value={cost} onChange={setCost} placeholder="0,00" suffix={currency === 'TRY' ? '₺' : currency === 'USD' ? '$' : currency} />
+      <Field label={tx('Adet', 'Quantity')} value={quantity} onChange={setQuantity} placeholder="0" suffix={tx('adet', 'units')} autoFocus={!position && Platform.OS !== 'web'} />
+      <Field label={tx('Ortalama maliyet (adet başına)', 'Average cost (per unit)')} value={cost} onChange={setCost} placeholder={tx('0,00', '0.00')} suffix={currency === 'TRY' ? '₺' : currency === 'USD' ? '$' : currency} />
       <View style={{ minHeight: 18 }} accessibilityLiveRegion="polite">
         {problem ? (
           <AppText variant="footnote" color={t.warnText}>
@@ -66,13 +67,13 @@ function PositionForm({ symbol, position }: { symbol: string; position: Portfoli
           </AppText>
         ) : valid ? (
           <AppText variant="footnote" tone="secondary" numeric>
-            {quantityText(q)} × {unitCost(c, currency)} = {amount(q * c, currency)} toplam maliyet
+            {quantityText(q)} × {unitCost(c, currency)} = {amount(q * c, currency)} {tx('toplam maliyet', 'total cost')}
           </AppText>
         ) : null}
       </View>
       {error ? <Notice {...describeError(error)} /> : null}
       <PrimaryButton
-        label={position ? 'Güncelle' : 'Portföye ekle'}
+        label={position ? tx('Güncelle', 'Update') : tx('Portföye ekle', 'Add to portfolio')}
         busy={put.isPending}
         disabled={!valid || remover.isPending}
         onPress={() => valid && put.put(symbol, q, c, close)}
@@ -82,10 +83,10 @@ function PositionForm({ symbol, position }: { symbol: string; position: Portfoli
           disabled={busy}
           onPress={() => (confirming ? remover.remove(symbol, close) : setConfirming(true))}
           accessibilityRole="button"
-          accessibilityLabel={confirming ? 'Silmeyi onayla' : 'Pozisyonu sil'}
+          accessibilityLabel={confirming ? tx('Silmeyi onayla', 'Confirm delete') : tx('Pozisyonu sil', 'Delete position')}
           style={({ pressed }) => [styles.remove, (pressed || busy) && { opacity: 0.6 }]}>
           <AppText variant="callout" color={t.downText} style={{ fontWeight: '600' }}>
-            {remover.isPending ? 'Siliniyor…' : confirming ? 'Silmek için tekrar dokunun' : 'Pozisyonu sil'}
+            {remover.isPending ? tx('Siliniyor…', 'Deleting…') : confirming ? tx('Silmek için tekrar dokunun', 'Tap again to delete') : tx('Pozisyonu sil', 'Delete position')}
           </AppText>
         </Pressable>
       ) : null}
@@ -100,7 +101,7 @@ function AssetRow({ symbol, name, held, onPress }: { symbol: string; name: strin
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${code}, ${displayName(name, code)}${held ? ', portföyünüzde, düzenle' : ', portföye ekle'}`}
+      accessibilityLabel={`${code}, ${displayName(name, code)}${held ? tx(', portföyünüzde, düzenle', ', in your portfolio, edit') : tx(', portföye ekle', ', add to portfolio')}`}
       style={({ pressed }) => [styles.asset, { borderBottomColor: t.border, opacity: pressed ? 0.6 : 1 }]}>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -115,7 +116,7 @@ function AssetRow({ symbol, name, held, onPress }: { symbol: string; name: strin
       </View>
       {held ? (
         <AppText variant="caption" tone="muted">
-          Portföyde
+          {tx('Portföyde', 'In portfolio')}
         </AppText>
       ) : (
         <Icon name="plus" size={18} strokeWidth={2.4} color={t.textSecondary} />
@@ -140,9 +141,9 @@ function AssetPicker({ held, onPick }: { held: ReadonlySet<string>; onPick: (sym
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Sembol veya şirket ara"
+            placeholder={tx('Sembol veya şirket ara', 'Search symbol or company')}
             placeholderTextColor={t.textMuted}
-            accessibilityLabel="Sembol veya şirket adı ara"
+            accessibilityLabel={tx('Sembol veya şirket adı ara', 'Search by symbol or company name')}
             autoCorrect={false}
             autoCapitalize="none"
             style={[styles.input, { color: t.text }]}
@@ -157,21 +158,24 @@ function AssetPicker({ held, onPick }: { held: ReadonlySet<string>; onPick: (sym
           ) : search.error ? (
             <QueryNotice query={search} />
           ) : search.data ? (
-            <CenterState title="Sonuç yok" message="BIST kodu, TEFAS fon kodu veya şirket adı deneyin." />
+            <CenterState
+              title={tx('Sonuç yok', 'No results')}
+              message={tx('BIST kodu, TEFAS fon kodu veya şirket adı deneyin.', 'Try a BIST code, a TEFAS fund code or a company name.')}
+            />
           ) : (
             <SearchSkeleton />
           )
         ) : followed.length ? (
           <>
             <AppText variant="caption" tone="muted" style={{ paddingTop: space.sm }}>
-              Takip listenizden
+              {tx('Takip listenizden', 'From your watchlist')}
             </AppText>
             {followed.map((i) => (
               <AssetRow key={i.symbol} symbol={i.symbol} name={i.name} held={false} onPress={() => onPick(i.symbol)} />
             ))}
           </>
         ) : (
-          <CenterState message="Eklemek istediğiniz varlığı arayın." />
+          <CenterState message={tx('Eklemek istediğiniz varlığı arayın.', 'Search for the asset you want to add.')} />
         )}
       </ScrollView>
     </>
@@ -192,16 +196,16 @@ export default function PositionScreen() {
     <FormScreen>
       <View style={styles.header}>
         <AppText variant="title" style={{ flex: 1 }} accessibilityRole="header">
-          {position ? 'Pozisyonu düzenle' : 'Varlık ekle'}
+          {position ? tx('Pozisyonu düzenle', 'Edit position') : tx('Varlık ekle', 'Add asset')}
         </AppText>
         {picked ? (
           <Pressable onPress={() => setPicked(undefined)} accessibilityRole="button" style={styles.textButton}>
             <AppText variant="callout" style={{ fontWeight: '600' }}>
-              Değiştir
+              {tx('Değiştir', 'Change')}
             </AppText>
           </Pressable>
         ) : null}
-        <IconButton icon="close" label="Kapat" color={t.text} onPress={close} />
+        <IconButton icon="close" label={tx('Kapat', 'Close')} color={t.text} onPress={close} />
       </View>
       {!portfolio.data ? (
         // Without the current amounts a save could silently replace them.
