@@ -25,6 +25,7 @@ import { radius, space, type } from '@/theme/tokens';
 
 import { DaisyBouquet, DaisyCorner } from './Botanical';
 import { Icon, type IconName } from './Icon';
+import { PressScale } from './PressScale';
 
 type Variant = keyof typeof type;
 type Tone = 'primary' | 'secondary' | 'muted';
@@ -82,7 +83,8 @@ export function Chip({
 }) {
   const t = useTheme();
   return (
-    <Pressable
+    <PressScale
+      to={0.94}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
@@ -94,7 +96,7 @@ export function Chip({
         {label}
         {count !== undefined ? <AppText variant="caption" color={selected ? t.onAccent : t.textMuted}>{`  ${count}`}</AppText> : null}
       </AppText>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -147,7 +149,7 @@ export function Segmented<T extends string>({
             style={[styles.segment, fill && styles.segmentFill, on && { backgroundColor: t.selected }]}>
             <AppText
               variant="caption"
-              color={o.disabled ? t.textMuted : on ? t.text : t.textSecondary}
+              color={o.disabled ? t.textMuted : on ? t.accent : t.textSecondary}
               style={{ fontWeight: '600', fontSize: 13 }}>
               {o.label}
             </AppText>
@@ -162,7 +164,7 @@ export function Segmented<T extends string>({
 export function Card({ children, style, daisy }: { children: ReactNode; style?: ViewStyle; daisy?: boolean }) {
   const t = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }, style]}>
+    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border, borderRadius: t.cardRadius }, style]}>
       {daisy ? <DaisyCorner corner="topRight" size={128} low /> : null}
       {children}
     </View>
@@ -281,24 +283,27 @@ export function PrimaryButton({
 }) {
   const t = useTheme();
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       disabled={busy || disabled}
       accessibilityRole="button"
       accessibilityState={{ busy, disabled: busy || disabled }}
-      style={({ pressed }) => [styles.primary, { backgroundColor: t.accent, opacity: disabled ? 0.4 : pressed || busy ? 0.8 : 1 }]}>
+      style={({ pressed }) => [
+        styles.primary,
+        { backgroundColor: t.accent, boxShadow: `0 4px 14px ${t.shadow}`, opacity: disabled ? 0.4 : pressed || busy ? 0.85 : 1 },
+      ]}>
       {busy ? <ActivityIndicator color={t.onAccent} /> : null}
       <AppText variant="headline" color={t.onAccent}>
         {label}
       </AppText>
-    </Pressable>
+    </PressScale>
   );
 }
 
 export function SecondaryButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -310,7 +315,7 @@ export function SecondaryButton({ label, onPress, disabled }: { label: string; o
       <AppText variant="headline" style={{ textAlign: 'center' }}>
         {label}
       </AppText>
-    </Pressable>
+    </PressScale>
   );
 }
 

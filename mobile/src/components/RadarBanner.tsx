@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useRadar } from '@/api/hooks';
 import { codeOf } from '@/lib/format';
+import { setRadarBannerHeight } from '@/lib/overlay';
 import { directionColors, RADAR_ICON, RADAR_WORD, triggerText } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -51,6 +52,11 @@ export function RadarBanner({ bottom }: { bottom: number }) {
   }, [onRadar, newest]);
 
   const first = fresh[0];
+  const shown = !!first && !onRadar;
+  useEffect(() => {
+    if (!shown) setRadarBannerHeight(0);
+    return () => setRadarBannerHeight(0);
+  }, [shown]);
   if (!first || onRadar) return null;
   const single = fresh.length === 1;
   const [mark, , soft] = directionColors(t, first.direction);
@@ -68,6 +74,8 @@ export function RadarBanner({ bottom }: { bottom: number }) {
   return (
     <View
       accessibilityLiveRegion="polite"
+      // the floating summary button of the home screen moves above the banner (lib/overlay.ts)
+      onLayout={(e) => setRadarBannerHeight(e.nativeEvent.layout.height + space.md)}
       style={[styles.banner, { bottom: bottom + space.md, backgroundColor: t.surfaceAlt, borderColor: t.border, boxShadow: `0 6px 20px ${t.shadow}` }]}>
       <Pressable
         onPress={open}

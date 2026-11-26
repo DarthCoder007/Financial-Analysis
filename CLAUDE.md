@@ -214,7 +214,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 | Tip üretimi | `openapi-typescript` (npx ile sabit 7.13.0) + `openapi-fetch` + `openapi-react-query` | TS 6 peer çakışması nedeniyle devDep değil |
 | Grafikler | `react-native-svg` (kendi bileşenleri) | Mum/çizgi, scrub, iki parmakla yakınlaştırma (`react-native-gesture-handler` 3 hook API'si) |
 | Animasyon/jest | `react-native-reanimated`, `react-native-gesture-handler` | |
-| Tema | `useColorScheme` + kendi token sistemi | Koyu/Açık/Toz Pembe · Papatya/Sistem (ADR 0010) |
+| Tema | `useColorScheme` + kendi token sistemi | Koyu/Açık/Toz Pembe · Papatya/Cyberpunk/Midnight Gold/Nordic Slate/Sistem (ADR 0010, 0021) |
 | i18n | `i18next` + `react-i18next`, `expo-localization` | Varsayılan `tr-TR` |
 | Bildirim | `expo-notifications` | Yalnızca yerel bildirim; push yok (ADR 0006) |
 | Pano | `expo-clipboard` | Yedek kopyalama/yapıştırma (ADR 0008) |
@@ -872,12 +872,22 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 ## 7. Mobil UI/UX Kuralları
 
 - **Tema:** Tüm renkler `src/theme/tokens.ts` içinde; bileşenlerde sabit renk kodu (`#xxxxxx`) **yasak**.
-  Varsayılan koyu (`bg #0F1115`, `surface #171A21`, ince `border`); Açık, Toz Pembe · Papatya (`daisy`) ve Sistem
-  ayarlardan. Vurgu rengi `accent`/`onAccent`, seçili bölme `selected`; `daisy` dışındaki temalarda süs (`botanical`) yoktur.
+  Varsayılan koyu (`bg #0F1115`, `surface #171A21`, ince `border`); Açık, Toz Pembe · Papatya (`daisy`), Cyberpunk
+  (`cyberpunk`, `#090A14` + `#00F5D4`/`#FF2A85`, kart köşesi 6), Midnight Gold (`midnight`, `#0B111E` + `#E5B84B`), Nordic Slate
+  (`nordic`, `#0F172A` + `#38BDF8`) ve Sistem (yalnızca Koyu/Açık) ayarlardan; tema listesi `THEME_NAMES`. Vurgu rengi
+  `accent`/`onAccent` (ana düğmeler, seçili filtre hapı, seçili bölme yazısı, aktif sekme hapı, yükleme çizgisi/çarkı, yenileme,
+  yüzen düğmeler), yumuşak hali `accentSoft`; ikinci vurgu `accentAlt` yalnızca küçük işaretlerde (asla fiyat yönü değil).
+  Kart köşesi `cardRadius`. Yeni temada metin tokenları zeminlerde ≥ 4,5:1 olmalı. `daisy` dışındaki temalarda süs (`botanical`) yoktur.
   Süsler yalnızca `Botanical.tsx` ile, içeriğin arkasında ve dokunmaya kapalı çizilir. Yükseliş/düşüş renkleri
   `up`/`down` tokenları; palet `greenRed` (varsayılan, yumuşak) veya `blueOrange` (erişilebilirlik). Aşırı alım/satım
   etiketi renkle değil biçimle ayrılır (çerçeve + uyarı ikonu; amber, turuncuyla karışır). Yön her zaman
-  işaret (+/−) veya kelimeyle de belirtilir. Sekme çubuğu ve üst butonlar zemine karışır (beyaz yüzey yok).
+  işaret (+/−) veya kelimeyle de belirtilir. Üst butonlar zemine karışır (beyaz yüzey yok).
+- **Alt menü:** `FloatingTabBar` (Takip, Radar, Haberler): yüzey renginde, hafif gölgeli yuvarlak hap; aktif sekmenin arkasında
+  `accentSoft` + `accent` kenarlı kayan hap (yay animasyonu). Çubuk kendi yüksekliğini kaplar (ekranlar üstünde biter, içerik altına
+  kaymaz); yükseklik `floatingTabBarHeight`. Sekme geçişi `shift` animasyonu.
+- **Hareket:** düğme/filtre/sekme/çekmece satırlarında `PressScale` (basınca %92–98'e yaylı küçülme); çekmece satırları sırayla
+  kayarak girer; tema değişince eski zemin rengi 360 ms'de söner (`ThemeFade`). "Hareketi azalt" açıksa hiçbiri oynamaz
+  (`useReducedMotion`).
 - **Sade görünüm (progressive disclosure):** Liste satırı = kod + kısa ad, 30 günlük sparkline, fiyat, günlük %, teknik
   durum etiketi. Detayda önce büyük fiyat, temiz grafik ve tek paragraf özet; senaryolar,
   skorlar, teknik görünüm (destek/direnç, RSI/MACD), riskler ve haberler katlanır bölümlerde. Haber kartında başlık,
@@ -897,7 +907,8 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **Radar:** kartta yön (ikon + kelime), `RSI Dönüşü + KAP` etiketi, iki cümle, varsa KAP etki cümlesi ve `Son 72s: N ilgili haber` etiketi (N ≥ 2); "Yapay zeka özeti" / "Kural özeti" belirtilir.
   Listenin üstünde katlanır "Sinyal Karnesi"; sonuç yokken neyin ne zamana kadar beklendiği yazılır, isabet oranı yeşil/kırmızı değildir.
 - **Uyarı bandı:** takip/portföydeki yeni yüksek öncelikli sinyal sekme çubuğunun üstünde gösterilir (`RadarBanner`); son görülen
-  `alert_at` cihazda saklanır. Uygulama kapalıyken yerel bildirim kullanılır (§5.5).
+  `alert_at` cihazda saklanır. Bant yüksekliğini `lib/overlay.ts`'e yazar: AI Haber Özeti düğmesi bandın üstüne kayar, liste alt
+  boşluğu büyür (ikisi birlikte görünür). Uygulama kapalıyken yerel bildirim kullanılır (§5.5).
 - **Ekranlar:** Takip listesi (sparkline + günlük değişim + teknik durum etiketi), Varlık detayı (zaman aralığı seçici,
   mum/çizgi grafik, indikatör alt panelleri, analiz kartı, haber listesi), Haber akışı (sentiment rozetli kartlar,
   KAP filtresi), Arama, Ayarlar, Giriş/Kayıt Portalı.
@@ -928,7 +939,12 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - **AI Haber Özeti:** ana ekranın sağ altında yüzen hap düğme (takip listesi doluysa, düzenleme/arama dışında); liste altına
   `FLOAT_CLEARANCE` boşluk bırakır. `news-summary` sayfası (`formSheet`, alt sayfa): maddeler + varlık etiketleri (dokununca varlık),
   "Yapay zeka özeti" / "Otomatik şablon metin (neden)", kaynaklar, sabit yasal uyarı.
-- **Piyasa menüsü:** üç sekmenin sol üstünde `MenuButton` (`MarketDrawer.tsx`): Canlı Kur bandı + Hisseler, Fonlar, Kaldıraçlı İşlemler, Döviz.
+- **Piyasa menüsü:** üç sekmenin sol üstünde `MenuButton` (`MarketDrawer.tsx`): Canlı Kur bandı + Hisseler, Fonlar, Kaldıraçlı İşlemler, Döviz;
+  altında vurgulu **Eğitim** kartı.
+- **Eğitim (`app/academy.tsx`, içerik `src/content/academy.ts`):** sabit, elle yazılmış Türkçe finansal okuryazarlık rehberi; LLM
+  çağrısı yok. Beş konu (Hisse Analizi, Fon Seçimi, Döviz & Enflasyon, Kaldıraç, Esvex Göstergeleri) filtre haplarıyla seçilir; her
+  konu kısa açılır-kapanır dersler (terimler + örnek + "Esvex'te") ve tek soruluk "Kendini dene" içerir; en altta sabit "Eğitim
+  amaçlıdır" uyarısı. Metin al/sat demez; Esvex göstergeleri anlatılırken backend kuralıyla (ör. `analysis/status.py`) uyumlu tutulur.
   `discover/[category]` sonsuz listedir; detaydan dönünce liste ve kaydırma korunur. Kaldıraçlı satırda çarpan + "Yüksek risk" rozeti zorunlu.
 - Erişilebilirlik: tüm dokunulabilir öğelerde `accessibilityLabel`, min. 44×44 dokunma alanı, dinamik yazı boyutu.
 - Grafik tasarım kararları (renk, eksen, tooltip) `dataviz` skill'indeki ilkelere göre verilir.
@@ -1068,16 +1084,16 @@ Bir iş "bitti" sayılmadan önce:
 2. Şema değiştiyse `docs/openapi.json` ve `mobile/src/api/schema.d.ts` güncellenmiştir.
 3. Analiz çıktısı üreten her yol disclaimer içerir (test ile doğrulanmış).
 4. Yeni ortam değişkeni varsa `.env.example` güncellenmiştir.
-5. Mobilde değişen ekran Koyu, Açık ve Papatya temalarında kontrol edilmiştir.
+5. Mobilde değişen ekran altı temada (Koyu, Açık, Papatya, Cyberpunk, Midnight Gold, Nordic Slate) kontrol edilmiştir.
 6. Mimari bir karar alındıysa `docs/adr/` altına kısa bir kayıt eklenmiştir.
 
 ---
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0020) altındadır.
+Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0021) altındadır.
 
-- **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Özel GitHub deposu:
+- **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya / Cyberpunk / Midnight Gold / Nordic Slate temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
 - **Durum:** çekirdek yazılım tamam. Son kod commit'i `feat(llm): add daily LLM budget guard, …`: 1199 test, ruff, mypy --strict ve tsc
   temiz; migration başı `0011` (`main`).
@@ -1086,6 +1102,9 @@ Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0020) altın
   yeni APK derlemesi gerekir.
 - **v2 Faz 2 (`v2-gelistirme` dalı, canlıda değil):** `≡` çekmece, Canlı Kur, sayfalı piyasa dizini, döviz çevirici (ADR 0019, §5.13); 1361 test,
   migration yok. Web'de üç temada 320/390 px denendi; fiziksel telefonda denenmedi. `/assets/search` değişmedi (şirket başına tek kod, 62 fon).
+- **v2 Faz 4 (`v2-gelistirme` dalı, canlıda değil):** Eğitim (finansal okuryazarlık) ekranı, yüzen hap alt menü, `PressScale`/çekmece/
+  tema geçiş animasyonları, Cyberpunk / Midnight Gold / Nordic Slate temaları, Radar bandı ile AI Haber Özeti düğmesinin üst üste
+  binmemesi (ADR 0021); 1415 test (backend değişmedi), expo-doctor 20/20. Web'de altı temada 320/390 px denendi; fiziksel telefonda denenmedi.
 - **v2 Faz 3 (`v2-gelistirme` dalı, canlıda değil):** hacim grafiği + fon büyüklüğü kartı, 18 genel RSS ve ajans etiketi dedup'ı,
   `/news/breaking` + Acil Gelişme bandı, `/news/watchlist-daily-summary` + yüzen AI Haber Özeti (ADR 0020, §5.8.1); 1415 test, migration
   yok. Canlı yerel denemede Haiku özeti 4–7 sn, guard'dan geçti. Web'de üç temada 320/390 px denendi; fiziksel telefonda denenmedi.

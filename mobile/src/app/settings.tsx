@@ -12,7 +12,7 @@ import { Screen } from '@/components/Screen';
 import { AppText, Dot, IconButton } from '@/components/ui';
 import { supported as notificationsSupported } from '@/lib/notifications';
 import { useSettings, useTheme } from '@/theme/settings';
-import { buildTheme, type PaletteName, radius, space, type ThemePreference } from '@/theme/tokens';
+import { buildTheme, type PaletteName, radius, space, type ThemeName, type ThemePreference } from '@/theme/tokens';
 
 function Option({
   label,
@@ -20,12 +20,15 @@ function Option({
   selected,
   onPress,
   swatch,
+  preview,
 }: {
   label: string;
   hint?: string;
   selected: boolean;
   onPress: () => void;
   swatch?: [string, string];
+  /** Small picture of a theme: its background with its two accents. */
+  preview?: ThemeName;
 }) {
   const t = useTheme();
   return (
@@ -35,6 +38,7 @@ function Option({
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
       style={[styles.option, { borderBottomColor: t.border }]}>
+      {preview ? <ThemeSwatch name={preview} /> : null}
       {swatch ? (
         <View style={{ flexDirection: 'row', gap: 4 }}>
           <Dot color={swatch[0]} size={12} />
@@ -51,6 +55,19 @@ function Option({
       </View>
       {selected ? <Icon name="check" size={18} strokeWidth={2.6} color={t.accent} /> : null}
     </Pressable>
+  );
+}
+
+function ThemeSwatch({ name }: { name: ThemeName }) {
+  const p = buildTheme(name, 'greenRed');
+  return (
+    <View aria-hidden style={[styles.swatch, { backgroundColor: p.bg, borderColor: p.border }]}>
+      <View style={[styles.swatchBar, { backgroundColor: p.accent }]} />
+      <View style={{ flexDirection: 'row', gap: 3 }}>
+        <Dot color={p.accentAlt} size={6} />
+        <Dot color={p.up} size={6} />
+      </View>
+    </View>
   );
 }
 
@@ -173,7 +190,10 @@ const THEMES: { value: ThemePreference; label: string; hint?: string }[] = [
   { value: 'dark', label: 'Koyu', hint: 'Varsayılan' },
   { value: 'light', label: 'Açık' },
   { value: 'daisy', label: 'Toz Pembe · Papatya', hint: 'Pastel pembe, papatya süslemeli' },
-  { value: 'system', label: 'Sistem', hint: 'Cihaz ayarını izler' },
+  { value: 'cyberpunk', label: 'Cyberpunk', hint: 'Neon camgöbeği ve magenta, keskin köşeler' },
+  { value: 'midnight', label: 'Midnight Gold', hint: 'Lacivert zemin, şampanya altını vurgular' },
+  { value: 'nordic', label: 'Nordic Slate', hint: 'Antrasit zemin, buz mavisi vurgular' },
+  { value: 'system', label: 'Sistem', hint: 'Cihaz ayarını izler (Koyu / Açık)' },
 ];
 
 const PALETTES: { value: PaletteName; label: string; hint: string }[] = [
@@ -200,7 +220,14 @@ export default function SettingsScreen() {
             GÖRÜNÜM
           </AppText>
           {THEMES.map((o) => (
-            <Option key={o.value} label={o.label} hint={o.hint} selected={settings.theme === o.value} onPress={() => settings.setTheme(o.value)} />
+            <Option
+              key={o.value}
+              label={o.label}
+              hint={o.hint}
+              preview={o.value === 'system' ? undefined : o.value}
+              selected={settings.theme === o.value}
+              onPress={() => settings.setTheme(o.value)}
+            />
           ))}
         </View>
         <View style={[styles.group, { backgroundColor: t.surface, borderColor: t.border }]}>
@@ -238,6 +265,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.xl, paddingRight: space.xs, height: 56 },
   group: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingTop: space.md },
   groupNote: { paddingVertical: space.md },
+  swatch: { width: 34, height: 26, borderRadius: 7, borderWidth: 1, padding: 4, justifyContent: 'space-between' },
+  swatchBar: { height: 5, width: 18, borderRadius: 3 },
   groupTitle: { letterSpacing: 0.6, marginBottom: space.xs },
   option: {
     minHeight: 56,

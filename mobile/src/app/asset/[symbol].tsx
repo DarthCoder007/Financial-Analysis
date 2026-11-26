@@ -377,7 +377,7 @@ function NoIntraday() {
 function PanelState({ state }: { state: string }) {
   const t = useTheme();
   return state === 'loading' ? (
-    <ActivityIndicator color={t.textSecondary} />
+    <ActivityIndicator color={t.accent} />
   ) : (
     <AppText variant="footnote" color={t.downText}>
       {state}

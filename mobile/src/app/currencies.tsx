@@ -105,7 +105,7 @@ export default function CurrenciesScreen() {
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxxl, gap: space.lg }}
-          refreshControl={<RefreshControl refreshing={rates.isRefetching} onRefresh={() => void rates.refetch()} tintColor={t.textSecondary} />}>
+          refreshControl={<RefreshControl refreshing={rates.isRefetching} onRefresh={() => void rates.refetch()} tintColor={t.accent} colors={[t.accent]} />}>
           <DisclaimerLine text={data?.disclaimer} />
           {rates.error ? <QueryNotice query={rates} /> : null}
           {rates.isPending ? <DirectorySkeleton /> : null}

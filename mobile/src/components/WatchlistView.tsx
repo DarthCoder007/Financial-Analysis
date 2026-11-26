@@ -15,6 +15,7 @@ import { SearchSkeleton, WatchlistSkeleton } from '@/components/Skeleton';
 import { AppText, CenterState, Chip, IconButton, Notice, Pill, QueryNotice, StatusPill } from '@/components/ui';
 import { codeOf, displayName, money, pct } from '@/lib/format';
 import { watchlistNotice } from '@/lib/freshness';
+import { useRadarBannerHeight } from '@/lib/overlay';
 import { directionColors, signDirection, STATUS_WORD } from '@/lib/labels';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
@@ -188,6 +189,7 @@ export const FLOAT_CLEARANCE = 96;
 
 export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
   const t = useTheme();
+  const banner = useRadarBannerHeight();
   const [filter, setFilter] = useState<MarketFilter>('ALL');
   const [welcome, setWelcome] = useState(false); // keep offering samples after the first one is added
   const watchlist = useWatchlist();
@@ -278,9 +280,9 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
           keyExtractor={(i) => i.symbol}
           ListHeaderComponent={items.length && !editing ? <DigestCard /> : undefined}
           // room for the floating summary button of the home screen
-          contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: items.length ? FLOAT_CLEARANCE : space.xxxl, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: items.length ? FLOAT_CLEARANCE + banner : space.xxxl, flexGrow: 1 }}
           refreshControl={
-            <RefreshControl refreshing={watchlist.isRefetching} onRefresh={() => void watchlist.refetch()} tintColor={t.textSecondary} />
+            <RefreshControl refreshing={watchlist.isRefetching} onRefresh={() => void watchlist.refetch()} tintColor={t.accent} colors={[t.accent]} />
           }
           renderItem={({ item }) => <WatchRow entry={item} editing={editing} onRemove={() => remover.remove(item.symbol)} />}
           ListEmptyComponent={

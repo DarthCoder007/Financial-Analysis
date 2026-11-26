@@ -12,6 +12,7 @@ import { loadServer, useServer } from '@/api/server';
 import { loadSession, useSession } from '@/api/session';
 import { Optional } from '@/components/CrashGuard';
 import { NotificationsHost } from '@/components/NotificationsHost';
+import { ThemeFade } from '@/components/ThemeFade';
 import { SettingsProvider, useSettings, useTheme } from '@/theme/settings';
 
 // Must run before the first render, so it cannot wait for an effect.
@@ -63,6 +64,7 @@ function ThemedStack() {
           <Stack.Screen name="asset/[symbol]" />
           <Stack.Screen name="discover/[category]" />
           <Stack.Screen name="currencies" />
+          <Stack.Screen name="academy" />
           <Stack.Screen name="position" options={{ presentation: 'modal' }} />
           <Stack.Screen name="holding" options={{ presentation: 'modal' }} />
           <Stack.Screen name="price-alert" options={{ presentation: 'modal' }} />
@@ -77,6 +79,7 @@ function ThemedStack() {
         </Stack.Protected>
         <Stack.Screen name="server" options={{ presentation: 'modal' }} />
       </Stack>
+      <ThemeFade />
       {session.entered ? (
         <Optional>
           <NotificationsHost />

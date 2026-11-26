@@ -151,7 +151,7 @@ function Directory({ category }: { category: Category }) {
           <RefreshControl
             refreshing={list.isRefetching && !list.isFetchingNextPage && !scanning}
             onRefresh={() => void list.refetch()}
-            tintColor={t.textSecondary}
+            tintColor={t.accent} colors={[t.accent]}
           />
         }
         ListHeaderComponent={
@@ -181,7 +181,7 @@ function Directory({ category }: { category: Category }) {
         ListFooterComponent={
           list.isFetchingNextPage ? (
             <View accessible accessibilityRole="progressbar" accessibilityLabel="Devamı yükleniyor" style={{ paddingVertical: space.xl }}>
-              <ActivityIndicator color={t.textSecondary} />
+              <ActivityIndicator color={t.accent} />
             </View>
           ) : items.length && !list.hasNextPage ? (
             <AppText variant="caption" tone="muted" style={{ marginTop: space.lg }}>

@@ -150,7 +150,7 @@ export default function NewsScreen() {
         onEndReached={() => {
           if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();
         }}
-        refreshControl={<RefreshControl refreshing={feed.isRefetching && !feed.isFetchingNextPage} onRefresh={() => void feed.refetch()} tintColor={t.textSecondary} />}
+        refreshControl={<RefreshControl refreshing={feed.isRefetching && !feed.isFetchingNextPage} onRefresh={() => void feed.refetch()} tintColor={t.accent} colors={[t.accent]} />}
         ListHeaderComponent={feed.error ? <QueryNotice query={feed} /> : undefined}
         ListEmptyComponent={
           feed.isPending ? (
@@ -161,7 +161,7 @@ export default function NewsScreen() {
         }
         ListFooterComponent={
           feed.isFetchingNextPage ? (
-            <ActivityIndicator style={{ marginVertical: space.lg }} color={t.textSecondary} />
+            <ActivityIndicator style={{ marginVertical: space.lg }} color={t.accent} />
           ) : items.length ? (
             <AppText variant="caption" tone="muted" style={{ marginTop: space.sm }}>
               Her kayıt bir kez skorlanır; “Etkisi düşük” kayıtlar analiz skoruna girmez.

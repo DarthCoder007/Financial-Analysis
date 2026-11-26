@@ -1,39 +1,30 @@
 import { Tabs } from 'expo-router';
-import { Platform, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FloatingTabBar, floatingTabBarHeight } from '@/components/FloatingTabBar';
 import { Icon } from '@/components/Icon';
 import { RadarBanner } from '@/components/RadarBanner';
+import { useReducedMotion } from '@/lib/motion';
 import { useTheme } from '@/theme/settings';
-
-// Explicit height, so that the banner knows where the bar starts. Web has no safe-area inset.
-const BAR_HEIGHT = Platform.OS === 'web' ? 66 : 56;
 
 export default function TabLayout() {
   const t = useTheme();
-  const barHeight = BAR_HEIGHT + useSafeAreaInsets().bottom;
+  const reduced = useReducedMotion();
+  const barHeight = floatingTabBarHeight(useSafeAreaInsets().bottom);
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
       <Tabs
+        tabBar={(props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: t.bg },
-          tabBarStyle: {
-            backgroundColor: t.bg,
-            borderTopColor: t.border,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            elevation: 0,
-            shadowOpacity: 0,
-            height: barHeight,
-            ...(Platform.OS === 'web' ? { paddingTop: 4, paddingBottom: 8 } : null),
-          },
-          tabBarActiveTintColor: t.accent,
-          tabBarInactiveTintColor: t.textMuted,
-          tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+          // a short sideways shift between sections; none with "reduce motion"
+          animation: reduced ? 'none' : 'shift',
         }}>
         <Tabs.Screen
           name="index"
-          options={{ title: 'Takip & Portföy', tabBarIcon: ({ color }) => <Icon name="chart" color={String(color)} /> }}
+          options={{ title: 'Takip', tabBarIcon: ({ color }) => <Icon name="chart" color={String(color)} /> }}
         />
         <Tabs.Screen
           name="radar"

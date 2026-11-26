@@ -51,7 +51,7 @@ export default function RadarScreen() {
         contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxxl, gap: space.md, flexGrow: 1 }}
         renderItem={({ item }) => <RadarCard signal={item} />}
         refreshControl={
-          <RefreshControl refreshing={radar.isRefetching && !radar.isPlaceholderData} onRefresh={() => void radar.refetch()} tintColor={t.textSecondary} />
+          <RefreshControl refreshing={radar.isRefetching && !radar.isPlaceholderData} onRefresh={() => void radar.refetch()} tintColor={t.accent} colors={[t.accent]} />
         }
         ListHeaderComponent={
           <View style={{ gap: space.md }}>

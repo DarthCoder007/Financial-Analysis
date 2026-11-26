@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { buildTheme, type PaletteName, type Theme, type ThemePreference } from './tokens';
+import { buildTheme, type PaletteName, THEME_NAMES, type Theme, type ThemePreference } from './tokens';
 
 const STORAGE_KEY = 'finance.settings.v1';
 
@@ -37,7 +37,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         const parsed: unknown = JSON.parse(raw);
         if (!isSettings(parsed)) return;
         setSettings({
-          theme: ['system', 'dark', 'light', 'daisy'].includes(String(parsed.theme))
+          theme: ['system', ...THEME_NAMES].includes(String(parsed.theme))
             ? (parsed.theme as ThemePreference)
             : DEFAULTS.theme,
           palette: parsed.palette === 'blueOrange' ? 'blueOrange' : 'greenRed',

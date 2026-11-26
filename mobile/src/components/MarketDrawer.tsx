@@ -10,6 +10,7 @@ import { radius, space } from '@/theme/tokens';
 
 import { Icon, type IconName } from './Icon';
 import { LiveRatesBand } from './LiveRates';
+import { PressScale } from './PressScale';
 import { DisclaimerLine } from './Screen';
 import { AppText, IconButton } from './ui';
 
@@ -84,6 +85,11 @@ function MarketDrawer({ reduced, onClosed }: { reduced: boolean; onClosed: () =>
   };
 
   const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
+  /** Rows slide in one after another while the panel opens. */
+  const stagger = (i: number) => ({
+    opacity: progress.interpolate({ inputRange: [0, Math.min(0.9, 0.35 + i * 0.1), 1], outputRange: [0, 0, 1] }),
+    transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-16 - i * 6, 0] }) }],
+  });
 
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close()}>
@@ -106,26 +112,50 @@ function MarketDrawer({ reduced, onClosed }: { reduced: boolean; onClosed: () =>
           <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: space.xs, paddingBottom: insets.bottom + space.xl, gap: space.lg }}>
             <LiveRatesBand rates={rates} onPress={() => close(() => router.push('/currencies'))} />
             <View>
-              {ENTRIES.map((e) => (
-                <Pressable
-                  key={e.title}
-                  onPress={() => close(e.open)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${e.title}. ${e.hint}`}
-                  style={({ pressed }) => [styles.entry, { borderBottomColor: t.border }, pressed && { opacity: 0.6 }]}>
-                  <View style={[styles.entryIcon, { backgroundColor: t.surfaceAlt }]}>
-                    <Icon name={e.icon} size={20} color={t.text} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <AppText variant="headline">{e.title}</AppText>
-                    <AppText variant="caption" tone="muted">
-                      {e.hint}
-                    </AppText>
-                  </View>
-                  <Icon name="chevronRight" size={18} color={t.textMuted} />
-                </Pressable>
+              {ENTRIES.map((e, i) => (
+                <Animated.View key={e.title} style={stagger(i)}>
+                  <PressScale
+                    to={0.98}
+                    onPress={() => close(e.open)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${e.title}. ${e.hint}`}
+                    style={({ pressed }) => [styles.entry, { borderBottomColor: t.border }, pressed && { opacity: 0.6 }]}>
+                    <View style={[styles.entryIcon, { backgroundColor: t.surfaceAlt }]}>
+                      <Icon name={e.icon} size={20} color={t.text} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <AppText variant="headline">{e.title}</AppText>
+                      <AppText variant="caption" tone="muted">
+                        {e.hint}
+                      </AppText>
+                    </View>
+                    <Icon name="chevronRight" size={18} color={t.textMuted} />
+                  </PressScale>
+                </Animated.View>
               ))}
             </View>
+            <Animated.View style={stagger(ENTRIES.length)}>
+              <PressScale
+                to={0.97}
+                onPress={() => close(() => router.push('/academy'))}
+                accessibilityRole="button"
+                accessibilityLabel="Eğitim. Finansal okuryazarlık rehberi: hisse, fon, döviz, kaldıraç ve Esvex göstergeleri"
+                style={({ pressed }) => [
+                  styles.academy,
+                  { backgroundColor: t.accentSoft, borderColor: t.accent, borderRadius: t.cardRadius, opacity: pressed ? 0.75 : 1 },
+                ]}>
+                <View style={[styles.entryIcon, { backgroundColor: t.accent }]}>
+                  <Icon name="book" size={20} color={t.onAccent} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <AppText variant="headline">Eğitim</AppText>
+                  <AppText variant="caption" tone="secondary">
+                    Finansal okuryazarlık rehberi
+                  </AppText>
+                </View>
+                <Icon name="chevronRight" size={18} color={t.accent} />
+              </PressScale>
+            </Animated.View>
             <DisclaimerLine text={rates.data?.disclaimer} />
           </ScrollView>
         </Animated.View>
@@ -140,5 +170,6 @@ const styles = StyleSheet.create({
   panel: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRightWidth: StyleSheet.hairlineWidth },
   header: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.lg, paddingRight: space.sm, minHeight: 56 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 68, borderBottomWidth: StyleSheet.hairlineWidth },
+  academy: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 68, paddingHorizontal: space.md, borderWidth: 1 },
   entryIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

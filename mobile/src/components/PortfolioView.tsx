@@ -244,7 +244,7 @@ export function PortfolioView() {
       keyExtractor={(p) => p.symbol}
       contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxxl, flexGrow: 1 }}
       refreshControl={
-        <RefreshControl refreshing={portfolio.isRefetching} onRefresh={() => void portfolio.refetch()} tintColor={t.textSecondary} />
+        <RefreshControl refreshing={portfolio.isRefetching} onRefresh={() => void portfolio.refetch()} tintColor={t.accent} colors={[t.accent]} />
       }
       renderItem={({ item }) => <PositionRow position={item} />}
       ListHeaderComponent={

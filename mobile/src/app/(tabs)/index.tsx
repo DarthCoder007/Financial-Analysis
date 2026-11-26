@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { usePortfolio, useWatchlist } from '@/api/hooks';
 import { ClaimNotice } from '@/components/ClaimNotice';
@@ -8,8 +8,11 @@ import { MenuButton } from '@/components/MarketDrawer';
 import { PortfolioView } from '@/components/PortfolioView';
 import { LargeHeader, Screen } from '@/components/Screen';
 import { Icon } from '@/components/Icon';
+import { PressScale } from '@/components/PressScale';
 import { AppText, IconButton, Segmented } from '@/components/ui';
 import { WatchlistView } from '@/components/WatchlistView';
+import { useReducedMotion } from '@/lib/motion';
+import { useRadarBannerHeight } from '@/lib/overlay';
 import { useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
@@ -18,21 +21,33 @@ type Section = 'watchlist' | 'portfolio';
 /** Floating button for the AI news summary of the watchlist; the list leaves room below its last row. */
 function SummaryButton() {
   const t = useTheme();
+  const reduced = useReducedMotion();
+  const banner = useRadarBannerHeight();
+  const [lift] = useState(() => new Animated.Value(0));
+  // The radar banner floats over the bottom of this screen: the button stacks above it instead of under it.
+  useEffect(() => {
+    const toValue = banner > 0 ? -(banner + space.xs) : 0;
+    if (reduced) lift.setValue(toValue);
+    else Animated.spring(lift, { toValue, useNativeDriver: Platform.OS !== 'web', speed: 16, bounciness: 6 }).start();
+  }, [banner, reduced, lift]);
   return (
-    <Pressable
-      onPress={() => router.push('/news-summary')}
-      accessibilityRole="button"
-      accessibilityLabel="AI haber özeti: takip listenizdeki varlıkların son 24 saatteki haberleri"
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.fab,
-        { backgroundColor: t.accent, boxShadow: `0 6px 18px ${t.shadow}`, opacity: pressed ? 0.75 : 1 },
-      ]}>
-      <Icon name="sparkle" size={18} color={t.onAccent} />
-      <AppText variant="callout" color={t.onAccent} style={{ fontWeight: '700' }} numberOfLines={1}>
-        AI Haber Özeti
-      </AppText>
-    </Pressable>
+    <Animated.View style={[styles.fabSpot, { transform: [{ translateY: lift }] }]}>
+      <PressScale
+        to={0.94}
+        onPress={() => router.push('/news-summary')}
+        accessibilityRole="button"
+        accessibilityLabel="AI haber özeti: takip listenizdeki varlıkların son 24 saatteki haberleri"
+        hitSlop={6}
+        style={({ pressed }) => [
+          styles.fab,
+          { backgroundColor: t.accent, boxShadow: `0 6px 18px ${t.shadow}`, opacity: pressed ? 0.85 : 1 },
+        ]}>
+        <Icon name="sparkle" size={18} color={t.onAccent} />
+        <AppText variant="callout" color={t.onAccent} style={{ fontWeight: '700' }} numberOfLines={1}>
+          AI Haber Özeti
+        </AppText>
+      </PressScale>
+    </Animated.View>
   );
 }
 const SECTIONS: { value: Section; label: string }[] = [
@@ -95,10 +110,8 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   textButton: { height: 44, paddingHorizontal: space.md, justifyContent: 'center' },
+  fabSpot: { position: 'absolute', right: space.lg, bottom: space.lg },
   fab: {
-    position: 'absolute',
-    right: space.lg,
-    bottom: space.lg,
     height: 48,
     flexDirection: 'row',
     alignItems: 'center',
