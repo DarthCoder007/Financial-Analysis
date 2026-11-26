@@ -67,6 +67,7 @@ function ThemedStack() {
           <Stack.Screen name="holding" options={{ presentation: 'modal' }} />
           <Stack.Screen name="price-alert" options={{ presentation: 'modal' }} />
           <Stack.Screen name="digest" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="news-summary" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true, sheetCornerRadius: 20 }} />
           <Stack.Screen name="restore" options={{ presentation: 'modal' }} />
           <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
           <Stack.Screen name="account" options={{ presentation: 'modal' }} />

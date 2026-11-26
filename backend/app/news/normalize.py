@@ -9,7 +9,19 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 _TRACKING_PARAMS = re.compile(
-    r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid|ref|ref_src|cmpid|ncid|yptr|guccounter|.*_source)$",
+    r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid|ref|ref_src|cmpid|ncid|yptr|guccounter|.*_source"
+    r"|\.?tsrc|taid|soc_src|soc_trk)$",
+    re.IGNORECASE,
+)
+# Wire labels around the same headline: "Exclusive-…", "SON DAKİKA | …", "… - Reuters".
+_TITLE_PREFIX = re.compile(
+    r"^\s*(exclusive|update\s*\d*|breaking|wrapup\s*\d*|analysis"
+    r"|son dakika( haberi)?|flas haber|flas)\s*[-:|]\s*",
+    re.IGNORECASE,
+)
+_TITLE_SUFFIX = re.compile(
+    r"\s+[-|]\s+(reuters|bloomberg( ht)?|anadolu ajansi|aa|cnbc|marketwatch|investing\.com( tr)?"
+    r"|dunya|ekonomim|foreks|haberturk|seeking alpha|(the )?motley fool|zacks|barron's)\s*$",
     re.IGNORECASE,
 )
 _WS = re.compile(r"\s+")
@@ -59,8 +71,16 @@ def tokens(text: str) -> list[str]:
     return fold(text).split()
 
 
+def dedup_title(title: str) -> str:
+    """The headline without wire labels, so that copies from two outlets compare equal."""
+    plain = unicodedata.normalize("NFKD", tr_lower(title).replace("ı", "i"))
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    plain = _TITLE_SUFFIX.sub("", _TITLE_PREFIX.sub("", plain))
+    return fold(plain) or fold(title)
+
+
 def title_hash(title: str) -> str:
-    return sha256(fold(title))
+    return sha256(dedup_title(title))
 
 
 class _TextExtractor(HTMLParser):

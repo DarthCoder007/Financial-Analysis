@@ -25,7 +25,8 @@ MAX_HEADLINES = 2  # per category, newest first
 # General economy feeds of established outlets (app/news/sources.py).
 TRUSTED_SOURCES = frozenset(
     {"bloomberght", "dunya", "aa_ekonomi", "ekonomim", "haberturk_ekonomi", "investing_tr"}
-    | {"cnbc_markets", "marketwatch"}
+    | {"investing_tr_economy", "investing_tr_indicators"}
+    | {"cnbc_markets", "cnbc_economy", "marketwatch", "investing_us_economy", "fed_monetary"}
 )
 
 _FOREIGN = re.compile(

@@ -2,6 +2,7 @@
 
 import asyncio
 import calendar
+import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -20,6 +21,8 @@ from app.providers.http import request_with_retry
 log = structlog.get_logger(__name__)
 
 MAX_ITEMS_PER_FEED = 60
+MAX_TICKER_TAGS = 3  # an item naming more companies is a roundup
+_TICKER_TAG = re.compile(r"^[A-Za-z]{1,5}(?:[.-][A-Za-z])?$")
 
 
 def _entry_time(entry: Any) -> datetime | None:
@@ -27,6 +30,13 @@ def _entry_time(entry: Any) -> datetime | None:
     if not parsed:
         return None
     return datetime.fromtimestamp(calendar.timegm(parsed), tz=UTC)  # feedparser gives UTC
+
+
+def ticker_tags(tags: Any) -> tuple[str, ...]:
+    """Tickers a feed lists as an item's categories ("nvda", "brk.b"); none for a roundup."""
+    found = [str(t.get("term") or "").strip() for t in tags or []]
+    codes = list(dict.fromkeys(c.upper().replace("-", ".") for c in found if _TICKER_TAG.match(c)))
+    return tuple(codes) if 0 < len(codes) <= MAX_TICKER_TAGS else ()
 
 
 def parse_feed(
@@ -57,6 +67,8 @@ def parse_feed(
         )
         if symbol:
             item.add_symbol(symbol, "source")
+        if source.ticker_tags:
+            item.tickers = ticker_tags(tags)
         items.append(item)
     return items
 

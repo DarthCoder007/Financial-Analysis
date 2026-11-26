@@ -322,6 +322,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news/breaking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weighty news and disclosures of the owner's assets (last 24 hours) */
+        get: operations["breaking_news_api_v1_news_breaking_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/watchlist-daily-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Short summary of the last 24 hours' news about the watchlist */
+        get: operations["watchlist_daily_summary_api_v1_news_watchlist_daily_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{symbol}/analysis": {
         parameters: {
             query?: never;
@@ -1099,6 +1133,72 @@ export interface components {
              * @default 2
              */
             std: number;
+        };
+        /**
+         * BreakingItem
+         * @description A weighty development about a followed or held asset. Describes what was published.
+         */
+        BreakingItem: {
+            /**
+             * Id
+             * @description Stable per item and asset: `{news_id}-{symbol}`.
+             */
+            id: string;
+            /** News Id */
+            news_id: string;
+            /** Symbol */
+            symbol: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "news" | "kap_disclosure";
+            /**
+             * Reason
+             * @description critical_kap: high-importance disclosure scored as financially material. strong_news: news about this company alone with |sentiment| >= 0.5.
+             * @enum {string}
+             */
+            reason: "critical_kap" | "strong_news";
+            /** Title */
+            title: string;
+            /**
+             * Summary
+             * @description Impact sentence of the disclosure or the reason of its sentiment.
+             */
+            summary: string | null;
+            /** Url */
+            url: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "bullish" | "neutral" | "bearish";
+            /** In Watchlist */
+            in_watchlist: boolean;
+            /** In Portfolio */
+            in_portfolio: boolean;
+        };
+        /** BreakingNews */
+        BreakingNews: {
+            /**
+             * Items
+             * @description Newest first; at most two per asset.
+             */
+            items: components["schemas"]["BreakingItem"][];
+            /**
+             * Window Hours
+             * @example 24
+             */
+            window_hours: number;
+            /** Disclaimer */
+            disclaimer: string;
         };
         /**
          * ChartStructureInfo
@@ -3237,6 +3337,45 @@ export interface components {
             setup: components["schemas"]["RadarSetup"];
             stats: components["schemas"]["AuditStats"];
         };
+        /** SummaryBullet */
+        SummaryBullet: {
+            /**
+             * Text
+             * @description One short Turkish sentence.
+             */
+            text: string;
+            /**
+             * Symbols
+             * @description Assets the sentence is about.
+             */
+            symbols: string[];
+        };
+        /** SummarySource */
+        SummarySource: {
+            /**
+             * Id
+             * @description NewsItem.id
+             */
+            id: string;
+            /** Symbol */
+            symbol: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "news" | "kap_disclosure";
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+        };
         /** TechnicalComponents */
         TechnicalComponents: {
             /** Trend */
@@ -3577,6 +3716,61 @@ export interface components {
              * Format: date-time
              */
             generated_at: string;
+        };
+        /**
+         * WatchlistDailySummary
+         * @description What was published in the last 24 hours about the assets on the watchlist.
+         */
+        WatchlistDailySummary: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "empty" | "no_watchlist";
+            /** Bullets */
+            bullets: components["schemas"]["SummaryBullet"][];
+            /**
+             * Message
+             * @description Shown instead of bullets when there are none.
+             */
+            message: string | null;
+            /**
+             * Note
+             * @description E.g. that funds publish no news.
+             */
+            note: string | null;
+            /**
+             * Symbols
+             * @description Assets with news in the window, most news first.
+             */
+            symbols: string[];
+            /**
+             * Sources
+             * @description Items the summary used.
+             */
+            sources: components["schemas"]["SummarySource"][];
+            /**
+             * Ai Generated
+             * @description False: fixed wording, the LLM was not used.
+             */
+            ai_generated: boolean;
+            /**
+             * Fallback Reason
+             * @description Why the fixed wording was used; null otherwise.
+             */
+            fallback_reason: ("no_api_key" | "llm_disabled" | "llm_error" | "guard_rejected" | "budget_exhausted") | null;
+            /**
+             * Window Hours
+             * @example 24
+             */
+            window_hours: number;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Disclaimer */
+            disclaimer: string;
         };
         /** WatchlistEntry */
         WatchlistEntry: {
@@ -4678,6 +4872,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsPage"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    breaking_news_api_v1_news_breaking_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakingNews"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    watchlist_daily_summary_api_v1_news_watchlist_daily_summary_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistDailySummary"];
                 };
             };
             /** @description UNAUTHORIZED (invalid bearer token) */

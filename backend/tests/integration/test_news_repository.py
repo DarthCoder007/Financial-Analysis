@@ -212,3 +212,44 @@ def test_alembic_migration_matches_models(tmp_path: Path) -> None:
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
     engine.dispose()
     assert diff == []
+
+
+async def test_wire_labels_and_feed_params_do_not_split_a_story(repo: NewsRepository) -> None:
+    """Live copies (2026-11-26): Investing.com prefixes Reuters' "Exclusive-", outlets append
+    their name, Yahoo adds `.tsrc=rss`."""
+    await repo.save([item("Fed holds rates steady", "https://a.test/1", source="investing_us")])
+    stats = await repo.save(
+        [
+            item("Exclusive-Fed holds rates steady", "https://b.test/2", source="cnbc_economy"),
+            item("Fed holds rates steady - Reuters", "https://c.test/3", source="marketwatch"),
+            item("Apple immune to sell-off", "https://fool.test/a/?.tsrc=rss", source="yahoo"),
+            item("Apple Immune To Sell-Off", "https://fool.test/a", source="nasdaq"),
+        ]
+    )
+    assert stats.new == 1  # only the Apple story is new
+    rows, _ = await repo.query(NewsQuery())
+    assert len(rows) == 2
+
+
+async def test_different_stories_with_a_label_stay_apart(repo: NewsRepository) -> None:
+    stats = await repo.save(
+        [
+            item("SON DAKİKA | TCMB faizi sabit tuttu", "https://a.test/1"),
+            item("TCMB faizi indirdi", "https://b.test/2"),
+        ]
+    )
+    assert stats.new == 2
+
+
+async def test_recent_items_leave_out_old_and_other_items(repo: NewsRepository) -> None:
+    thyao = {"BIST:THYAO": "name"}
+    await repo.save(
+        [
+            item("Yeni", "https://a.test/1", symbols=thyao),
+            item("Eski", "https://a.test/2", at=T0 - timedelta(days=2), symbols=thyao),
+            item("Başka", "https://a.test/3", symbols={"BIST:GARAN": "name"}),
+        ]
+    )
+    found = await repo.recent_items(["BIST:THYAO"], since=T0 - timedelta(hours=24))
+    assert [(s, r.title) for s, r in found] == [("BIST:THYAO", "Yeni")]
+    assert await repo.recent_items([], since=T0) == []

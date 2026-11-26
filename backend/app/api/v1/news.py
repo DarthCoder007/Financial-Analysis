@@ -2,10 +2,22 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import NewsServiceDep, SymbolDep
+from app.api.deps import (
+    BreakingServiceDep,
+    NewsServiceDep,
+    OwnerKey,
+    SymbolDep,
+    WatchlistSummaryServiceDep,
+)
 from app.api.v1.responses import DATA_ERRORS
 from app.schemas.common import Instant
-from app.schemas.news import NewsKindFilter, NewsMarket, NewsPage
+from app.schemas.news import (
+    BreakingNews,
+    NewsKindFilter,
+    NewsMarket,
+    NewsPage,
+    WatchlistDailySummary,
+)
 
 router = APIRouter(tags=["news"])
 
@@ -48,3 +60,25 @@ async def news_feed(
 ) -> NewsPage:
     kinds = tuple(k.value for k in kind or ())
     return await service.feed(market=market, kinds=kinds, limit=limit, cursor=cursor, since=since)
+
+
+@router.get(
+    "/news/breaking",
+    response_model=BreakingNews,
+    summary="Weighty news and disclosures of the owner's assets (last 24 hours)",
+    responses=DATA_ERRORS,
+)
+async def breaking_news(owner: OwnerKey, service: BreakingServiceDep) -> BreakingNews:
+    return await service.page(owner)
+
+
+@router.get(
+    "/news/watchlist-daily-summary",
+    response_model=WatchlistDailySummary,
+    summary="Short summary of the last 24 hours' news about the watchlist",
+    responses=DATA_ERRORS,
+)
+async def watchlist_daily_summary(
+    owner: OwnerKey, service: WatchlistSummaryServiceDep
+) -> WatchlistDailySummary:
+    return await service.summary(owner)

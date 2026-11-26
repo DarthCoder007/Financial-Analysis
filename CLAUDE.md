@@ -297,6 +297,8 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | GET | `/assets/{symbol}/news?limit=20&cursor=&since=` | Varlığa ait haber + KAP | `NewsPage` |
 | GET | `/assets/{symbol}/analysis?horizon=short` | Birleşik AI analizi | `AnalysisReport` |
 | GET | `/news/feed?market=BIST&kind=news&limit=30&cursor=&since=` | Genel piyasa haber akışı | `NewsPage` |
+| GET | `/news/breaking` (hesap veya `X-Device-Id`) | Takip/portföy varlıklarında son 24 saatin acil gelişmeleri (en çok 5) | `BreakingNews` |
+| GET | `/news/watchlist-daily-summary` (hesap veya `X-Device-Id`) | Takip listesinin son 24 saatlik AI haber özeti | `WatchlistDailySummary` |
 | GET | `/watchlist` | Takip listesi (+özet fiyat/sinyal) | `Watchlist` |
 | POST | `/watchlist` | `{ "symbol": "BIST:THYAO" }` ekle | `Watchlist` |
 | DELETE | `/watchlist/{symbol}` | Çıkar | `Watchlist` |
@@ -617,19 +619,24 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 
 ### 5.1 Haber pipeline'ı (uygulandı)
 
-- **Kaynaklar** (`news/sources.py`): TR — Bloomberg HT, Dünya, Investing TR, AA Ekonomi, Ekonomim, Habertürk Ekonomi;
-  US — CNBC Markets, MarketWatch; sembol bazlı — Yahoo Finance ve Nasdaq RSS (`{ticker}`); KAP JSON API; anahtar varsa EODHD
+- **Kaynaklar** (`news/sources.py`, 18 genel RSS, 2026-11-26 canlı doğrulandı): TR — Bloomberg HT, Dünya, Investing TR (haber,
+  ekonomi, göstergeler), AA Ekonomi, Ekonomim, Habertürk Ekonomi, Foreks; US — CNBC (Markets, Economy, Earnings, Technology),
+  MarketWatch, Investing.com (haber, ekonomi), Seeking Alpha Market Currents (kategori etiketi ≤ 3 ticker → `tickers`, yalnızca
+  bilinen ABD sembolleri etiketlenir), Fed para politikası duyuruları. Bilerek alınmayanlar ve nedenleri modülün docstring'inde
+  (Reuters'ın açık akışı yok, Bigpara 403, FT/WSJ ücretli, SA makaleleri görüş); sembol bazlı — Yahoo Finance ve Nasdaq RSS (`{ticker}`); KAP JSON API; anahtar varsa EODHD
   şirket haberi (ABD; sembol başına `EODHD_NEWS_MINUTES`, 6'dan çok şirketi anan derlemeler atlanır).
   KAP (resmi olmayan, 2026-11 doğrulandı): `POST /tr/api/disclosure/members/byCriteria`
   (`fromDate`, `toDate`, `mkkMemberOidList`), şirket dizini `GET /tr/api/company/items/IGS/A`. KAP saati
   `Europe/Istanbul` → UTC'ye çevrilir. Tüm dış isteklerde genel User-Agent; kişisel veri gönderilmez.
-- **Zamanlama** (`news/scheduler.py`): KAP dizini 24 saatte bir; genel akış (8 RSS + dün/bugünün tüm KAP bildirimleri)
+- **Zamanlama** (`news/scheduler.py`): KAP dizini 24 saatte bir; genel akış (18 RSS + dün/bugünün tüm KAP bildirimleri)
   `NEWS_POLL_MINUTES`'te bir; takip edilen semboller `NEWS_SYMBOL_REFRESH_MINUTES`'te bir; `NEWS_RETENTION_DAYS`
   sonrası silinir. `/assets/{symbol}/news` ilk sayfada, TTL dolduysa sembolü okuma sırasında yeniler
   (`NEWS_ON_DEMAND_TIMEOUT_SECONDS`; aşılırsa eldeki veri döner) ve sembolü takibe alır (en fazla 200).
   BIST → KAP (OID ile, son `NEWS_SYMBOL_LOOKBACK_DAYS` gün); US → sembol RSS'leri; TEFAS → şimdilik boş liste.
 - **Dedup** (`news/repository.py`): (1) aynı kanonik URL (izleme parametreleri atılmış) → aynı kayıt; (2) aynı katlanmış
   başlık 36 saat içinde → aynı kayıt, **yalnızca `kind = "news"`** (KAP'ta tekrarlayan duyurular aynı başlığı taşır).
+  Başlık anahtarı `normalize.dedup_title`: ajans etiketleri ("Exclusive-", "SON DAKİKA:", "Flaş") ve kaynak sonekleri
+  (" - Reuters", " - Anadolu Ajansı" …) atılır; URL'den `utm_*`, `.tsrc`, `taid`, `soc_src/soc_trk` atılır.
   Birleşmede sembol etiketleri birleşir, yüksek `importance` korunur. Bir kaynağın hatası diğerlerini durdurmaz;
   hata `fetch_state` tablosuna (ve `/health`'e) yazılır.
 - **KAP importance**: FR (finansal rapor) → high; ODA (özel durum) → anahtar kelimeli konu ise high, değilse medium;
@@ -750,6 +757,22 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   Aynı varlık kümesine tek çağrı; LLM'e cihaz kimliği, adet, maliyet **gitmez**.
 - `/alerts` içindeki `digest` 8 saat bildirilir; `/digest` 7 gün okunur.
 
+### 5.8.1 Acil gelişme ve takip listesi haber özeti (uygulandı, `news/breaking.py`, `news/daily_summary.py`, ADR 0020)
+
+- **Acil gelişme** (`/news/breaking`): takip + portföy varlıkları, son 24 saat, LLM'le puanlanmış ve `material = true` kayıtlar.
+  `critical_kap` = KAP, `importance = high`, en çok 2 şirketi anar; `strong_news` = haber, tek şirket, |skor| ≥ 0,5, güven ≥ 0,6.
+  Varlık başına en çok 2, toplam 5. Puanlanmamış kayıt gösterilmez (LLM kapalıysa bant boş kalır). Yeni LLM çağrısı yoktur.
+- **Haber özeti** (`/news/watchlist-daily-summary`): yalnızca takip listesi (portföy değil), son 24 saat. `pick_items`: kimlik ve
+  (sembol, `dedup_title`) ile tekilleştirir, 3'ten çok şirketi anan haberi atlar, ağırlık KAP-high > KAP > materyal > diğer, varlık
+  başına en çok 4, toplam 12 kayıt. Haiku (`watchlist_summary.v1`) en çok 4 madde yazar, her madde `ids` ile kaynak gösterir.
+  Guard (`problems`): girdide olmayan sayı, öngörü/yasaklı ifade, bağlantı/ünlem/soru, kaynak kimliği metinde, varlık kodu yok,
+  tekrar, bir varlığa 2'den çok madde → şablon metin (`fallback_reason`: no_api_key, llm_disabled, llm_error, guard_rejected,
+  budget_exhausted). Önbellek (varlıklar, kayıt kimlikleri) anahtarlı, `WATCHLIST_SUMMARY_CACHE_TTL_SECONDS` (varsayılan 20 dk;
+  şablon 5 dk); TR günü başına en çok `WATCHLIST_SUMMARY_LLM_MAX_PER_DAY` çağrı + genel bütçe guard'ı. Haber yoksa `status = empty`
+  ve sabit mesaj; TEFAS fonu varsa `note` (fonların haber akışı yok). LLM'e cihaz kimliği, adet, maliyet **gitmez**.
+- **Hacim:** `/assets/{symbol}/prices` çubuklarında `v` (BIST yfinance, ABD Twelve Data/yfinance). Fiyatı oynayan çubukta 0 hacim
+  (Yahoo, BIST seansının ilk saati) ve NaN/negatif `null` döner (`price_service.wire_volume`); fonlarda hep `null`.
+
 ### 5.9 Yedekleme (uygulandı, `app/backup.py`, ADR 0008)
 
 - JSON `finance-app-backup` v1: takip sembolleri + pozisyonlar + işlem günlüğü (alarmlar hariç). Geri yükleme birleştirir, hiçbir şey silmez;
@@ -833,7 +856,7 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   başlıklar) TR veya EN biçiminde bulunmalı — 0–10 arası küçük tamsayılar serbest; (3) adı geçen uyumsuzluk (işaretiyle),
   sıkışma ve tepki yükselişi/boğa tuzağı girdide olmalı (analiz ve radar). İhlalde 1 düzeltme denemesi,
   sonra şablon metin.
-- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v5.md`, `radar.v3.md`, `digest.v1.md`, `kap.v2.md`, `macro.v2.md`); dosya adı
+- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v5.md`, `radar.v3.md`, `digest.v1.md`, `kap.v2.md`, `macro.v2.md`, `watchlist_summary.v1.md`); dosya adı
   = `prompt_version` ve her sonuçla birlikte saklanır. Prompt değişirse yeni dosya/versiyon açılır.
 - Prompt caching: sistem prompt'u donmuş bir blok olarak `cache_control: ephemeral` ile gönderilir (≥ 512 token —
   Haiku/Sonnet 5.5 minimumu); tüm dinamik veri user mesajındadır (sistem prompt'una tarih/ID konmaz). Canlıda
@@ -896,6 +919,15 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
     olursa eski veri saatiyle gösterilir. Son fiyat 5 günden eskiyse "Veriler gecikmeli olabilir".
   - Boş takip listesi: tek dokunuşla `BIST:THYAO`, `TEFAS:AFT`, `NASDAQ:AAPL`.
   - Takip listesi, portföy, radar ve haber ekranında iki satır disclaimer görünür (dokununca tamamı).
+- **Hacim grafiği:** fiyat grafiğinin hemen altında (`VolumeChart`, 64 px), aynı çubuk dilimleri, yakınlaştırma ve tarama;
+  yükselen/düşen çubuk `up`/`down` tokenı, kısa etiket (`450K`, `1,2M`, `3,4Mr` — "B" bin sanılmasın diye milyar `Mr`). Dokunma
+  çubuğu sabitler (tekrar dokunma bırakır) ve üstünde değer balonu gösterir. Fonda hacim yok: yerine `FundSizeCard` (fon büyüklüğü +
+  yatırımcı sayısı).
+- **Acil gelişme bandı:** Takip Listesi'nin üstünde (`BreakingBanner`), `warnSoft` zemin + uyarı ikonu, başlık 2 satır; dokunma varlığı
+  açar, çarpı o kaydı cihazda kalıcı gizler (`finance.breaking.dismissed.v1`).
+- **AI Haber Özeti:** ana ekranın sağ altında yüzen hap düğme (takip listesi doluysa, düzenleme/arama dışında); liste altına
+  `FLOAT_CLEARANCE` boşluk bırakır. `news-summary` sayfası (`formSheet`, alt sayfa): maddeler + varlık etiketleri (dokununca varlık),
+  "Yapay zeka özeti" / "Otomatik şablon metin (neden)", kaynaklar, sabit yasal uyarı.
 - **Piyasa menüsü:** üç sekmenin sol üstünde `MenuButton` (`MarketDrawer.tsx`): Canlı Kur bandı + Hisseler, Fonlar, Kaldıraçlı İşlemler, Döviz.
   `discover/[category]` sonsuz listedir; detaydan dönünce liste ve kaydırma korunur. Kaldıraçlı satırda çarpan + "Yüksek risk" rozeti zorunlu.
 - Erişilebilirlik: tüm dokunulabilir öğelerde `accessibilityLabel`, min. 44×44 dokunma alanı, dinamik yazı boyutu.
@@ -1016,6 +1048,9 @@ PORTFOLIO_MAX_ITEMS=100
 PRICE_ALERTS_MAX_ITEMS=50
 DIGEST_ENABLED=true               # hafta içi 09:30 sabah bülteni
 DIGEST_LLM_ENABLED=true
+WATCHLIST_SUMMARY_LLM_ENABLED=true   # takip listesi AI haber özeti
+WATCHLIST_SUMMARY_CACHE_TTL_SECONDS=1200
+WATCHLIST_SUMMARY_LLM_MAX_PER_DAY=150
 RADAR_ENABLED=true
 RADAR_SCAN_MINUTES=15
 RADAR_LLM_ENABLED=true
@@ -1040,7 +1075,7 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0019) altındadır.
+Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0020) altındadır.
 
 - **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
@@ -1051,6 +1086,10 @@ Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0019) altın
   yeni APK derlemesi gerekir.
 - **v2 Faz 2 (`v2-gelistirme` dalı, canlıda değil):** `≡` çekmece, Canlı Kur, sayfalı piyasa dizini, döviz çevirici (ADR 0019, §5.13); 1361 test,
   migration yok. Web'de üç temada 320/390 px denendi; fiziksel telefonda denenmedi. `/assets/search` değişmedi (şirket başına tek kod, 62 fon).
+- **v2 Faz 3 (`v2-gelistirme` dalı, canlıda değil):** hacim grafiği + fon büyüklüğü kartı, 18 genel RSS ve ajans etiketi dedup'ı,
+  `/news/breaking` + Acil Gelişme bandı, `/news/watchlist-daily-summary` + yüzen AI Haber Özeti (ADR 0020, §5.8.1); 1415 test, migration
+  yok. Canlı yerel denemede Haiku özeti 4–7 sn, guard'dan geçti. Web'de üç temada 320/390 px denendi; fiziksel telefonda denenmedi.
+  Daha çok genel akış = günde tahminen ~35 ek sentiment çağrısı.
 - **Veri & analiz:** Twelve Data (ABD anlık), yfinance (BIST/yedek), İş Yatırım (F/K, PD/DD), TCMB kuru + tek bakiye, TEFAS künye ve
   Dolar/BIST 100 kıyası, KAP gövde analizi (Haiku). `composite.v5.1`: rejim, göreceli güç, hacim onayı, ATR geçersiz kılma eşiği
   (backtest'te v2'den iyi değildir, bağlamdır — ADR 0011); haber skoru olay başına bir gözlem sayar (ADR 0015, ölçülmedi).

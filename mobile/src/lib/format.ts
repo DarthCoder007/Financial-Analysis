@@ -51,6 +51,30 @@ export function compactAmount(value: number, currency: string): string {
   return currency === 'USD' ? `$${s}` : `${s} ${currency === 'TRY' ? '₺' : currency}`;
 }
 
+const VOLUME = [
+  [1e9, 'Mr', 'milyar'],
+  [1e6, 'M', 'milyon'],
+  [1e3, 'K', 'bin'],
+] as const;
+
+/**
+ * Traded volume on an axis or tooltip: "450K", "1,2M", "3,4Mr" ("B" would read as "bin" in
+ * Turkish). One decimal below 100 of a unit; the unit is chosen after rounding.
+ */
+export function shortVolume(value: number | null | undefined, words = false): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+  const v = Math.abs(value);
+  for (const [size, short, long] of VOLUME) {
+    const scaled = v / size;
+    const decimals = scaled < 99.95 ? 1 : 0;
+    if (Number(scaled.toFixed(decimals)) >= 1) {
+      const n = nf(scaled, decimals).replace(/,0$/, '');
+      return words ? `${n} ${long}` : `${n}${short}`;
+    }
+  }
+  return nf(v, 0);
+}
+
 /** Average cost per unit: the decimals that were typed, at least two. */
 export function unitCost(value: number, currency: string): string {
   return amount(value, currency, Math.max(2, decimalsOf(value)));

@@ -9,6 +9,8 @@ Rules, in order:
    (mostly upper case), where every word would look like a ticker.
 3. Explicit US ticker markers: $AAPL, (AAPL), (NASDAQ: AAPL), NYSE:KO -> match "ticker", only for
    tickers whose exchange is known (US alias table or tracked symbols).
+4. Tickers a feed names as an item's categories (Seeking Alpha; at most three) -> match "ticker",
+   with the same known-exchange rule.
 """
 
 import re
@@ -129,6 +131,9 @@ class SymbolTagger:
                     symbol = self._us_by_ticker.get(code)
                     if symbol:
                         item.add_symbol(symbol, "ticker")
+        for code in item.tickers:  # named by the feed itself (Seeking Alpha)
+            if symbol := self._us_by_ticker.get(code):
+                item.add_symbol(symbol, "ticker")
         return item
 
     def _tag_roots(self, item: RawNewsItem, text: str) -> None:

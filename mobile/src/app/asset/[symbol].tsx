@@ -24,7 +24,7 @@ import { AnalysisProgress } from '@/components/AnalysisProgress';
 import { BenchmarkCard } from '@/components/BenchmarkCard';
 import { ScoreBar, ShareBar } from '@/components/charts';
 import { FundamentalsPanel } from '@/components/FundamentalsPanel';
-import { FundProfilePanel } from '@/components/FundProfilePanel';
+import { FundProfilePanel, FundSizeCard } from '@/components/FundProfilePanel';
 import { Crossfade } from '@/components/Crossfade';
 import { Icon } from '@/components/Icon';
 import { MacdPanel, RsiPanel } from '@/components/IndicatorPanels';
@@ -35,6 +35,7 @@ import { Disclaimer, Screen } from '@/components/Screen';
 import { ChartSkeleton, PriceSkeleton } from '@/components/Skeleton';
 import { AppText, Card, Collapsible, Dot, FeedTag, IconButton, Notice, Pill, PrimaryButton, QueryNotice, Segmented } from '@/components/ui';
 import { useChartView } from '@/components/useChartView';
+import { VolumeChart } from '@/components/VolumeChart';
 import {
   amount,
   calendarDay,
@@ -503,6 +504,7 @@ export default function AssetScreen() {
     : (before?.c ?? (shownInterval === '1wk' ? yearly.data?.bars[0]?.c : undefined) ?? first?.c ?? null);
   const rangeChange = base && headline !== undefined ? headline / base - 1 : null;
   const rangeLabel = RANGES.find((r) => r.value === shownRange)?.label ?? '';
+  const hasVolume = view.bars.some((b) => b.v !== null && b.v > 0);
   const barTime = (t: string) =>
     shownRange === '1d' ? sessionTime(t)
     : shownInterval === '1h' ? sessionDayTime(t)
@@ -676,6 +678,14 @@ export default function AssetScreen() {
               </View>
             )}
           </Crossfade>
+          {isFund ? null : hasVolume ? (
+            <VolumeChart
+              bars={view.bars}
+              control={view.control}
+              label={(i) => (view.bars[i] ? barTime(view.bars[i].t) : '')}
+              accessibilityLabel={`${code} işlem hacmi grafiği, ${rangeLabel}`}
+            />
+          ) : null}
           <View>
             <View style={styles.axis}>
               <AppText variant="caption" tone="muted" numeric>
@@ -706,6 +716,7 @@ export default function AssetScreen() {
             fill
             busy={series.isFetching && (series.isPlaceholderData || !shown)}
           />
+          {isFund ? <FundSizeCard symbol={symbol} /> : null}
           <View>
             <Collapsible
               title="RSI"

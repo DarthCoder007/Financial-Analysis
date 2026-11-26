@@ -202,6 +202,13 @@ class Settings(BaseSettings):
         default=20, ge=0, le=200, description="LLM texts per run (one per distinct asset list)."
     )
 
+    # ── Watchlist news summary (floating button on the home screen) ─
+    watchlist_summary_llm_enabled: bool = True
+    watchlist_summary_cache_ttl_seconds: int = Field(default=1200, ge=60, le=7200)
+    watchlist_summary_llm_max_per_day: int = Field(
+        default=150, ge=0, le=5000, description="Haiku texts per day for all lists together."
+    )
+
     # ── Macro agenda (context of analysis reports) ───────
     macro_enabled: bool = True
     macro_llm_enabled: bool = True

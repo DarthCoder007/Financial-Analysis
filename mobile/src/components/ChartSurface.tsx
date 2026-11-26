@@ -8,6 +8,7 @@ import {
   usePanGesture,
   usePinchGesture,
   useSimultaneousGestures,
+  useTapGesture,
 } from 'react-native-gesture-handler';
 
 import { slotScale } from '@/lib/chartGeometry';
@@ -23,8 +24,9 @@ export type ChartControl = {
 };
 
 /**
- * Touch layer of a chart panel. Horizontal drag or press-and-hold scrubs, two fingers zoom/pan,
- * a mouse scrubs on hover. Vertical drags are left to the page, so it scrolls over the chart.
+ * Touch layer of a chart panel. Horizontal drag or press-and-hold scrubs, a tap pins the bar
+ * under the finger (a second tap on it lets go), two fingers zoom/pan, a mouse scrubs on hover.
+ * Vertical drags are left to the page, so it scrolls over the chart.
  */
 export function ChartSurface({
   count,
@@ -41,7 +43,7 @@ export function ChartSurface({
 }) {
   const [width, setWidth] = useState(0);
   const pinchX = useRef(0);
-  const { onScrub, onInteract, onPinchStart, onPinch } = control;
+  const { scrub, onScrub, onInteract, onPinchStart, onPinch } = control;
 
   const scrubTo = (x: number) => {
     if (count > 0) onScrub(slotScale(count, width).index(x));
@@ -72,6 +74,15 @@ export function ChartSurface({
     onUpdate: (e) => scrubTo(e.x),
     onDeactivate: end,
   });
+  const tap = useTapGesture({
+    disableReanimated: true,
+    maxDistance: 8,
+    onActivate: (e) => {
+      if (count === 0) return;
+      const index = slotScale(count, width).index(e.x);
+      onScrub(index === scrub ? null : index);
+    },
+  });
   const pinch = usePinchGesture({
     disableReanimated: true,
     onActivate: (e) => {
@@ -92,7 +103,7 @@ export function ChartSurface({
       if (e.pointerType === PointerType.MOUSE) onScrub(null);
     },
   });
-  const gesture = useSimultaneousGestures(pinch, hover, useCompetingGestures(drag, hold));
+  const gesture = useSimultaneousGestures(pinch, hover, useCompetingGestures(drag, hold, tap));
 
   return (
     <GestureDetector gesture={gesture}>

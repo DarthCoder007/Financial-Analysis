@@ -7,6 +7,7 @@ import { describeError } from '@/api/errors';
 import { useAddToWatchlist, useAssetSearch, usePrices, useRemoveFromWatchlist, useWatchlist } from '@/api/hooks';
 import { Sparkline } from '@/components/charts';
 import { DaisyBouquet } from './Botanical';
+import { BreakingBanner } from '@/components/BreakingBanner';
 import { DigestCard } from '@/components/DigestCard';
 import { Icon } from '@/components/Icon';
 import { DisclaimerLine } from '@/components/Screen';
@@ -182,6 +183,9 @@ function Samples({ samples, adding, onAdd }: { samples: readonly Sample[]; addin
 
 type Props = { query: string; setQuery: (q: string) => void; editing: boolean; setEditing: (on: boolean) => void };
 
+/** Bottom padding of the list so that its last row scrolls clear of the floating summary button. */
+export const FLOAT_CLEARANCE = 96;
+
 export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
   const t = useTheme();
   const [filter, setFilter] = useState<MarketFilter>('ALL');
@@ -243,6 +247,7 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
         {mutationError ? (
           <Notice {...describeError(mutationError)} />
         ) : null}
+        {!searching && items.length && !editing ? <BreakingBanner /> : null}
         {!searching && items.length ? <DisclaimerLine text={watchlist.data?.disclaimer} /> : null}
         {!searching && watchlist.error ? <QueryNotice query={watchlist} /> : null}
         {!searching && quality ? <Notice {...quality} /> : null}
@@ -272,7 +277,8 @@ export function WatchlistView({ query, setQuery, editing, setEditing }: Props) {
           data={visible}
           keyExtractor={(i) => i.symbol}
           ListHeaderComponent={items.length && !editing ? <DigestCard /> : undefined}
-          contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: space.xxxl, flexGrow: 1 }}
+          // room for the floating summary button of the home screen
+          contentContainerStyle={{ paddingHorizontal: space.xl, paddingBottom: items.length ? FLOAT_CLEARANCE : space.xxxl, flexGrow: 1 }}
           refreshControl={
             <RefreshControl refreshing={watchlist.isRefetching} onRefresh={() => void watchlist.refetch()} tintColor={t.textSecondary} />
           }

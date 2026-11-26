@@ -279,6 +279,28 @@ export function useDigest() {
   );
 }
 
+/** Weighty news and disclosures of the followed and held assets (last 24 hours). */
+export function useBreakingNews() {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/news/breaking',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' } } },
+    { enabled: !!deviceId, staleTime: 2 * 60_000, refetchInterval: 5 * 60_000, refetchOnWindowFocus: true },
+  );
+}
+
+/** Daily news summary of the watchlist; the server caches it, so opening it again is cheap. */
+export function useWatchlistSummary(enabled: boolean) {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/news/watchlist-daily-summary',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' } } },
+    { enabled: enabled && !!deviceId, staleTime: 60_000, refetchOnMount: 'always' },
+  );
+}
+
 /** The current lists as a text that `parseBackup` reads again; always loaded fresh. */
 export function useExportBackup(use: (text: string) => Promise<unknown>) {
   const deviceId = useDeviceId();

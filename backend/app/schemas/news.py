@@ -99,3 +99,71 @@ class NewsPage(StrictModel):
     items: list[NewsItem]
     next_cursor: str | None = Field(description="Opaque keyset cursor for the next page.")
     disclaimer: str = Field(min_length=1)
+
+
+BreakingReason = Literal["critical_kap", "strong_news"]
+
+
+class BreakingItem(StrictModel):
+    """A weighty development about a followed or held asset. Describes what was published."""
+
+    id: str = Field(description="Stable per item and asset: `{news_id}-{symbol}`.")
+    news_id: str
+    symbol: str
+    kind: Literal["news", "kap_disclosure"]
+    reason: BreakingReason = Field(
+        description="critical_kap: high-importance disclosure scored as financially material. "
+        "strong_news: news about this company alone with |sentiment| >= 0.5."
+    )
+    title: str
+    summary: str | None = Field(
+        description="Impact sentence of the disclosure or the reason of its sentiment."
+    )
+    url: str
+    source_name: str
+    published_at: datetime
+    direction: SentimentLabel
+    in_watchlist: bool
+    in_portfolio: bool
+
+
+class BreakingNews(StrictModel):
+    items: list[BreakingItem] = Field(
+        max_length=5, description="Newest first; at most two per asset."
+    )
+    window_hours: int = Field(examples=[24])
+    disclaimer: str = Field(min_length=1)
+
+
+class SummaryBullet(StrictModel):
+    text: str = Field(description="One short Turkish sentence.")
+    symbols: list[str] = Field(min_length=1, description="Assets the sentence is about.")
+
+
+class SummarySource(StrictModel):
+    id: str = Field(description="NewsItem.id")
+    symbol: str
+    kind: Literal["news", "kap_disclosure"]
+    title: str
+    url: str
+    source_name: str
+    published_at: datetime
+
+
+class WatchlistDailySummary(StrictModel):
+    """What was published in the last 24 hours about the assets on the watchlist."""
+
+    status: Literal["ready", "empty", "no_watchlist"]
+    bullets: list[SummaryBullet] = Field(max_length=4)
+    message: str | None = Field(description="Shown instead of bullets when there are none.")
+    note: str | None = Field(description="E.g. that funds publish no news.")
+    symbols: list[str] = Field(description="Assets with news in the window, most news first.")
+    sources: list[SummarySource] = Field(max_length=12, description="Items the summary used.")
+    ai_generated: bool = Field(description="False: fixed wording, the LLM was not used.")
+    fallback_reason: (
+        Literal["no_api_key", "llm_disabled", "llm_error", "guard_rejected", "budget_exhausted"]
+        | None
+    ) = Field(description="Why the fixed wording was used; null otherwise.")
+    window_hours: int = Field(examples=[24])
+    generated_at: datetime
+    disclaimer: str = Field(min_length=1)

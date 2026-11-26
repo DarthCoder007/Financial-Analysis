@@ -30,7 +30,8 @@ export type IconName =
   | 'chevronRight'
   | 'layers'
   | 'bolt'
-  | 'exchange';
+  | 'exchange'
+  | 'sparkle';
 
 const PATHS: Record<IconName, string[]> = {
   search: ['M20 20l-3.5-3.5'],
@@ -63,6 +64,7 @@ const PATHS: Record<IconName, string[]> = {
   chevronRight: ['M9 5l7 7-7 7'],
   layers: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
   bolt: ['M13 3L5 14h6l-1 7 8-11h-6z'],
+  sparkle: ['M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z', 'M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z'],
   exchange: ['M4 8h15M15 4l4 4-4 4', 'M20 16H5M9 12l-4 4 4 4'],
   radar: ['M12 12l6.4-6.4', 'M16.2 14.6a5 5 0 1 1-2.6-7.3', 'M12 12v.01'],
 };

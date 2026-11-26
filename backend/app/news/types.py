@@ -30,6 +30,7 @@ class RawNewsItem:
     external_id: str | None = None
     importance: Importance = "low"
     symbols: dict[str, MatchType] = field(default_factory=dict)  # canonical symbol -> how matched
+    tickers: tuple[str, ...] = ()  # tickers the feed itself names (upper case, no exchange)
 
     def add_symbol(self, symbol: str, match: MatchType) -> None:
         # "source" is the strongest evidence; never downgrade it.

@@ -18,6 +18,8 @@ from app.digest.service import DigestService
 from app.directory.service import DirectoryService
 from app.domain.owners import user_owner
 from app.domain.symbols import Symbol, parse_symbol
+from app.news.breaking import BreakingService
+from app.news.daily_summary import WatchlistSummaryService
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
 from app.portfolio.service import PortfolioService
@@ -144,6 +146,16 @@ def get_rates_service(request: Request) -> RatesService:
     return service
 
 
+def get_breaking_service(request: Request) -> BreakingService:
+    service: BreakingService = request.app.state.breaking_service
+    return service
+
+
+def get_watchlist_summary_service(request: Request) -> WatchlistSummaryService:
+    service: WatchlistSummaryService = request.app.state.watchlist_summary_service
+    return service
+
+
 def get_search_service(request: Request) -> AssetSearchService:
     service: AssetSearchService = request.app.state.search_service
     return service
@@ -247,3 +259,7 @@ BackupServiceDep = Annotated[BackupService, Depends(get_backup_service)]
 DirectoryServiceDep = Annotated[DirectoryService, Depends(get_directory_service)]
 RatesServiceDep = Annotated[RatesService, Depends(get_rates_service)]
 SearchServiceDep = Annotated[AssetSearchService, Depends(get_search_service)]
+BreakingServiceDep = Annotated[BreakingService, Depends(get_breaking_service)]
+WatchlistSummaryServiceDep = Annotated[
+    WatchlistSummaryService, Depends(get_watchlist_summary_service)
+]

@@ -278,13 +278,21 @@ def provenance(frame: PriceFrame, bars: pd.DataFrame, fetched_at: datetime) -> D
     )
 
 
+def wire_volume(volume: float, *, moved: bool) -> int | None:
+    """Volume as published. Zero on a bar whose price moved cannot be true (Yahoo reports 0 for
+    the first hour of a BIST session): it is unknown, not zero."""
+    if math.isnan(volume) or volume < 0 or (volume == 0 and moved):
+        return None
+    return int(volume)
+
+
 def _to_bar(row: Any, decimals: int) -> PriceBar:
-    volume = float(row.volume)
+    moved = not (row.open == row.high == row.low == row.close)
     return PriceBar(
         t=row.Index.to_pydatetime(),
         o=round(row.open, decimals),
         h=round(row.high, decimals),
         l=round(row.low, decimals),
         c=round(row.close, decimals),
-        v=None if math.isnan(volume) else int(volume),
+        v=wire_volume(float(row.volume), moved=moved),
     )

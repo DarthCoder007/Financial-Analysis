@@ -40,9 +40,11 @@ from app.llm.budget import BudgetedLLM, LLMBudget
 from app.llm.client import StructuredLLM, build_llm
 from app.macro.repository import MacroRepository
 from app.macro.service import MacroService
+from app.news.breaking import BreakingService
 from app.news.collectors.eodhd import EodhdNewsCollector
 from app.news.collectors.kap import KapCollector
 from app.news.collectors.rss import RssCollector
+from app.news.daily_summary import WatchlistSummaryService
 from app.news.flow import NewsFlowService
 from app.news.kap_detail import KapDetailService
 from app.news.repository import NewsRepository
@@ -419,6 +421,12 @@ def create_app(
         clock=clock,
     )
     app.state.price_alert_service = price_alert_service
+    app.state.breaking_service = BreakingService(
+        watchlist=watchlist_repo, portfolio=portfolio_repo, news=news_repo, clock=clock
+    )
+    app.state.watchlist_summary_service = WatchlistSummaryService(
+        watchlist=watchlist_repo, news=news_repo, llm=llm_client, settings=settings, clock=clock
+    )
     app.state.digest_service = digest_service
     app.state.backup_service = BackupService(
         sessionmaker,

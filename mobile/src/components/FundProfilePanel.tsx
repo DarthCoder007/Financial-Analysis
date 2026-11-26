@@ -129,6 +129,59 @@ export function FundProfilePanel({ symbol }: { symbol: string }) {
   );
 }
 
+/**
+ * Where a stock shows its traded volume: TEFAS publishes no daily trading volume for a fund, so
+ * the fund's size and number of investors stand in its place (same source as the profile).
+ */
+export function FundSizeCard({ symbol }: { symbol: string }) {
+  const t = useTheme();
+  const query = useFundProfile(symbol);
+  const data = query.data;
+  if (errorCode(query.error) === 'SYMBOL_NOT_FOUND') return null;
+  const size = data?.size == null ? 'Veri yok' : compactAmount(data.size, data.currency);
+  const investors = data?.investors == null ? 'Veri yok' : nf(data.investors, 0);
+  return (
+    <View
+      accessible
+      accessibilityLabel={data ? `Fon büyüklüğü ${size}, yatırımcı sayısı ${investors}` : 'Fon büyüklüğü yükleniyor'}
+      style={[styles.sizeCard, { backgroundColor: t.surface, borderColor: t.border }]}>
+      <View style={styles.sizeCell}>
+        <AppText variant="caption" tone="muted">
+          Fon büyüklüğü
+        </AppText>
+        {data ? (
+          <AppText variant="headline" numeric numberOfLines={1}>
+            {size}
+          </AppText>
+        ) : (
+          <Bone width={96} height={18} />
+        )}
+      </View>
+      <View style={[styles.sizeDivider, { backgroundColor: t.border }]} />
+      <View style={styles.sizeCell}>
+        <AppText variant="caption" tone="muted">
+          Yatırımcı sayısı
+        </AppText>
+        {data ? (
+          <AppText variant="headline" numeric numberOfLines={1}>
+            {investors}
+          </AppText>
+        ) : (
+          <Bone width={72} height={18} />
+        )}
+      </View>
+      {query.error && !data ? (
+        <View style={{ flexBasis: '100%' }}>
+          <QueryNotice query={query} />
+        </View>
+      ) : null}
+      <AppText variant="caption" tone="muted" style={{ flexBasis: '100%' }}>
+        Fonlarda borsadaki gibi günlük işlem hacmi yayımlanmaz.{data ? ` TEFAS · ${shortDate(data.fetched_at)}` : ''}
+      </AppText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   legend: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   swatch: { width: 10, height: 10, borderRadius: 3, borderWidth: 1 },
@@ -144,4 +197,15 @@ const styles = StyleSheet.create({
   risk: { flexDirection: 'row', gap: 3 },
   riskStep: { width: 10, height: 10, borderRadius: 3, borderWidth: 1 },
   bone: { flexDirection: 'row', justifyContent: 'space-between' },
+  sizeCard: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    rowGap: space.sm,
+    padding: space.lg,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sizeCell: { flex: 1, minWidth: 0, gap: 2 },
+  sizeDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginHorizontal: space.lg },
 });
