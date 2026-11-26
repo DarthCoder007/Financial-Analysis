@@ -108,6 +108,22 @@ class RelativeStrengthInfo(StrictModel):
     effect: float = Field(description="Change of the technical score.")
 
 
+class SectorStrengthInfo(StrictModel):
+    """Returns of completed sessions against the BIST sector index (ratios). Context only: it does
+    not change the score."""
+
+    benchmark: str = Field(examples=["BIST:XBANK"])
+    benchmark_name: str = Field(examples=["BIST Banka", "BIST Banks"])
+    sector: str = Field(description="Sector as İş Yatırım publishes it.", examples=["Bankacılık"])
+    as_of: datetime
+    return_5d: float
+    return_20d: float
+    benchmark_5d: float
+    benchmark_20d: float
+    alpha_5d: float
+    alpha_20d: float
+
+
 class VolumeInfo(StrictModel):
     as_of: datetime
     last: float
@@ -140,6 +156,11 @@ class ScoringFactors(StrictModel):
     )
     regime_effect: float = Field(description="Change of the technical score in a weak market.")
     relative_strength: RelativeStrengthInfo | None
+    sector_relative_strength: SectorStrengthInfo | None = Field(
+        default=None,
+        description="BIST stocks against their sector index; null without a sector index with "
+        "prices. Not part of the score.",
+    )
     volume: VolumeInfo | None
     valuation: ValuationInfo | None
 
@@ -280,6 +301,7 @@ class AnalysisReport(StrictModel):
             "refusal",
             "guard_rejected",
             "budget_exhausted",
+            "user_quota",
         ]
         | None
     )

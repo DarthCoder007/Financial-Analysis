@@ -65,6 +65,7 @@ def _fundamentals(symbol: Symbol, r: CompanyRatios, source: str, at: datetime) -
         pb=r.pb,
         not_meaningful=[k for k in ratios if k in r.not_meaningful],
         period=r.period,
+        sector=r.sector,
         source=SOURCE_LABEL[source],
         fetched_at=at,
         disclaimer=get_disclaimer(),

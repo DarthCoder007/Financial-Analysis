@@ -5,6 +5,7 @@ from fastapi import APIRouter, Path, Query
 from app.api.deps import (
     OwnerKey,
     PerformanceServiceDep,
+    PortfolioHealthServiceDep,
     PortfolioServiceDep,
     SymbolDep,
     TransactionServiceDep,
@@ -14,6 +15,7 @@ from app.domain.symbols import parse_symbol
 from app.schemas.portfolio import (
     AlertsSeen,
     Portfolio,
+    PortfolioHealth,
     PortfolioPerformance,
     PositionInput,
     TransactionInput,
@@ -40,6 +42,21 @@ async def get_portfolio(owner: OwnerKey, service: PortfolioServiceDep) -> Portfo
     responses=DATA_ERRORS,
 )
 async def get_performance(owner: OwnerKey, service: PerformanceServiceDep) -> PortfolioPerformance:
+    return await service.get(owner)
+
+
+@router.get(
+    "/health",
+    response_model=PortfolioHealth,
+    summary="Spread of the open positions over assets, markets and currencies (no model call)",
+    description=(
+        "Weights, concentration (largest asset, HHI, effective number of positions) and TL / "
+        "foreign currency exposure, computed by code. Funds count by their published allocation. "
+        "Descriptive, not investment advice — see `disclaimer`."
+    ),
+    responses=DATA_ERRORS,
+)
+async def get_health(owner: OwnerKey, service: PortfolioHealthServiceDep) -> PortfolioHealth:
     return await service.get(owner)
 
 

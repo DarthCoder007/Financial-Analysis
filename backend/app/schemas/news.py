@@ -161,7 +161,14 @@ class WatchlistDailySummary(StrictModel):
     sources: list[SummarySource] = Field(max_length=12, description="Items the summary used.")
     ai_generated: bool = Field(description="False: fixed wording, the LLM was not used.")
     fallback_reason: (
-        Literal["no_api_key", "llm_disabled", "llm_error", "guard_rejected", "budget_exhausted"]
+        Literal[
+            "no_api_key",
+            "llm_disabled",
+            "llm_error",
+            "guard_rejected",
+            "budget_exhausted",
+            "user_quota",
+        ]
         | None
     ) = Field(description="Why the fixed wording was used; null otherwise.")
     window_hours: int = Field(examples=[24])

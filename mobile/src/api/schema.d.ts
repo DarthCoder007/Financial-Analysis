@@ -482,6 +482,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolio/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spread of the open positions over assets, markets and currencies (no model call)
+         * @description Weights, concentration (largest asset, HHI, effective number of positions) and TL / foreign currency exposure, computed by code. Funds count by their published allocation. Descriptive, not investment advice — see `disclaimer`.
+         */
+        get: operations["get_health_api_v1_portfolio_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolio/transactions": {
         parameters: {
             query?: never;
@@ -847,7 +867,7 @@ export interface components {
              */
             mode: "llm" | "fallback";
             /** Fallback Reason */
-            fallback_reason: ("no_api_key" | "llm_disabled" | "llm_error" | "refusal" | "guard_rejected" | "budget_exhausted") | null;
+            fallback_reason: ("no_api_key" | "llm_disabled" | "llm_error" | "refusal" | "guard_rejected" | "budget_exhausted" | "user_quota") | null;
             model: components["schemas"]["ModelInfo"];
             provenance: components["schemas"]["DataProvenance"];
             /** Disclaimer */
@@ -1285,6 +1305,53 @@ export interface components {
              */
             text: string;
         };
+        /** Concentration */
+        Concentration: {
+            /** Largest Symbol */
+            largest_symbol: string;
+            /** Largest Name */
+            largest_name: string | null;
+            /** Largest Weight */
+            largest_weight: number;
+            /** Top3 Weight */
+            top3_weight: number;
+            /**
+             * Hhi
+             * @description Sum of squared weights.
+             */
+            hhi: number;
+            /**
+             * Effective Positions
+             * @description 1 / hhi: as many equal positions.
+             */
+            effective_positions: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "low" | "moderate" | "high";
+        };
+        /**
+         * CurrencyExposure
+         * @description Share of the value that is in TL and in foreign currency. US stocks are USD; a fund counts
+         *     by its published allocation (foreign equities and foreign debt are foreign currency).
+         */
+        CurrencyExposure: {
+            /** Try Weight */
+            try_weight: number;
+            /** Foreign Weight */
+            foreign_weight: number;
+            /**
+             * Fund Foreign Weight
+             * @description Part of `foreign_weight` that comes from funds' holdings.
+             */
+            fund_foreign_weight: number;
+            /**
+             * Funds Unknown
+             * @description Funds without a published allocation: counted as TL.
+             */
+            funds_unknown: number;
+        };
         /**
          * DataProvenance
          * @description Source transparency block attached to every data response.
@@ -1661,6 +1728,12 @@ export interface components {
              */
             period: string | null;
             /**
+             * Sector
+             * @description Sector as the source publishes it, in Turkish; null when it has none.
+             * @example Bankacılık
+             */
+            sector?: string | null;
+            /**
              * Source
              * @example İş Yatırım
              */
@@ -1856,6 +1929,42 @@ export interface components {
             news_sources: components["schemas"]["NewsSourceStatus"][];
             /** @description null when the counter cannot be read. */
             llm_budget?: components["schemas"]["LLMBudgetStatus"] | null;
+        };
+        /** HealthShare */
+        HealthShare: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "bist" | "us" | "tefas";
+            /**
+             * Label
+             * @example BIST
+             * @example ABD
+             * @example TEFAS
+             */
+            label: string;
+            /**
+             * Value
+             * @description In TRY.
+             */
+            value: number;
+            /** Weight */
+            weight: number;
+        };
+        /** HealthWarning */
+        HealthWarning: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "single_asset" | "single_market" | "one_currency" | "few_positions";
+            /** Symbol */
+            symbol?: string | null;
+            /** Weight */
+            weight?: number | null;
+            /** Text */
+            text: string;
         };
         /**
          * Horizon
@@ -2677,6 +2786,62 @@ export interface components {
             /** Disclaimer */
             disclaimer: string;
         };
+        /**
+         * PortfolioHealth
+         * @description Spread of the open positions, computed by code from prices; it describes, it does not
+         *     advise (no model call).
+         */
+        PortfolioHealth: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "empty" | "unavailable";
+            /**
+             * Base Currency
+             * @default TRY
+             * @constant
+             */
+            base_currency: "TRY";
+            /**
+             * Total Value
+             * @description Priced positions, in TRY.
+             */
+            total_value: number | null;
+            /** Positions */
+            positions: number;
+            /** Priced */
+            priced: number;
+            /**
+             * Unpriced
+             * @description Positions without a price: left out.
+             */
+            unpriced: number;
+            /** Markets */
+            markets: components["schemas"]["HealthShare"][];
+            currency: components["schemas"]["CurrencyExposure"] | null;
+            concentration: components["schemas"]["Concentration"] | null;
+            /** Warnings */
+            warnings: components["schemas"]["HealthWarning"][];
+            /**
+             * Summary
+             * @description Sentences written by code, in the request language.
+             */
+            summary: string[];
+            /**
+             * Message
+             * @description Why there is nothing to show (`empty`/`unavailable`).
+             */
+            message: string | null;
+            fx: components["schemas"]["FxRate"] | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+            /** Disclaimer */
+            disclaimer: string;
+        };
         /** PortfolioPerformance */
         PortfolioPerformance: {
             /**
@@ -3375,8 +3540,51 @@ export interface components {
              */
             regime_effect: number;
             relative_strength: components["schemas"]["RelativeStrengthInfo"] | null;
+            /** @description BIST stocks against their sector index; null without a sector index with prices. Not part of the score. */
+            sector_relative_strength?: components["schemas"]["SectorStrengthInfo"] | null;
             volume: components["schemas"]["VolumeInfo"] | null;
             valuation: components["schemas"]["ValuationInfo"] | null;
+        };
+        /**
+         * SectorStrengthInfo
+         * @description Returns of completed sessions against the BIST sector index (ratios). Context only: it does
+         *     not change the score.
+         */
+        SectorStrengthInfo: {
+            /**
+             * Benchmark
+             * @example BIST:XBANK
+             */
+            benchmark: string;
+            /**
+             * Benchmark Name
+             * @example BIST Banka
+             * @example BIST Banks
+             */
+            benchmark_name: string;
+            /**
+             * Sector
+             * @description Sector as İş Yatırım publishes it.
+             * @example Bankacılık
+             */
+            sector: string;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Return 5D */
+            return_5d: number;
+            /** Return 20D */
+            return_20d: number;
+            /** Benchmark 5D */
+            benchmark_5d: number;
+            /** Benchmark 20D */
+            benchmark_20d: number;
+            /** Alpha 5D */
+            alpha_5d: number;
+            /** Alpha 20D */
+            alpha_20d: number;
         };
         /** SentimentDriver */
         SentimentDriver: {
@@ -3880,7 +4088,7 @@ export interface components {
              * Fallback Reason
              * @description Why the fixed wording was used; null otherwise.
              */
-            fallback_reason: ("no_api_key" | "llm_disabled" | "llm_error" | "guard_rejected" | "budget_exhausted") | null;
+            fallback_reason: ("no_api_key" | "llm_disabled" | "llm_error" | "guard_rejected" | "budget_exhausted" | "user_quota") | null;
             /**
              * Window Hours
              * @example 24
@@ -5259,7 +5467,10 @@ export interface operations {
             query?: {
                 horizon?: components["schemas"]["Horizon"];
             };
-            header?: never;
+            header?: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id"?: string | null;
+            };
             path: {
                 /** @description Canonical symbol MARKET:CODE (e.g. BIST:THYAO, NASDAQ:AAPL, TEFAS:AFT) */
                 symbol: string;
@@ -5695,6 +5906,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortfolioPerformance"];
+                };
+            };
+            /** @description UNAUTHORIZED (invalid bearer token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SYMBOL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR | INVALID_SYMBOL | MARKET_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED | TOO_MANY_REQUESTS */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description PROVIDER_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_health_api_v1_portfolio_health_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Anonymous per-install id generated by the app: identifies a guest. With a bearer token the account's data is used instead. */
+                "X-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioHealth"];
                 };
             };
             /** @description UNAUTHORIZED (invalid bearer token) */

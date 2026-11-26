@@ -170,6 +170,12 @@ class Settings(BaseSettings):
     llm_daily_max_calls: int = Field(
         default=600, ge=0, description="LLM calls per Turkish calendar day; 0 = no calls."
     )
+    llm_per_user_daily_limit: int = Field(
+        default=12,
+        ge=0,
+        description="New AI reports and summaries per account/device and Turkish calendar day; "
+        "0 = no personal limit.",
+    )
     sentiment_enabled: bool = True
     sentiment_batch_size: int = Field(default=12, ge=1, le=40)
     sentiment_max_items_per_run: int = Field(default=120, ge=1, le=2000)

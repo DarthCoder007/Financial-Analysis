@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from app.api.deps import AnalysisServiceDep, SymbolDep, analysis_rate_limit
+from app.api.deps import AnalysisServiceDep, QuotaOwner, SymbolDep, analysis_rate_limit
 from app.api.v1.responses import DATA_ERRORS
 from app.schemas.analysis import AnalysisReport, Horizon
 
@@ -21,6 +21,9 @@ router = APIRouter(prefix="/assets", tags=["analysis"])
     dependencies=[Depends(analysis_rate_limit)],
 )
 async def get_analysis(
-    symbol: SymbolDep, service: AnalysisServiceDep, horizon: Horizon = Horizon.SHORT
+    symbol: SymbolDep,
+    service: AnalysisServiceDep,
+    owner: QuotaOwner,
+    horizon: Horizon = Horizon.SHORT,
 ) -> AnalysisReport:
-    return await service.get_report(symbol, horizon)
+    return await service.get_report(symbol, horizon, owner=owner)

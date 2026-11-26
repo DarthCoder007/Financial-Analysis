@@ -70,7 +70,7 @@ def test_llm_mode_uses_sentiment_and_narrative(
     assert body["mode"] == "llm"
     assert body["fallback_reason"] is None
     assert body["model"]["llm"] == "fake-claude-sonnet-5-5"
-    assert body["model"]["prompt_version"] == "analysis.v5"
+    assert body["model"]["prompt_version"] == "analysis.v6"
     assert body["summary"] == default_narrative("").summary  # type: ignore[attr-defined]
     assert body["scores"]["sentiment"] is not None
     assert body["scores"]["sentiment"] > 0

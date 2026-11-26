@@ -8,23 +8,32 @@ A call reserves what it could cost at most until its real usage is known, so cal
 same time cannot pass the limit together; the cost can exceed the limit by one call at most. When
 the usage stays unknown (timeout, cancelled), the reserved amount counts. Without a readable
 counter no call is made.
+
+`UserQuota` caps the new AI generations of one account or device per day, so one tester cannot use
+up the shared budget. A request that may generate (a report or a watchlist summary that is not
+stored yet) runs in a `quota_scope`; its first model call takes one unit, later calls of the same
+generation are free. Without a unit every call of the scope fails like a used-up budget, so the
+callers return their deterministic text; `quota_blocked()` tells them why. Stored reports, charts,
+the directory and the radar never enter a scope and stay unlimited.
 """
 
 import asyncio
 import datetime as dt
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import structlog
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import LLMUsageRow
+from app.db.models import LLMUsageRow, LLMUserUsageRow
 from app.llm.client import Effort, LLMError, LLMResult, StructuredLLM, TokenUsage
 
 log = structlog.get_logger(__name__)
@@ -236,15 +245,127 @@ class LLMBudget:
                     await session.flush()
 
 
+# ── per account / device ─────────────────────────────────
+QUOTA_KEEP_DAYS = 7
+QUOTA_MESSAGE = "Personal daily AI limit reached"
+
+
+@dataclass(slots=True)
+class QuotaScope:
+    owner: str
+    charged: bool = False
+    blocked: bool = False
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # parallel calls take one unit
+
+
+_scope: ContextVar[QuotaScope | None] = ContextVar("llm_quota_scope", default=None)
+
+
+@contextmanager
+def quota_scope(owner: str | None) -> Iterator[QuotaScope | None]:
+    """One new generation of `owner`; None (a job, no owner): no personal limit."""
+    scope = QuotaScope(owner) if owner else None
+    token = _scope.set(scope)
+    try:
+        yield scope
+    finally:
+        _scope.reset(token)
+
+
+def quota_blocked() -> bool:
+    """Whether the running generation was refused for its owner's daily limit."""
+    scope = _scope.get()
+    return scope is not None and scope.blocked
+
+
+@dataclass(slots=True)
+class UserQuota:
+    sessionmaker: async_sessionmaker[AsyncSession]
+    limit: int  # 0 = no limit
+    clock: Callable[[], datetime]
+    _lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    _pruned: dt.date | None = None
+
+    def _day(self) -> dt.date:
+        return self.clock().astimezone(TZ_TR).date()
+
+    async def used(self, owner: str) -> int:
+        """Raises SQLAlchemyError."""
+        stmt = select(LLMUserUsageRow.calls).where(
+            LLMUserUsageRow.date == self._day(), LLMUserUsageRow.owner == owner
+        )
+        async with self.sessionmaker() as session:
+            return int(await session.scalar(stmt) or 0)
+
+    async def has_room(self, owner: str) -> bool:
+        if self.limit <= 0:
+            return True
+        try:
+            return await self.used(owner) < self.limit
+        except SQLAlchemyError:
+            log.exception("llm_quota_unreadable")
+            return False
+
+    async def take(self, owner: str) -> bool:
+        """One unit for a new generation; False when the day's units are used up."""
+        if self.limit <= 0:
+            return True
+        day, now = self._day(), self.clock()
+        async with self._lock:
+            try:
+                async with self.sessionmaker() as session, session.begin():
+                    row = await session.get(LLMUserUsageRow, (day, owner))
+                    if row is None:
+                        session.add(LLMUserUsageRow(date=day, owner=owner, calls=1, updated_at=now))
+                    elif row.calls >= self.limit:
+                        return False
+                    else:
+                        row.calls += 1
+                        row.updated_at = now
+                    if self._pruned != day:
+                        self._pruned = day
+                        await session.execute(
+                            delete(LLMUserUsageRow).where(
+                                LLMUserUsageRow.date < day - timedelta(days=QUOTA_KEEP_DAYS)
+                            )
+                        )
+            except SQLAlchemyError:
+                log.exception("llm_quota_unreadable")
+                return False
+        return True
+
+
 class BudgetedLLM:
     """`StructuredLLM` that counts every call and makes none without budget."""
 
-    def __init__(self, inner: StructuredLLM, budget: LLMBudget) -> None:
+    def __init__(
+        self, inner: StructuredLLM, budget: LLMBudget, quota: UserQuota | None = None
+    ) -> None:
         self._inner = inner
         self._budget = budget
+        self._quota = quota
 
     async def available(self) -> bool:
+        scope = _scope.get()
+        if scope is not None and self._quota is not None and not scope.charged:
+            room = not scope.blocked and await self._quota.has_room(scope.owner)
+            if not room:
+                scope.blocked = True
+                return False
         return await self._inner.available() and await self._budget.available()
+
+    async def _charge(self) -> None:
+        scope = _scope.get()
+        if scope is None or self._quota is None or scope.charged:
+            return
+        async with scope.lock:
+            if scope.charged:
+                return
+            if scope.blocked or not await self._quota.take(scope.owner):
+                scope.blocked = True
+                log.info("llm_user_quota_used_up", limit=self._quota.limit)
+                raise LLMError(QUOTA_MESSAGE, reason="budget")
+            scope.charged = True
 
     async def parse[T: BaseModel](
         self,
@@ -257,6 +378,7 @@ class BudgetedLLM:
         effort: Effort = "low",
         refusal_fallback: bool = False,
     ) -> LLMResult[T]:
+        await self._charge()
         most = worst_case(model, len(system) + len(user), max_tokens)
         reservation = await self._budget.reserve(model, most)
         usage: Sequence[TokenUsage] | None = None

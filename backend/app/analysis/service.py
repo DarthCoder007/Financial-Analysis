@@ -67,6 +67,7 @@ from app.db.models import NewsItemRow
 from app.domain.indicators.engine import SNAPSHOT_WARMUP, snapshot
 from app.domain.periods import fetch_start, validate_interval_range
 from app.domain.symbols import Symbol
+from app.llm.budget import quota_blocked, quota_scope
 from app.llm.client import LLMError, StructuredLLM
 from app.macro.service import MacroService
 from app.news.flow import NewsFlowService, flow_info, flow_line, story_item
@@ -86,6 +87,7 @@ from app.schemas.analysis import (
     Scenario,
     Scores,
     ScoringFactors,
+    SectorStrengthInfo,
     SentimentDriver,
     SentimentSummary,
     SessionNoteInfo,
@@ -226,7 +228,11 @@ class AnalysisService:
             }
         return reports
 
-    async def get_report(self, symbol: Symbol, horizon: Horizon) -> AnalysisReport:
+    async def get_report(
+        self, symbol: Symbol, horizon: Horizon, *, owner: str | None = None
+    ) -> AnalysisReport:
+        """`owner`: account or device asking; a new report counts against its daily AI limit
+        (a stored one never does)."""
         key = (symbol.canonical, horizon.value, current_lang().value)
         if (hit := await self._stored(symbol, horizon)) is not None:
             return hit
@@ -234,8 +240,10 @@ class AnalysisService:
         async with lock:
             if (hit := await self._stored(symbol, horizon)) is not None:
                 return hit
-            report = await self._build(symbol, horizon)
-            await self._store(report)
+            with quota_scope(owner):
+                report = await self._build(symbol, horizon)
+            if report.fallback_reason != "user_quota":  # the next reader may still have AI
+                await self._store(report)
             return report
 
     async def prune(self) -> int:
@@ -364,6 +372,8 @@ class AnalysisService:
             benchmark_name=market.benchmark.name if market.benchmark else "",
             regime=market.benchmark.regime if market.benchmark else None,
             strength=market.strength,
+            sector_name=market.sector.index.name.get() if market.sector else "",
+            sector_strength=market.sector.strength if market.sector else None,
             volume=market.volume,
             fundamentals=key_figures if value is not None else None,
             valuation_effect=valuation,
@@ -580,6 +590,7 @@ class AnalysisService:
                 "support_levels": inputs.support,
                 "resistance_levels": inputs.resistance,
                 "market_regime": market.regime,
+                "sector_index": f"BIST:{market.sector.index.code}" if market.sector else None,
                 **_chart_computed(market.chart, inputs.price_decimals),
                 "invalidation_level": invalidation_level,
             },
@@ -610,6 +621,8 @@ class AnalysisService:
             result = await write_narrative(self._llm, self._settings, context)
         except LLMError as exc:
             log.warning("analysis_llm_failed", symbol=symbol.canonical, error=exc.message)
+            if quota_blocked():
+                return template(), None, None, "user_quota"
             return template(), None, None, _FALLBACK.get(exc.reason, "llm_error")
         except GuardRejectedError as exc:
             log.warning(
@@ -735,6 +748,25 @@ def _factors(
         technical_base=adjusted.base,
         regime_effect=adjusted.regime,
         relative_strength=strength,
+        sector_relative_strength=_sector(market),
         volume=volume,
         valuation=key_figures,
+    )
+
+
+def _sector(market: MarketContext) -> SectorStrengthInfo | None:
+    if market.sector is None:
+        return None
+    s = market.sector.strength
+    return SectorStrengthInfo(
+        benchmark=f"BIST:{market.sector.index.code}",
+        benchmark_name=market.sector.index.name.get(),
+        sector=market.sector.sector,
+        as_of=s.as_of,
+        return_5d=round(s.return_5d, 6),
+        return_20d=round(s.return_20d, 6),
+        benchmark_5d=round(s.benchmark_5d, 6),
+        benchmark_20d=round(s.benchmark_20d, 6),
+        alpha_5d=round(s.alpha_5d, 6),
+        alpha_20d=round(s.alpha_20d, 6),
     )

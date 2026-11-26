@@ -80,8 +80,8 @@ def test_reports_are_cached_per_language(
         tr_again = c.get(ANALYSIS).json()
     assert llm.count(NarrativeOut) == 2  # one per language, then both are stored
     assert (tr["model"]["prompt_version"], en["model"]["prompt_version"]) == (
-        "analysis.v5",
-        "analysis.v5.en",
+        "analysis.v6",
+        "analysis.v6.en",
     )
     assert again["generated_at"] == en["generated_at"]
     assert tr_again["generated_at"] == tr["generated_at"]

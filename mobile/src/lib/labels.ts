@@ -167,6 +167,7 @@ export const FALLBACK_REASON = localized<Record<string, string>>({
     budget_exhausted: 'günlük yapay zekâ bütçesi doldu',
     refusal: 'model yanıtı reddetti',
     guard_rejected: 'metin denetimden geçmedi',
+    user_quota: 'günlük kişisel yapay zekâ limiti doldu',
   },
   en: {
     no_api_key: 'no API key',
@@ -175,8 +176,17 @@ export const FALLBACK_REASON = localized<Record<string, string>>({
     budget_exhausted: 'daily AI budget used up',
     refusal: 'the model declined',
     guard_rejected: 'text failed the checks',
+    user_quota: 'daily personal AI limit reached',
   },
 });
+
+/** Shown instead of the template note when the device used up its own daily AI limit. */
+export function quotaNote(): string {
+  return tx(
+    'Günlük kişisel AI analiz limitinize ulaştınız; deterministik teknik özet gösteriliyor',
+    'You have reached your daily personal AI analysis limit; showing the deterministic technical summary',
+  );
+}
 
 /** [mark colour, text colour, soft background] for a direction. */
 export function directionColors(t: Theme, d: Direction): [string, string, string] {

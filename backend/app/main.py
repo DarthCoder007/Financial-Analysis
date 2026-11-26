@@ -37,7 +37,7 @@ from app.digest.service import DigestService
 from app.directory.service import DirectoryService
 from app.domain.symbols import Symbol, parse_symbol
 from app.domain.us_names import US_NAMES
-from app.llm.budget import BudgetedLLM, LLMBudget
+from app.llm.budget import BudgetedLLM, LLMBudget, UserQuota
 from app.llm.client import StructuredLLM, build_llm
 from app.macro.repository import MacroRepository
 from app.macro.service import MacroService
@@ -51,6 +51,7 @@ from app.news.kap_detail import KapDetailService
 from app.news.repository import NewsRepository
 from app.news.scheduler import build_scheduler
 from app.news.service import NewsService
+from app.portfolio.health import PortfolioHealthService
 from app.portfolio.performance import PerformanceService
 from app.portfolio.repository import PortfolioRepository
 from app.portfolio.service import PortfolioService
@@ -163,8 +164,9 @@ def create_app(
         clock=clock,
     )
     llm_client = build_llm(settings) if llm == "auto" else llm
+    user_quota = UserQuota(sessionmaker, limit=settings.llm_per_user_daily_limit, clock=clock)
     if llm_client is not None:
-        llm_client = BudgetedLLM(llm_client, llm_budget)
+        llm_client = BudgetedLLM(llm_client, llm_budget, user_quota)
 
     def company_name(symbol: str) -> str | None:
         if symbol.startswith("BIST:"):
@@ -416,6 +418,9 @@ def create_app(
     app.state.portfolio_service = portfolio_service
     app.state.transaction_service = transaction_service
     app.state.performance_service = performance_service
+    app.state.portfolio_health_service = PortfolioHealthService(
+        portfolio_service, app.state.fund_profile_service, clock=clock
+    )
     app.state.radar_scanner = radar_scanner
     app.state.radar_service = radar_service
     app.state.audit_service = audit_service

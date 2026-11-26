@@ -140,6 +140,8 @@ class FactInputs:
     benchmark_name: str = ""
     regime: Regime | None = None
     strength: RelativeStrength | None = None
+    sector_name: str = ""  # of the sector index, in the request language
+    sector_strength: RelativeStrength | None = None
     volume: VolumeCheck | None = None
     fundamentals: Fundamentals | None = None
     valuation_effect: float = 0.0
@@ -366,6 +368,20 @@ def strength_lines(s: RelativeStrength, benchmark: str, effect: float = 0.0) -> 
     ]
 
 
+def sector_line(s: RelativeStrength, index: str) -> str:
+    """Context only: the sector comparison does not enter the score."""
+    a5, a20 = fsigned(s.alpha_5d * 100, 1), fsigned(s.alpha_20d * 100, 1)
+    return pick(
+        f"Sektör kıyası ({index}, {fdate(s.as_of)} kapanışı): son 5 işlem gününde varlık "
+        f"{_moved(s.return_5d)}, sektör endeksi {_moved(s.benchmark_5d)}; fark 5 günde {a5}, "
+        f"20 günde {a20} puan. Sektör kıyası bağlamdır, skora girmez.",
+        f"Sector comparison ({index}, close of {fdate(s.as_of)}): over the last 5 trading days "
+        f"the asset {_moved(s.return_5d)} and the sector index {_moved(s.benchmark_5d)}; the gap "
+        f"is {a5} points over 5 days and {a20} points over 20 days. The sector comparison is "
+        "context and does not enter the score.",
+    )
+
+
 def session_note(
     strength: RelativeStrength | None, benchmark: str, index_session: date | None
 ) -> str | None:
@@ -560,6 +576,8 @@ def _layer_lines(f: FactInputs, out: Facts) -> None:
     if f.strength is not None:
         effect = adjusted.relative_strength if adjusted else 0.0
         out.layers += strength_lines(f.strength, f.benchmark_name, effect)
+    if f.sector_strength is not None:
+        out.layers.append(sector_line(f.sector_strength, f.sector_name))
     if f.volume is not None:
         effect = adjusted.volume if adjusted else 0.0
         out.layers.append(volume_line(f.volume, f.technical, effect))

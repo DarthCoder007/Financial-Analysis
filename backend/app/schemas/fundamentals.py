@@ -23,6 +23,11 @@ class Fundamentals(StrictModel):
     period: str | None = Field(
         description="Last financial period in the ratios (YYYY-MM).", examples=["2026-09"]
     )
+    sector: str | None = Field(
+        default=None,
+        description="Sector as the source publishes it, in Turkish; null when it has none.",
+        examples=["Bankacılık"],
+    )
     source: str = Field(examples=["İş Yatırım"])
     fetched_at: datetime
     disclaimer: str = Field(min_length=1)

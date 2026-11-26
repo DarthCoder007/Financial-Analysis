@@ -102,6 +102,7 @@ export function useInvalidateWatchlist() {
 
 const PORTFOLIO_KEY = ['get', '/api/v1/portfolio'] as const;
 const PERFORMANCE_KEY = ['get', '/api/v1/portfolio/performance'] as const;
+const HEALTH_KEY = ['get', '/api/v1/portfolio/health'] as const;
 const RADAR_KEY = ['get', '/api/v1/radar'] as const;
 const PORTFOLIO_WRITES = { id: 'portfolio' };
 
@@ -126,6 +127,17 @@ export function usePortfolioPerformance(enabled = true) {
   );
 }
 
+/** Spread of the open positions: markets, currency, concentration (computed by code, no AI). */
+export function usePortfolioHealth(enabled = true) {
+  const deviceId = useDeviceId();
+  return $api.useQuery(
+    'get',
+    '/api/v1/portfolio/health',
+    { params: { header: { 'X-Device-Id': deviceId ?? '' } } },
+    { enabled: enabled && !!deviceId, staleTime: 5 * 60_000, refetchInterval: 10 * 60_000, refetchOnWindowFocus: true },
+  );
+}
+
 function useStorePortfolio() {
   const qc = useQueryClient();
   return async (data: Portfolio) => {
@@ -134,6 +146,7 @@ function useStorePortfolio() {
     void qc.invalidateQueries({ queryKey: RADAR_KEY }); // "in your portfolio" marks and the banner
     void qc.invalidateQueries({ queryKey: TRANSACTIONS_KEY }); // an edit decides what can be undone
     void qc.invalidateQueries({ queryKey: PERFORMANCE_KEY });
+    void qc.invalidateQueries({ queryKey: HEALTH_KEY });
     void qc.invalidateQueries({ queryKey: ['news-feed'] }); // the "Portföyüm" filter
   };
 }
@@ -215,6 +228,7 @@ function useStoreTransactions() {
     });
     void qc.invalidateQueries({ queryKey: RADAR_KEY });
     void qc.invalidateQueries({ queryKey: PERFORMANCE_KEY });
+    void qc.invalidateQueries({ queryKey: HEALTH_KEY });
     await qc.invalidateQueries({ queryKey: PORTFOLIO_KEY });
   };
 }
@@ -457,11 +471,13 @@ export function useFundBenchmark(symbol: string) {
 
 /** Runs the live analysis (10–30 s on a cold cache, then stored and reused for 30 min server-side). */
 export function useAnalysis(symbol: string, enabled: boolean) {
+  // The device id decides whose daily AI limit a new report counts against.
+  const deviceId = useDeviceId();
   return $api.useQuery(
     'get',
     '/api/v1/assets/{symbol}/analysis',
-    { params: { path: { symbol }, query: { horizon: 'short' } } },
-    { enabled, staleTime: 30 * 60_000, retry: 0 },
+    { params: { path: { symbol }, query: { horizon: 'short' }, header: { 'X-Device-Id': deviceId ?? '' } } },
+    { enabled: enabled && !!deviceId, staleTime: 30 * 60_000, retry: 0 },
   );
 }
 

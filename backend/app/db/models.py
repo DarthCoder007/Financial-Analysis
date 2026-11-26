@@ -356,6 +356,18 @@ class MacroDigestRow(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class LLMUserUsageRow(Base):
+    """New AI generations (reports, watchlist summaries) of one account or device on one Turkish
+    calendar day (app/llm/budget.py, `UserQuota`)."""
+
+    __tablename__ = "llm_user_usage"
+
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    owner: Mapped[str] = mapped_column(String(80), primary_key=True)
+    calls: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
 class LLMUsageRow(Base):
     """Calls, billed tokens and estimated cost of one model on one Turkish calendar day
     (app/llm/budget.py)."""

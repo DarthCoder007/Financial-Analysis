@@ -20,11 +20,12 @@ from app.analysis.factors import (
     volume_check,
 )
 from app.core.errors import AppError
+from app.domain.bist_sectors import SectorIndex, sector_indices
 from app.domain.indicators.engine import SNAPSHOT_WARMUP
 from app.domain.intraday import daily_atr, momentum, vwap
 from app.domain.market_hours import completed_bars
 from app.domain.periods import fetch_start
-from app.domain.symbols import Symbol
+from app.domain.symbols import Symbol, parse_symbol
 from app.regime.rules import RegimeKind
 from app.regime.service import Benchmark, RegimeService
 from app.schemas.common import Interval, Market, Range
@@ -38,12 +39,22 @@ FUNDAMENTALS_BUDGET_SECONDS = 8.0
 
 
 @dataclass(frozen=True, slots=True)
+class SectorStrength:
+    """The stock against its BIST sector index: context, it does not enter the score."""
+
+    sector: str  # as İş Yatırım publishes it
+    index: SectorIndex
+    strength: RelativeStrength
+
+
+@dataclass(frozen=True, slots=True)
 class MarketContext:
     benchmark: Benchmark | None = None
     strength: RelativeStrength | None = None
     volume: VolumeCheck | None = None
     fundamentals: Fundamentals | None = None
     chart: ChartView = field(default_factory=ChartView)
+    sector: SectorStrength | None = None
 
     @property
     def regime(self) -> RegimeKind | None:
@@ -86,12 +97,33 @@ class MarketContextLoader:
             self._daily(symbol, daily),
             self._key_figures(symbol),
         )
-        strength = volume = None
+        strength = volume = sector = None
         if bars is not None:
             strength, volume = layers(symbol, bars, benchmark, now=self._clock())
+            sector = await self._sector(symbol, bars, fundamentals)
         return MarketContext(
-            benchmark, strength, volume, fundamentals, await self._chart(symbol, bars)
+            benchmark, strength, volume, fundamentals, await self._chart(symbol, bars), sector
         )
+
+    async def _sector(
+        self, symbol: Symbol, daily: pd.DataFrame, fundamentals: Fundamentals | None
+    ) -> SectorStrength | None:
+        """The first sector index with a usable history; None when there is none (the BIST 100
+        comparison stays)."""
+        if fundamentals is None or symbol.market is not Market.BIST:
+            return None
+        bars = completed_bars(daily.dropna(subset=["close"]), symbol.market, self._clock())
+        if bars.empty:
+            return None
+        for index in sector_indices(fundamentals.sector):
+            found = await self._regimes.index(parse_symbol(f"BIST:{index.code}"), index.code)
+            if found is None or found.symbol == symbol:
+                continue
+            strength = relative_strength(bars["close"], found.closes)
+            if strength is not None:
+                return SectorStrength(fundamentals.sector or "", index, strength)
+            log.info("sector_index_short", index=index.code, closes=len(found.closes))
+        return None
 
     async def _chart(self, symbol: Symbol, daily: pd.DataFrame | None) -> ChartView:
         if daily is None:

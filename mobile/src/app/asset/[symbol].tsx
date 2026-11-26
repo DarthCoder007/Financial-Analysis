@@ -63,6 +63,7 @@ import {
   directionColors,
   FALLBACK_REASON,
   MOMENTUM_WORD,
+  quotaNote,
   SCENARIO_WORD,
   signDirection,
   TREND_WORD,
@@ -369,7 +370,9 @@ function PositionCard({ position }: { position: PortfolioPosition }) {
 function AiSummaryBox({ report }: { report: AnalysisReport }) {
   const t = useTheme();
   const note =
-    report.mode === 'fallback'
+    report.fallback_reason === 'user_quota'
+      ? quotaNote()
+      : report.mode === 'fallback'
       ? tx(
           `Şablon metin (${FALLBACK_REASON[report.fallback_reason ?? ''] ?? 'yedek mod'}); sayılar aynı.`,
           `Template text (${FALLBACK_REASON[report.fallback_reason ?? ''] ?? 'fallback mode'}); the numbers are the same.`,

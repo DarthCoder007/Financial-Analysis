@@ -1,4 +1,5 @@
-"""Benchmark index of a market: its regime and closes, loaded once per session."""
+"""Benchmark index of a market (its regime and closes) and BIST sector indices, loaded once per
+session."""
 
 import asyncio
 from collections.abc import Callable
@@ -51,7 +52,7 @@ class RegimeService:
         self._prices = prices
         self._clock = clock
         self._cache: AsyncTTLCache[Benchmark] = AsyncTTLCache(
-            maxsize=8, ttl_seconds=MAX_AGE.total_seconds()
+            maxsize=48, ttl_seconds=MAX_AGE.total_seconds()
         )
 
     async def get(self, market: Market) -> Benchmark | None:
@@ -59,6 +60,10 @@ class RegimeService:
         if market not in BENCHMARKS:
             return None
         symbol, name = BENCHMARKS[market]
+        return await self.index(symbol, name)
+
+    async def index(self, symbol: Symbol, name: str) -> Benchmark | None:
+        """Any index (BIST sector indices): None when its prices are unavailable, never raises."""
         now = self._clock()
         session = last_session(symbol.market, now)
 

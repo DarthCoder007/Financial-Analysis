@@ -12,6 +12,7 @@ import { type BalanceCurrency, useSettings, useTheme } from '@/theme/settings';
 import { radius, space } from '@/theme/tokens';
 
 import { DaisyBouquet } from './Botanical';
+import { PortfolioHealthCard } from './PortfolioHealthCard';
 import { DisclaimerLine } from './Screen';
 import { PortfolioSkeleton } from './Skeleton';
 import { AppText, Badge, Card, Notice, PrimaryButton, QueryNotice, Segmented } from './ui';
@@ -272,6 +273,7 @@ function Summary({ data }: { data: Portfolio }) {
       <Card style={{ gap: space.md }}>
         <Totals data={data} />
       </Card>
+      <PortfolioHealthCard />
       <DisclaimerLine text={data.disclaimer} />
       {data.unpriced ? (
         <Notice

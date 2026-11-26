@@ -95,10 +95,10 @@ def test_disclaimer_follows_the_request() -> None:
 
 
 def test_prompts_per_language() -> None:
-    assert prompt_version() == "analysis.v5"
+    assert prompt_version() == "analysis.v6"
     assert daily_summary.prompt_version() == "watchlist_summary.v1"
     with use_lang(Lang.EN):
-        assert prompt_version() == "analysis.v5.en"
+        assert prompt_version() == "analysis.v6.en"
         assert daily_summary.prompt_version() == "watchlist_summary.v1.en"
         analysis = load_prompt(prompt_version()).text
         summary = load_prompt(daily_summary.prompt_version()).text
@@ -106,7 +106,7 @@ def test_prompts_per_language() -> None:
     assert "all text in English" in analysis
     assert "English bullets" in summary
     # The same rules: only the language and the examples differ.
-    tr = load_prompt("analysis.v5").text
+    tr = load_prompt("analysis.v6").text
     assert analysis.count("\n") == tr.count("\n")
     assert analysis.count("Hard rules") == tr.count("Hard rules") == 1
 

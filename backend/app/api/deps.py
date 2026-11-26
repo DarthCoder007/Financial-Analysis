@@ -22,6 +22,7 @@ from app.news.breaking import BreakingService
 from app.news.daily_summary import WatchlistSummaryService
 from app.news.repository import NewsRepository
 from app.news.service import NewsService
+from app.portfolio.health import PortfolioHealthService
 from app.portfolio.performance import PerformanceService
 from app.portfolio.service import PortfolioService
 from app.portfolio.transactions import TransactionService
@@ -94,6 +95,11 @@ def get_watchlist_service(request: Request) -> WatchlistService:
 
 def get_portfolio_service(request: Request) -> PortfolioService:
     service: PortfolioService = request.app.state.portfolio_service
+    return service
+
+
+def get_portfolio_health_service(request: Request) -> PortfolioHealthService:
+    service: PortfolioHealthService = request.app.state.portfolio_health_service
     return service
 
 
@@ -238,7 +244,18 @@ def optional_owner_key(user: OptionalUser, device_id: OptionalDeviceId = None) -
     return user_owner(user.id) if user else device_id
 
 
+def quota_owner(
+    user: OptionalUser, client: ClientAddress, device_id: OptionalDeviceId = None
+) -> str:
+    """Whose daily AI limit a new generation counts against: the account, else the device, else
+    the address (a client that sends neither)."""
+    if user is not None:
+        return user_owner(user.id)
+    return device_id or f"ip:{client}"
+
+
 CurrentUser = Annotated[UserRow, Depends(current_user)]
+QuotaOwner = Annotated[str, Depends(quota_owner)]
 # Whose lists a request is about (app/domain/owners.py).
 OwnerKey = Annotated[str, Depends(owner_key)]
 OptionalOwnerKey = Annotated[str | None, Depends(optional_owner_key)]
@@ -257,6 +274,7 @@ WatchlistServiceDep = Annotated[WatchlistService, Depends(get_watchlist_service)
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 TransactionServiceDep = Annotated[TransactionService, Depends(get_transaction_service)]
 PerformanceServiceDep = Annotated[PerformanceService, Depends(get_performance_service)]
+PortfolioHealthServiceDep = Annotated[PortfolioHealthService, Depends(get_portfolio_health_service)]
 RadarServiceDep = Annotated[RadarService, Depends(get_radar_service)]
 AuditServiceDep = Annotated[AuditService, Depends(get_audit_service)]
 AlertServiceDep = Annotated[AlertService, Depends(get_alert_service)]

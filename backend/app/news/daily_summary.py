@@ -26,6 +26,7 @@ from app.core.disclaimer import get_disclaimer
 from app.core.language import Localized, current_lang, pick
 from app.db.models import NewsItemRow
 from app.domain.symbols import parse_symbol
+from app.llm.budget import quota_blocked, quota_scope
 from app.llm.client import LLMError, StructuredLLM
 from app.llm.guards import allowed_numbers, check_text, predictions
 from app.llm.templates import load_prompt
@@ -71,7 +72,7 @@ FUND_NOTE = Localized(
 )
 
 FallbackReason = Literal[
-    "no_api_key", "llm_disabled", "llm_error", "guard_rejected", "budget_exhausted"
+    "no_api_key", "llm_disabled", "llm_error", "guard_rejected", "budget_exhausted", "user_quota"
 ]
 _LINK = re.compile(r"https?://|www\.|<|>")
 
@@ -315,10 +316,13 @@ class WatchlistSummaryService:
             cached = self._cache.get(key)
             if cached and cached.expires_at > now:
                 return cached.value
-            bullets, reason = await self._write(items)
+            with quota_scope(owner):
+                bullets, reason = await self._write(items)
             value = self._result(
                 "ready", bullets, items, now, note=note, ai=reason is None, reason=reason
             )
+            if reason == "user_quota":  # another reader of the same list may still have AI
+                return value
             ttl = self._settings.watchlist_summary_cache_ttl_seconds
             if reason in ("llm_error", "budget_exhausted"):
                 ttl = min(ttl, FALLBACK_TTL_SECONDS)
@@ -339,8 +343,8 @@ class WatchlistSummaryService:
             return template, "llm_disabled"
         if self._llm is None:
             return template, "no_api_key"
-        if not self._take_call() or not await self._llm.available():
-            return template, "budget_exhausted"
+        if not await self._llm.available() or not self._take_call():
+            return template, "user_quota" if quota_blocked() else "budget_exhausted"
         count = min(MAX_BULLETS, len({i.symbol for i in items}) + 1, len(items))
         user = f"Maximum: {count}\n\n<items>\n" + "\n".join(render_items(items)) + "\n</items>"
         try:
@@ -354,6 +358,8 @@ class WatchlistSummaryService:
             )
         except LLMError as exc:
             log.warning("watchlist_summary_llm_failed", reason=exc.reason, error=exc.message)
+            if quota_blocked():
+                return template, "user_quota"
             return template, "budget_exhausted" if exc.reason == "budget" else "llm_error"
         out = result.value
         if len(out.bullets) > count:

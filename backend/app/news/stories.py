@@ -4,7 +4,9 @@ clock, no LLM).
 Outlets repeat each other and report what a disclosure said, so the number of texts says little.
 Two items belong to the same story when they are at most WINDOW apart and
   - their titles share most of their words and no differing figures, or
-  - one is a disclosure, the other a report of the same topic within REPORT_WINDOW.
+  - one is a disclosure, the other a report of the same topic within REPORT_WINDOW, or
+  - they are in different languages, appeared within REPORT_WINDOW and share financial terms,
+    figures or names (`crosslingual.py`): a Turkish and an English report of one event.
 An item joins the story it matches best, if it matches a third of that story's recent items: one
 loosely related title does not chain two stories together, yet a story can develop over days.
 
@@ -18,6 +20,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
+from app.news.crosslingual import EventFeatures, same_event
+from app.news.crosslingual import features as event_features
 from app.news.normalize import fold, tokens
 
 WINDOW = timedelta(hours=72)
@@ -65,6 +69,7 @@ class StoryItem:
     score: float
     confidence: float
     importance: str
+    language: str = ""  # "tr" | "en"; empty: unknown, compared by words only
 
     @property
     def is_kap(self) -> bool:
@@ -115,6 +120,7 @@ class _Features:
     words: frozenset[str]
     figures: frozenset[str]
     topic: str | None
+    event: EventFeatures
 
 
 _FIGURE = re.compile(r"\d{2,}")
@@ -125,7 +131,7 @@ _DATE = re.compile(
 )
 
 
-def _features(item: StoryItem, ignore: frozenset[str]) -> _Features:
+def _features(item: StoryItem, ignore: frozenset[str], names: frozenset[str]) -> _Features:
     # "ŞİRKET A.Ş. — Konu": the company is the same for every item
     title = item.title.split(" — ", 1)[-1] if item.is_kap else item.title
     text = f"{title} {item.detail or ''}" if item.is_kap else title
@@ -137,6 +143,7 @@ def _features(item: StoryItem, ignore: frozenset[str]) -> _Features:
         words=frozenset(stems - _STOP - ignore),
         figures=frozenset(w for w in folded if _FIGURE.fullmatch(w)),
         topic=topic,
+        event=event_features(text, item.language, names),
     )
 
 
@@ -154,6 +161,8 @@ def _same_story(a: StoryItem, fa: _Features, b: StoryItem, fb: _Features) -> boo
         return False
     if a.is_kap != b.is_kap and fa.topic is not None and fa.topic == fb.topic:
         return apart <= REPORT_WINDOW or _similar(fa, fb)
+    if a.language and b.language and a.language != b.language:
+        return apart <= REPORT_WINDOW and same_event(fa.event, fb.event)
     return _similar(fa, fb)
 
 
@@ -161,8 +170,9 @@ def _same_story(a: StoryItem, fa: _Features, b: StoryItem, fb: _Features) -> boo
 def cluster(items: Sequence[StoryItem], *, names: Collection[str] = ()) -> list[Story]:
     """Stories, oldest first. `names`: words of the company's name (they connect nothing)."""
     ordered = sorted(items, key=lambda i: (i.published_at, i.id))
-    ignore = frozenset(t[:STEM] for name in names for t in tokens(name))
-    features = [_features(i, ignore) for i in ordered]
+    words = frozenset(t for name in names for t in tokens(name))
+    ignore = frozenset(t[:STEM] for t in words)
+    features = [_features(i, ignore, words) for i in ordered]
     groups: list[list[int]] = []
     for j, item in enumerate(ordered):
         best: tuple[float, list[int]] | None = None

@@ -29,6 +29,7 @@ const FALLBACK_WORD = localized<Record<NonNullable<WatchlistDailySummary['fallba
     llm_error: 'yapay zeka yanıt vermedi',
     guard_rejected: 'yapay zeka metni kurallara uymadı',
     budget_exhausted: 'günlük yapay zeka kotası doldu',
+    user_quota: 'günlük kişisel yapay zeka limiti doldu',
   },
   en: {
     no_api_key: 'AI is off',
@@ -36,6 +37,7 @@ const FALLBACK_WORD = localized<Record<NonNullable<WatchlistDailySummary['fallba
     llm_error: 'AI did not respond',
     guard_rejected: 'the AI text broke the rules',
     budget_exhausted: 'daily AI quota used up',
+    user_quota: 'daily personal AI limit reached',
   },
 });
 
@@ -89,7 +91,7 @@ function Body({ summary }: { summary: WatchlistDailySummary }) {
   return (
     <ScrollView contentContainerStyle={styles.body}>
       <AppText variant="footnote" tone="muted" numeric>
-        {`Son ${summary.window_hours} saat · ${clockTime(Date.parse(summary.generated_at))}${summary.status === 'ready' ? ` · ${origin}` : ''}`}
+        {`${tx(`Son ${summary.window_hours} saat`, `Last ${summary.window_hours} hours`)} · ${clockTime(Date.parse(summary.generated_at))}${summary.status === 'ready' ? ` · ${origin}` : ''}`}
       </AppText>
       {summary.status === 'ready' ? (
         <Card style={{ gap: space.lg }}>

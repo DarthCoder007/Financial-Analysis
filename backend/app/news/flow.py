@@ -32,6 +32,7 @@ def story_item(row: NewsItemRow) -> StoryItem:
         score=row.sentiment_score or 0.0,
         confidence=row.sentiment_confidence or 0.0,
         importance=row.importance,
+        language=row.language,
     )
 
 

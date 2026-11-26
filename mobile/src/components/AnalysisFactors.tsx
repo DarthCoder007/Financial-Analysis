@@ -115,7 +115,7 @@ const points = (ratio: number) => signed(ratio * 100, 1);
 
 /** Layers of the score: relative strength, volume, key figures and market regime. */
 export function FactorRows({ report }: { report: AnalysisReport }) {
-  const { relative_strength: rs, volume, valuation, regime_effect: regimeEffect } = report.factors;
+  const { relative_strength: rs, sector_relative_strength: sector, volume, valuation, regime_effect: regimeEffect } = report.factors;
   const figure = (key: 'pe' | 'pb') => (valuation?.not_meaningful.includes(key) ? tx('anlamsız', 'n/m') : nf(valuation?.[key], 2));
   return (
     <>
@@ -126,6 +126,16 @@ export function FactorRows({ report }: { report: AnalysisReport }) {
           note={tx(
             `${rs.benchmark_name} karşısında · ${calendarDay(rs.as_of.slice(0, 10))} kapanışı · teknik skora etkisi ${signed(rs.effect, 2)}`,
             `against ${rs.benchmark_name} · ${calendarDay(rs.as_of.slice(0, 10))} close · effect on technical score ${signed(rs.effect, 2)}`,
+          )}
+        />
+      ) : null}
+      {sector ? (
+        <FactorRow
+          label={tx('Sektör kıyası (5 / 20 gün)', 'Sector comparison (5 / 20 days)')}
+          value={`${points(sector.alpha_5d)} / ${points(sector.alpha_20d)} ${tx('puan', 'pts')}`}
+          note={tx(
+            `${sector.benchmark_name} karşısında · ${calendarDay(sector.as_of.slice(0, 10))} kapanışı · bağlam, skora girmez`,
+            `against ${sector.benchmark_name} · ${calendarDay(sector.as_of.slice(0, 10))} close · context, not in the score`,
           )}
         />
       ) : null}

@@ -21,7 +21,7 @@ from app.llm.templates import load_prompt
 
 log = structlog.get_logger(__name__)
 
-PROMPT_VERSION = "analysis.v5"
+PROMPT_VERSION = "analysis.v6"
 
 
 def prompt_version() -> str:

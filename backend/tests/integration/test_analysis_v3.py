@@ -169,6 +169,7 @@ def test_funds_skip_every_layer(mocked: respx.MockRouter, clock: MutableClock) -
         "technical_base": body["scores"]["technical"],
         "regime_effect": 0.0,
         "relative_strength": None,
+        "sector_relative_strength": None,
         "volume": None,
         "valuation": None,
     }

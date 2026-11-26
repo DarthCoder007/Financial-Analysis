@@ -82,6 +82,7 @@ def test_figures_of_a_company(
         "pb": 0.4,
         "not_meaningful": [],
         "period": "2026-09",
+        "sector": "Havayolları ve Hizm.",
         "source": "İş Yatırım",
         "fetched_at": "2026-11-22T12:00:00Z",
         "disclaimer": get_disclaimer(),

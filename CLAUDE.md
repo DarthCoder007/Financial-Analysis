@@ -95,7 +95,7 @@ Kullanıcının takip listesindeki **BIST hisseleri, global hisseler ve TEFAS ya
 │   │   │   └── scheduler.py  # APScheduler görevleri
 │   │   ├── services/         # Orkestrasyon: price_service, indicator_service, fx_service, fundamentals_service, fund_service, quotes (QuoteBoard)
 │   │   ├── llm/              # client.py (StructuredLLM Protocol + Anthropic), budget.py (günlük bütçe), guards.py, templates.py,
-│   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v5, radar.v3, digest.v1, kap.v2, macro.v2)
+│   │   │                     #   prompts/*.md (versiyonlu: sentiment.v1, analysis.v6, radar.v3, digest.v1, kap.v2, macro.v2)
 │   │   ├── sentiment/        # rules.py (deterministik ön filtre), service.py (Haiku ile toplu skorlama)
 │   │   ├── regime/           # rules.py (saf: boğa/yatay/ayı), service.py (XU100 / SPY, seans başına önbellek)
 │   │   ├── macro/            # Makro gündem: rules.py (saf), text.py (Haiku + guard + şablon), repository.py, service.py
@@ -309,6 +309,7 @@ Temel yol: `/api/v1`. Tüm yanıtlar Pydantic modelleriyle tanımlanır (`respon
 | GET | `/assets/{symbol}/fund-profile` | TEFAS: kurucu, kategori, risk değeri, büyüklük, yatırımcı, varlık dağılımı (diğer piyasa → 422) | `FundProfile` |
 | GET | `/assets/{symbol}/fund-benchmark` | TEFAS: 1A/3A/6A/1Y getirisi, USD/TRY ve BIST 100 ile (diğer piyasa → 422) | `FundBenchmark` |
 | GET | `/portfolio` | Pozisyonlar, kâr/zarar, rozetler, toplamlar (ayrı + tek bakiye) | `Portfolio` |
+| GET | `/portfolio/health` | Piyasa/TL-döviz dağılımı, yoğunlaşma, uyarılar (kodla, LLM yok) | `PortfolioHealth` |
 | PUT | `/portfolio/{symbol}` | `{ "quantity": 120, "average_cost": 310.2 }` ekle/güncelle | `Portfolio` |
 | DELETE | `/portfolio/{symbol}` | Çıkar | `Portfolio` |
 | POST | `/portfolio/{symbol}/alerts-seen` | `{ "until": "..." }` — rozetleri temizle | 204 |
@@ -492,7 +493,7 @@ Kesin şema: `docs/openapi.json` (backend'den üretilir). Aşağıdakiler özet 
   "rationale": ["Fiyat SMA50 seviyesinin %14,0 üzerinde...", "MACD histogramı pozitif..."],
   "risks": ["RSI(14) 74,1 ile aşırı alım bölgesinde...", "Haber akışı sınırlı ve nötr..."],
   "mode": "llm", "fallback_reason": null,
-  "model": { "llm": "claude-sonnet-5-5", "prompt_version": "analysis.v5",
+  "model": { "llm": "claude-sonnet-5-5", "prompt_version": "analysis.v6",
              "sentiment_models": ["claude-haiku-5-5", "rules.v1"], "scoring_version": "composite.v5.1" },
   "provenance": { "...": "DataProvenance" },
   "disclaimer": "Bu içerik algoritmik ve istatistiksel modeller tarafından otomatik üretilmiştir; ...",
@@ -676,6 +677,9 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - `news_momentum` ∈ [-1, 1] = büzülmüş ağırlıklı yön × ardışık gün / 3; kopya seriyi uzatmaz. Skora girmez. Yalnızca tek varlığa ait
   haberler sayılır (KAP'ta ikiye kadar).
 - Radar kartında olay başına tek dayanak gösterilir; eşleşme ve öncelik değişmez (`radar.v2`).
+- **TR + EN aynı olay** (`news/crosslingual.py`, ADR 0024): dili farklı iki kayıt yalnızca 24 saat içinde ve `same_event` ile birleşir:
+  kanonik finans terimleri (TR/EN kök tablosu), dile göre okunan rakamlar (`%5,2` = `5.2%`, `1,27 milyar` = `1.27 billion`) ve
+  özel adlar. Çelişen rakam ayırır; ortak rakam + bir kanıt ya da (rakamsız) iki ortak terim/ad gerekir. LLM yok.
 
 ### 5.1.3 Makro gündem (uygulandı, `app/macro/`, ADR 0015)
 
@@ -728,6 +732,10 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   (dönem içi işlemler); oran tabanı dönem başı değer + alışlar. Dönem içinde günlüğe yazılmış alışı olmayan adet dönem başında
   elde sayılır (elle girilen pozisyonun giriş günü alış günü değildir). TL/USD `combined` ile aynı kurla; kur yoksa para birimi başına.
 - **Portföy haberleri:** `GET /news/portfolio` açık pozisyonların haber + KAP kayıtları (`NewsQuery.symbols`); portföy boşsa boş sayfa.
+- **Portföy sağlığı** (`health.py`, `GET /portfolio/health`, ADR 0024): kodla, LLM yok. BIST/ABD/TEFAS ağırlığı, TL/döviz payı (ABD
+  hissesi USD, fon yayımlanan dağılımıyla: yabancı hisse + yabancı borçlanma; dağılımı bilinmeyen fon TL sayılır), en büyük varlık,
+  ilk üç, HHI ve etkin pozisyon (1/HHI; < 3 yüksek, < 6 orta). Uyarılar: tek varlık > %35, tek piyasa > %85, tek para birimi > %90,
+  fiyatlı pozisyon < 3. USD pozisyon varken kur yoksa `unavailable`. Mobilde kâr/zarar kartının altında açılır kart.
 
 ### 5.5 Bildirimler (uygulandı, `app/alerts.py`, mobil `lib/notifications.ts`, ADR 0006)
 
@@ -842,9 +850,18 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
 - Deterministik metinler (dizin cümlesi, geçersiz kılma cümlesi, fact satırları, şablon anlatı, yasal uyarı, fon dağılımı etiketleri,
   haber özeti mesajları) ve sayı biçimi (`1.234,56` / `1,234.56`, `%4,2` / `4.2%`, `20.11.2026` / `20 Nov 2026`) dile göredir.
 - Önbellek: dizin ve kur satırları iki dili birden tutar (tek sağlayıcı çağrısı). `analysis_reports.lang` (migration `0013`) ve
-  kilit anahtarı dili içerir; EN rapor `analysis.v5.en`, EN özet `watchlist_summary.v1.en` promptuyla yazılır (aynı kurallar).
+  kilit anahtarı dili içerir; EN rapor `analysis.v6.en`, EN özet `watchlist_summary.v1.en` promptuyla yazılır (aynı kurallar).
 - Radar, sabah bülteni ve makro gündem herkes için saklanan Türkçe metindir; üreten işler `@turkish` altında çalışır.
   Haber başlıkları, KAP metinleri ve şirket/fon adları çevrilmez.
+
+### 5.15 BIST sektör endeksi kıyası (uygulandı, `domain/bist_sectors.py`, `analysis/context.py`, ADR 0024)
+
+- Sektör İş Yatırım şirket kartındaki "Sektör" alanıdır (`Fundamentals.sector`). 53 sektör adı bir endeks zincirine eşlenir
+  (özel endeks → ana grup: `Bankacılık → XBANK, XUMAL`); Sağlık ve İlaç, Medya, Diğer eşlenmez (yalnızca BIST 100).
+- `RegimeService.index()` hata fırlatmaz; zincirde yeterli kapanışı olan ilk endeks alınır, yoksa alan `null`. BIST 100 kıyası
+  ve rapor endeksten bağımsızdır. Yahoo'da günlük geçmiş yalnızca XU100, XBANK, XUSIN için var.
+- `factors.sector_relative_strength` (5/20 gün getiri ve fark), fact satırı ve `sector_index`; **bağlamdır, skora girmez**
+  (`composite.v5.1` aynı). Prompt `analysis.v6`. Mobilde "Skorlar / teknik detay" panelinde göreceli gücün altında.
 
 ---
 
@@ -867,12 +884,16 @@ Haber/KAP (provider) ─► dedup ─► LLM sentiment ─► aggregate  ──�
   çağrı kadar aşılır. Dolunca `LLMError(reason="budget")`: analiz `budget_exhausted` şablonuna düşer, arka plan görevleri
   `available()` ile çağrıyı atlar ve deneme hakkı harcamaz. Sayaç okunamıyorsa çağrı yapılmaz. Yeni model eklenirse fiyatı
   `PRICES`'a yazılır (bilinmeyen model en pahalı sayılır).
+- **Kişi başı günlük limit** (`UserQuota`, ADR 0024): `LLM_PER_USER_DAILY_LIMIT` (12; 0 = limit yok) hesap / `X-Device-Id` / IP başına
+  Türkiye günü içinde yeni AI üretimi sayar (`llm_user_usage`, migration `0014`). Yalnızca saklanmamış analiz raporu ve takip listesi
+  özeti `quota_scope(owner)` içinde çalışır; scope'un ilk çağrısı bir birim alır. Saklı rapor, grafik, dizin, radar ve işler sınırsız.
+  Dolunca `LLMError(reason="budget")` → deterministik yol, `fallback_reason="user_quota"`; bu sonuç saklanmaz (önbellek ortaktır).
 - **Çıktı guard'ları** (`llm/guards.py`): (1) yasaklı tavsiye/kesinlik ifadeleri (TR+EN, diakritik duyarsız;
   "Garanti BBVA" gibi özel adlar muaf); (2) metindeki her sayı LLM'e verilen girdide (olgular, hesaplanan JSON,
   başlıklar) TR veya EN biçiminde bulunmalı — 0–10 arası küçük tamsayılar serbest; (3) adı geçen uyumsuzluk (işaretiyle),
   sıkışma ve tepki yükselişi/boğa tuzağı girdide olmalı (analiz ve radar). İhlalde 1 düzeltme denemesi,
   sonra şablon metin.
-- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v5.md`, `radar.v3.md`, `digest.v1.md`, `kap.v2.md`, `macro.v2.md`, `watchlist_summary.v1.md`); dosya adı
+- Prompt'lar `backend/app/llm/prompts/*.md` dosyalarında, versiyonlu (`sentiment.v1.md`, `analysis.v6.md`, `radar.v3.md`, `digest.v1.md`, `kap.v2.md`, `macro.v2.md`, `watchlist_summary.v1.md`); dosya adı
   = `prompt_version` ve her sonuçla birlikte saklanır. Prompt değişirse yeni dosya/versiyon açılır.
 - Prompt caching: sistem prompt'u donmuş bir blok olarak `cache_control: ephemeral` ile gönderilir (≥ 512 token —
   Haiku/Sonnet 5.5 minimumu); tüm dinamik veri user mesajındadır (sistem prompt'una tarih/ID konmaz). Canlıda
@@ -1079,6 +1100,7 @@ LLM_MODEL_SENTIMENT=claude-haiku-5-5
 LLM_MODEL_ANALYSIS=claude-sonnet-5-5
 LLM_DAILY_BUDGET_USD=2.0         # Türkiye günü başına; 0 = çağrı yok
 LLM_DAILY_MAX_CALLS=600
+LLM_PER_USER_DAILY_LIMIT=12      # hesap/cihaz başına günlük yeni AI raporu/özeti; 0 = limit yok
 SENTIMENT_ENABLED=true
 SENTIMENT_POLL_MINUTES=5
 ANALYSIS_LLM_ENABLED=true
@@ -1116,7 +1138,7 @@ Bir iş "bitti" sayılmadan önce:
 
 ## Kaldığımız Yer (Checkpoint)
 
-Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0023) altındadır.
+Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0024) altındadır.
 
 - **Marka & depo:** Esvex (`com.shevodesign.esvex`), ShevoDesign logosu, Koyu / Açık / Toz Pembe · Papatya / Cyberpunk / Midnight Gold / Nordic Slate / Saf Siyah temaları. Özel GitHub deposu:
   `https://github.com/DarthCoder007/Financial-Analysis.git` (`origin`, dal `main`).
@@ -1127,6 +1149,10 @@ Güncelleme: 2026-11-26. Kararların gerekçesi `docs/adr/` (0001–0023) altın
   yeni APK derlemesi gerekir.
 - **v2 Faz 2 (`v2-gelistirme` dalı, canlıda değil):** `≡` çekmece, Canlı Kur, sayfalı piyasa dizini, döviz çevirici (ADR 0019, §5.13); 1361 test,
   migration yok. Web'de üç temada 320/390 px denendi; fiziksel telefonda denenmedi. `/assets/search` değişmedi (şirket başına tek kod, 62 fon).
+- **v2 Faz 7 (`v2-gelistirme` dalı, canlıda değil):** TR+EN çapraz dil olay kümeleme, BIST sektör endeksi kıyası (bağlam, skora girmez;
+  `analysis.v6`), `GET /portfolio/health` + "Portföy Sağlığı" kartı, kişi başı günlük AI limiti `LLM_PER_USER_DAILY_LIMIT=12` (ADR 0024,
+  §5.1.2, §5.4, §5.15, §6); migration başı `0014`, 1465 test. Web'de TR/EN 320/390 px sağlık kartı ve sektör satırı denendi (taşma yok).
+  Yahoo yalnızca XBANK/XUSIN geçmişi verir: bugün yalnızca banka ve sanayi hisseleri sektör kıyası alır.
 - **v2 Faz 6 (`v2-gelistirme` dalı, canlıda değil):** tam TR/EN dil desteği (ADR 0023, §5.14): tüm ekranlar, Eğitim'in İngilizce kopyası,
   Ayarlar → Dil, `Accept-Language`, dile göre deterministik metin ve sayı biçimi, dil başına saklanan rapor (migration `0013`) ve
   İngilizce promptlar; 1450 test. Web'de TR/EN 320/390 px tarandı (12 ekran, taşma yok); EN prompt canlı modelle denenmedi.

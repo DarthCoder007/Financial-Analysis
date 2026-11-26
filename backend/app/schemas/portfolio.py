@@ -220,3 +220,63 @@ class PortfolioPerformance(StrictModel):
     unconverted: int = Field(ge=0, description="Positions in other currencies, left out.")
     as_of: datetime
     disclaimer: str = Field(min_length=1)
+
+
+# ── health (app/portfolio/health.py) ─────────────────────
+class HealthShare(StrictModel):
+    key: Literal["bist", "us", "tefas"]
+    label: str = Field(examples=["BIST", "ABD", "TEFAS"])
+    value: float = Field(description="In TRY.")
+    weight: float = Field(ge=0, le=1)
+
+
+class CurrencyExposure(StrictModel):
+    """Share of the value that is in TL and in foreign currency. US stocks are USD; a fund counts
+    by its published allocation (foreign equities and foreign debt are foreign currency)."""
+
+    try_weight: float = Field(ge=0, le=1)
+    foreign_weight: float = Field(ge=0, le=1)
+    fund_foreign_weight: float = Field(
+        ge=0, le=1, description="Part of `foreign_weight` that comes from funds' holdings."
+    )
+    funds_unknown: int = Field(
+        ge=0, description="Funds without a published allocation: counted as TL."
+    )
+
+
+class Concentration(StrictModel):
+    largest_symbol: str
+    largest_name: str | None
+    largest_weight: float = Field(ge=0, le=1)
+    top3_weight: float = Field(ge=0, le=1)
+    hhi: float = Field(ge=0, le=1, description="Sum of squared weights.")
+    effective_positions: float = Field(description="1 / hhi: as many equal positions.")
+    level: Literal["low", "moderate", "high"]
+
+
+class HealthWarning(StrictModel):
+    code: Literal["single_asset", "single_market", "one_currency", "few_positions"]
+    symbol: str | None = None
+    weight: float | None = None
+    text: str
+
+
+class PortfolioHealth(StrictModel):
+    """Spread of the open positions, computed by code from prices; it describes, it does not
+    advise (no model call)."""
+
+    status: Literal["ready", "empty", "unavailable"]
+    base_currency: Literal["TRY"] = "TRY"
+    total_value: float | None = Field(description="Priced positions, in TRY.")
+    positions: int
+    priced: int
+    unpriced: int = Field(description="Positions without a price: left out.")
+    markets: list[HealthShare]
+    currency: CurrencyExposure | None
+    concentration: Concentration | None
+    warnings: list[HealthWarning]
+    summary: list[str] = Field(description="Sentences written by code, in the request language.")
+    message: str | None = Field(description="Why there is nothing to show (`empty`/`unavailable`).")
+    fx: FxRate | None
+    generated_at: datetime
+    disclaimer: str = Field(min_length=1)

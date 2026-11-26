@@ -36,6 +36,7 @@ class CompanyRatios:
     pb: float | None
     not_meaningful: frozenset[str]  # "pe", "pb": published as A/D
     period: str | None  # last reported quarter, "2026-09"
+    sector: str | None = None  # as published ("Bankacılık"); Yahoo has none for BIST
 
 
 class _Rows(HTMLParser):
@@ -113,6 +114,7 @@ def parse_page(html: str, *, min_companies: int = MIN_COMPANIES) -> dict[str, Co
                 pb=_positive(raw["pb"]),
                 not_meaningful=frozenset(k for k, v in raw.items() if v == _NOT_MEANINGFUL),
                 period=_period(row["Son Dönem"]),
+                sector=((overview.get("Sektör") or "").strip() or None) if overview else None,
             )
     except KeyError as exc:
         raise ValueError(f"column {exc} not found") from None
