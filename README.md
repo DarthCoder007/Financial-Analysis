@@ -47,3 +47,15 @@ eas build -p android --profile preview     # cloud build; prints an install link
 
 In the installed app open Settings → Sunucu Bağlantısı and enter the computer's current Wi-Fi address (`ipconfig`) if it is not the default in `app.json`. The
 backend must run with `--host 0.0.0.0`. Plain HTTP is allowed for this LAN setup only.
+
+## 🛠 Tech Stack
+
+**Backend:** Python · FastAPI · SQLAlchemy + Alembic · Pydantic · pandas / numpy · APScheduler · Anthropic Claude API · pytest · ruff · mypy  
+**Mobile:** TypeScript · React Native (Expo)  
+**Data:** BIST & US equities, TEFAS funds, technical indicators, RSS news sentiment
+
+## © License
+
+Copyright © 2026 Necati Mehmet Yerdelen. **All rights reserved.**
+
+This code is published for portfolio and review purposes only. No permission is granted to use, copy, modify or distribute it without the author's prior written consent.
